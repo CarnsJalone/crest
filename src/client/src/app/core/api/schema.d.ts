@@ -324,6 +324,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shape": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description Everything, with where it came from. Items from the config files are read-only.
+         */
+        get: operations["overview_api_v1_shape_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shape/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview
+         * @description The YAML an unsaved item would become, plus its problems. Saves nothing.
+         */
+        post: operations["preview_api_v1_shape_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shape/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export
+         * @description All files plus step-by-step directions for putting them in place.
+         */
+        get: operations["export_api_v1_shape_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shape/export.zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Zip */
+        get: operations["export_zip_api_v1_shape_export_zip_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shape/{kind}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reorder */
+        post: operations["reorder_api_v1_shape__kind__order_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shape/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create */
+        post: operations["create_api_v1_shape__kind__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shape/{kind}/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update */
+        put: operations["update_api_v1_shape__kind___item_id__put"];
+        post?: never;
+        /** Delete */
+        delete: operations["delete_api_v1_shape__kind___item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stats/summary": {
         parameters: {
             query?: never;
@@ -571,6 +700,33 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** ExportFile */
+        ExportFile: {
+            /** Path */
+            path: string;
+            /** Yaml */
+            yaml: string;
+        };
+        /** ExportOut */
+        ExportOut: {
+            /**
+             * Status
+             * @default success
+             * @constant
+             */
+            status?: "success";
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "files" | "app";
+            /** Files */
+            files: components["schemas"]["ExportFile"][];
+            /** Zip Url */
+            zip_url: string;
+            /** Directions */
+            directions: string[];
+        };
         /** GreetingOut */
         GreetingOut: {
             /** Text */
@@ -655,6 +811,11 @@ export interface components {
             /** Check Back Due */
             check_back_due: boolean;
         };
+        /** OrderIn */
+        OrderIn: {
+            /** Ids */
+            ids: string[];
+        };
         /** OutcomesOut */
         OutcomesOut: {
             /** Rode It Out */
@@ -665,6 +826,27 @@ export interface components {
             abandoned: number;
             /** Open */
             open: number;
+        };
+        /** PreviewIn */
+        PreviewIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "crest" | "swell" | "break" | "principle";
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+        };
+        /** PreviewOut */
+        PreviewOut: {
+            /** Path */
+            path: string;
+            /** Yaml */
+            yaml: string;
+            /** Issues */
+            issues: components["schemas"]["ShapeIssue"][];
         };
         /** PrincipleOut */
         PrincipleOut: {
@@ -767,6 +949,75 @@ export interface components {
             intensity_end?: number | null;
             /** Outcome */
             outcome?: "rode_it_out" | null;
+        };
+        /** ShapeIssue */
+        ShapeIssue: {
+            /**
+             * Item
+             * @description `<kind>:<id>` of the item the problem is in
+             */
+            item: string;
+            /**
+             * Field
+             * @description JSON pointer inside the item, or empty for the whole item
+             */
+            field: string;
+            /** Message */
+            message: string;
+            /**
+             * Severity
+             * @default error
+             * @enum {string}
+             */
+            severity?: "error" | "warning";
+        };
+        /** ShapeItem */
+        ShapeItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "crest" | "swell" | "break" | "principle";
+            /** Id */
+            id: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "file" | "app";
+            /** Position */
+            position: number;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+        };
+        /** ShapeItems */
+        ShapeItems: {
+            crest: components["schemas"]["ShapeItem"];
+            /** Swells */
+            swells: components["schemas"]["ShapeItem"][];
+            /** Breaks */
+            breaks: components["schemas"]["ShapeItem"][];
+            /** Principles */
+            principles: components["schemas"]["ShapeItem"][];
+        };
+        /** ShapeOverview */
+        ShapeOverview: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "files" | "app";
+            /** Writable */
+            writable: boolean;
+            /** Config Dir */
+            config_dir: string;
+            /** Using Examples */
+            using_examples: boolean;
+            items: components["schemas"]["ShapeItems"];
+            /** Issues */
+            issues: components["schemas"]["ShapeIssue"][];
         };
         /** SlipIn */
         SlipIn: {
@@ -1420,6 +1671,237 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_v1_shape_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShapeOverview"];
+                };
+            };
+        };
+    };
+    preview_api_v1_shape_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_api_v1_shape_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+        };
+    };
+    export_zip_api_v1_shape_export_zip_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    reorder_api_v1_shape__kind__order_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "swell" | "break" | "principle";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_api_v1_shape__kind__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "swell" | "break" | "principle";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShapeItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_api_v1_shape__kind___item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "crest" | "swell" | "break" | "principle";
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShapeItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_api_v1_shape__kind___item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "swell" | "break" | "principle";
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

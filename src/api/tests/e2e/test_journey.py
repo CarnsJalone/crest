@@ -66,18 +66,7 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-@pytest.fixture(scope="module")
-def base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
-    tmp = tmp_path_factory.mktemp("e2e")
-    settings_probe = Settings()
-    if not (settings_probe.spa_dir / "index.html").is_file():
-        pytest.skip("web app not built: run `npm run build` in src/client")
-    settings = Settings(
-        env="test",
-        database_path=tmp / "crest.db",
-        config_dir=tmp / "no-config-here",
-        backup_dir=tmp / "backups",
-    )
+def _serve(settings: Settings) -> Iterator[str]:
     port = _free_port()
     server = uvicorn.Server(uvicorn.Config(create_app(settings), port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
@@ -90,6 +79,30 @@ def base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     yield f"http://127.0.0.1:{port}"
     server.should_exit = True
     thread.join(timeout=5)
+
+
+def _settings(tmp: Path, **extra: Any) -> Settings:
+    if not (Settings().spa_dir / "index.html").is_file():
+        pytest.skip("web app not built: run `npm run build` in src/client")
+    return Settings(
+        env="test",
+        database_path=tmp / "crest.db",
+        config_dir=tmp / "no-config-here",
+        backup_dir=tmp / "backups",
+        **extra,
+    )
+
+
+@pytest.fixture(scope="module")
+def base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+    """The example config (files mode)."""
+    yield from _serve(_settings(tmp_path_factory.mktemp("e2e")))
+
+
+@pytest.fixture(scope="module")
+def app_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+    """No config files at all: everything is made in the app."""
+    yield from _serve(_settings(tmp_path_factory.mktemp("e2e-app"), config_mode="app"))
 
 
 @pytest.fixture(scope="module")
@@ -494,4 +507,191 @@ def test_open_wave_home_has_one_slip_link_and_a_sane_heading_order(
         f"{base_url}/api/v1/sessions/{ctx.request.get(f'{base_url}/api/v1/sessions/open').json()['session']['id']}",
         data={"outcome": "abandoned"},
     )
+    ctx.close()
+
+
+# ---- Shape (the editor) ----------------------------------------------------------------------
+
+
+def _fill(page: Any, label: str, value: str) -> None:
+    page.get_by_label(label, exact=True).fill(value)
+
+
+def _add_break(page: Any, name: str, *, confirm: bool = False) -> None:
+    page.get_by_role("link", name="Add a break").click()
+    sync_api.expect(page.get_by_role("heading", name="New break")).to_be_visible()
+    _fill(page, "Name", name)
+    page.get_by_role("button", name="Save").click()
+    if confirm:
+        page.get_by_role("button", name="Save it").click()
+    sync_api.expect(page.get_by_role("status")).to_contain_text(f"Saved {name}")
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize("device", DEVICES)
+def test_shape_pages_fit_every_device(
+    browser: Any, base_url: str, shots: Path, device: str, theme: str
+) -> None:
+    tag = f"shape-{device.replace(' ', '_').replace('(', '').replace(')', '')}-{theme}"
+    ctx = _context(browser, device, theme)
+    page = ctx.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    expect = sync_api.expect
+
+    page.goto(base_url + "/shape")
+    expect(page.get_by_role("heading", name="Shape", exact=True)).to_be_visible()
+    expect(page.get_by_text("set up from config files")).to_be_visible()
+    expect(page.get_by_text("From your config files").first).to_be_visible()
+    _check(page, shots, tag, "1-overview")
+
+    page.get_by_role("link", name="Add a swell").click()
+    expect(page.get_by_role("heading", name="New swell")).to_be_visible()
+    _check(page, shots, tag, "2-new-swell")
+
+    # A file item opens read-only: locked, no Save, fields disabled.
+    page.goto(base_url + "/shape/swell/bored")
+    expect(page.get_by_text("comes from your config files").first).to_be_visible()
+    expect(page.get_by_role("button", name="Save")).to_have_count(0)
+    expect(page.get_by_label("Name", exact=True)).to_be_disabled()
+    _check(page, shots, tag, "3-locked")
+    assert not errors, errors
+    ctx.close()
+
+
+@pytest.mark.e2e
+def test_make_a_swell_and_ride_it(browser: Any, base_url: str, shots: Path) -> None:
+    ctx = _context(browser, "desktop-1366", "light")
+    page = ctx.new_page()
+    expect = sync_api.expect
+    page.goto(base_url + "/shape")
+
+    # The first save of a visit asks once; the id follows the name.
+    page.get_by_role("link", name="Add a break").click()
+    _fill(page, "Name", "Stretch it out")
+    expect(page.get_by_label("Id", exact=True)).to_have_value("stretch-it-out")
+    page.get_by_text("Show the YAML").click()
+    expect(page.locator("pre")).to_contain_text("id: stretch-it-out")
+    page.get_by_role("button", name="Save").click()
+    expect(page.get_by_role("heading", name="Save to this app?")).to_be_visible()
+    _check(page, shots, "shape-flow", "1-confirm")
+    page.get_by_role("button", name="Save it").click()
+    expect(page.get_by_role("status")).to_contain_text("Saved Stretch it out")
+
+    # No second question. Build a swell from the new break and one from the files.
+    page.get_by_role("link", name="Add a swell").click()
+    _fill(page, "Name", "Restless legs")
+    picker = page.get_by_label("Add a break…")
+    picker.select_option(label="Stretch it out")
+    page.get_by_role("button", name="Add", exact=True).click()
+    picker.select_option(label="Take a short walk")
+    page.get_by_role("button", name="Add", exact=True).click()
+    page.get_by_role("button", name="Save").click()
+    expect(page.get_by_role("status")).to_contain_text("Saved Restless legs")
+    expect(page.get_by_role("link", name="Restless legs")).to_be_visible()
+    _check(page, shots, "shape-flow", "2-overview")
+
+    # It is live: the normal flow offers it.
+    page.goto(base_url + "/")
+    page.get_by_role("button", name="Riding a wave").click()
+    expect(page.get_by_role("button", name="Restless legs")).to_be_visible()
+    page.get_by_role("button", name="Restless legs").click()
+    expect(page.get_by_role("heading", name="How strong is it right now?")).to_be_visible()
+    api = f"{base_url}/api/v1"
+    open_id = ctx.request.get(f"{api}/sessions/open").json()["session"]["id"]
+    ctx.request.patch(f"{api}/sessions/{open_id}", data={"outcome": "abandoned"})
+
+    # It can't be deleted while a swell uses it; deleting the swell frees it.
+    page.goto(base_url + "/shape/break/stretch-it-out")
+    page.get_by_role("button", name="Delete").click()
+    page.get_by_role("dialog").get_by_role("button", name="Delete").click()
+    expect(page.get_by_role("heading", name="Still in use")).to_be_visible()
+    expect(page.get_by_role("dialog")).to_contain_text("swell:restless-legs")
+    page.get_by_role("button", name="OK").click()
+    page.goto(base_url + "/shape/swell/restless-legs")
+    page.get_by_role("button", name="Delete").click()
+    page.get_by_role("dialog").get_by_role("button", name="Delete").click()
+    expect(page.get_by_role("link", name="Restless legs")).to_have_count(0)
+    page.goto(base_url + "/shape/break/stretch-it-out")
+    page.get_by_role("button", name="Delete").click()
+    page.get_by_role("dialog").get_by_role("button", name="Delete").click()
+    expect(page.get_by_role("link", name="Stretch it out")).to_have_count(0)
+    ctx.close()
+
+
+@pytest.mark.e2e
+def test_bring_it_ashore(browser: Any, base_url: str, shots: Path) -> None:
+    ctx = _context(browser, "Pixel 7", "light")
+    page = ctx.new_page()
+    expect = sync_api.expect
+    page.goto(base_url + "/shape")
+    page.get_by_role("button", name="Bring it ashore").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog.get_by_text("Unzip crest-config.zip")).to_be_visible()
+    expect(dialog.get_by_text("crest validate").first).to_be_visible()  # a command to copy
+    link = dialog.get_by_role("link", name="Download crest-config.zip")
+    expect(link).to_be_visible()
+    _check(page, shots, "shape-download", "1-sheet")
+
+    res = ctx.request.get(base_url + link.get_attribute("href").removeprefix(base_url))
+    assert res.headers["content-type"] == "application/zip"
+    ctx.close()
+
+
+@pytest.mark.e2e
+def test_shape_in_app_mode_builds_everything(browser: Any, app_url: str, shots: Path) -> None:
+    ctx = _context(browser, "desktop-1366", "dark")
+    page = ctx.new_page()
+    expect = sync_api.expect
+    page.goto(app_url + "/shape")
+    expect(page.get_by_text("There are no config files")).to_be_visible()
+    expect(page.get_by_text("From your config files")).to_have_count(0)
+    _check(page, shots, "shape-app", "1-empty")
+
+    _add_break(page, "Short walk")  # no confirmation question in app mode
+    page.get_by_role("link", name="Add a swell").click()
+    _fill(page, "Name", "Bored")
+    page.get_by_label("Add a break…").select_option(label="Short walk")
+    page.get_by_role("button", name="Add", exact=True).click()
+    page.get_by_role("button", name="Save").click()
+    expect(page.get_by_role("status")).to_contain_text("Saved Bored")
+
+    # The settings are editable here, and the greeting uses them.
+    page.get_by_role("link", name="Name, greetings and check-ins").click()
+    _fill(page, "Your name", "Sam")
+    page.get_by_role("button", name="Save").click()
+    expect(page.get_by_role("status")).to_contain_text("Saved settings")
+
+    page.goto(app_url + "/")
+    page.get_by_role("button", name="Riding a wave").click()
+    expect(page.get_by_role("button", name="Bored")).to_be_visible()
+    _check(page, shots, "shape-app", "2-flow")
+    ctx.close()
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("device", ["desktop-1366", "small-320", "iPad Mini"])
+def test_shape_map(browser: Any, base_url: str, shots: Path, device: str) -> None:
+    ctx = _context(browser, device, "light")
+    page = ctx.new_page()
+    expect = sync_api.expect
+    page.goto(base_url + "/shape")
+    page.get_by_role("link", name="See the map").click()
+    expect(page.get_by_role("heading", name="Map")).to_be_visible()
+    tag = f"shape-map-{device}"
+    if device == "small-320":  # phones: the same links as stacked groups, no drawing
+        expect(page.locator("svg path[stroke]")).to_have_count(0)
+        expect(page.get_by_role("link", name="Bored and restless").first).to_be_visible()
+        _check(page, shots, tag, "1-stacked")
+    else:
+        page.wait_for_timeout(400)
+        paths = page.locator("svg path[stroke]")
+        assert paths.count() >= 8  # every swell -> break and break -> principle link
+        page.get_by_role("link", name="Bored and restless").first.hover()
+        assert page.locator("svg path[stroke='var(--primary)']").count() >= 1
+        _check(page, shots, tag, "1-map")
+        page.get_by_role("link", name="Bored and restless").first.click()
+        expect(page.get_by_text("comes from your config files").first).to_be_visible()
     ctx.close()

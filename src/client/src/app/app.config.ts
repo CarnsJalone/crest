@@ -1,18 +1,12 @@
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import type { ApplicationConfig } from '@angular/core';
-import {
-  isDevMode,
-  provideAppInitializer,
-  provideBrowserGlobalErrorListeners,
-  inject,
-} from '@angular/core';
+import { provideAppInitializer, provideBrowserGlobalErrorListeners, inject } from '@angular/core';
 import {
   provideRouter,
   withComponentInputBinding,
   withInMemoryScrolling,
   withViewTransitions,
 } from '@angular/router';
-import { provideServiceWorker } from '@angular/service-worker';
 import { routes } from './app.routes';
 import { FocusService } from './core/focus.service';
 import { errorInterceptor } from './core/http/error.interceptor';
@@ -31,11 +25,6 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       inject(ThemeService);
       inject(FocusService);
-    }),
-    // The worker caches the app shell only: never API responses, never offline writes.
-    provideServiceWorker('ngsw-worker.js', {
-      enabled: !isDevMode(),
-      registrationStrategy: 'registerWhenStable:30000',
     }),
   ],
 };

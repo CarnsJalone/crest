@@ -18,6 +18,17 @@ import { TextFieldComponent } from '../../shared/ui/text-field/text-field.compon
 import { ThemeToggleComponent } from '../../shared/ui/theme-toggle/theme-toggle.component';
 import { TypedTextComponent } from '../../shared/ui/typed-text/typed-text.component';
 
+import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
+import { registerIcons } from '../../shared/ui/icon/icon-registry';
+import { CodeBlockComponent } from '../../shared/ui/code-block/code-block.component';
+import { IconPickerComponent } from '../../shared/ui/icon-picker/icon-picker.component';
+import { LockBadgeComponent } from '../../shared/ui/lock-badge/lock-badge.component';
+import { OrderedPickerComponent } from '../../shared/ui/ordered-picker/ordered-picker.component';
+import { SwitchComponent } from '../../shared/ui/switch/switch.component';
+import { SHAPE_ICONS } from '../shape/shape-icons';
+
+registerIcons({ ...CHOICE_ICONS, ...SHAPE_ICONS });
+
 const PRINCIPLES: Principle[] = [
   {
     id: 'urges-pass',
@@ -35,6 +46,11 @@ const PRINCIPLES: Principle[] = [
 @Component({
   selector: 'crest-gallery',
   imports: [
+    CodeBlockComponent,
+    IconPickerComponent,
+    LockBadgeComponent,
+    OrderedPickerComponent,
+    SwitchComponent,
     AlertComponent,
     ChoiceListComponent,
     BackLinkComponent,
@@ -57,6 +73,24 @@ const PRINCIPLES: Principle[] = [
   template: `
     <crest-page-title>Component gallery</crest-page-title>
     <p class="text-muted">Dev only. Toggle the theme to check both.</p>
+
+    <section class="flex flex-col gap-4">
+      <h2 class="text-xl">Editor pieces</h2>
+      <crest-switch
+        label="Ask for a 1-10 rating"
+        hint="At the start and the end"
+        [(checked)]="on"
+      />
+      <crest-lock-badge />
+      <crest-icon-picker [icons]="pickable" [(value)]="icon" />
+      <crest-ordered-picker
+        label="Breaks"
+        addLabel="Add a break…"
+        [options]="options"
+        [(value)]="chosen"
+      />
+      <crest-code-block text="id: stretch&#10;name: Stretch it out" label="Example" />
+    </section>
 
     <section class="flex flex-col gap-3">
       <h2 class="text-xl">Button, icon, theme toggle</h2>
@@ -131,6 +165,15 @@ const PRINCIPLES: Principle[] = [
   `,
 })
 export class GalleryComponent {
+  protected readonly on = signal(true);
+  protected readonly icon = signal('cloud');
+  protected readonly pickable = Object.keys(CHOICE_ICONS).slice(0, 8);
+  protected readonly options = [
+    { id: 'walk', name: 'Short walk' },
+    { id: 'call', name: 'Call a friend' },
+    { id: 'water', name: 'Cold water' },
+  ];
+  protected readonly chosen = signal<readonly string[]>(['walk']);
   protected readonly intensity = signal<number | null>(null);
   protected readonly note = signal('');
   protected readonly choice = signal<string | null>(null);

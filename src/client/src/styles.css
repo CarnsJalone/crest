@@ -93,8 +93,15 @@
   .rail-label {
     @apply transition-opacity duration-150;
   }
-  .group\/rail:not(:hover):not(:focus-within) .rail-label {
-    @apply opacity-0;
+  @media (hover: hover) {
+    .group\/rail:not(:hover):not(:focus-within) .rail-label {
+      @apply opacity-0;
+    }
+  }
+  @media (hover: none) {
+    .group\/rail:not(:focus-within) .rail-label {
+      @apply opacity-0;
+    }
   }
   .shell {
     @apply mx-auto w-full max-w-[30rem];

@@ -33,7 +33,7 @@ def test_invalid_config_refuses_to_start(settings: Settings, config_dir: Path) -
 
 
 def test_prod_never_falls_back_to_example(settings: Settings) -> None:
-    prod = settings.model_copy(update={"env": "prod"})
+    prod = settings.model_copy(update={"env": "prod", "config_mode": "files"})
     with pytest.raises(ConfigNotFound), TestClient(create_app(prod)):
         pass
 

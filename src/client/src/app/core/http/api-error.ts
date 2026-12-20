@@ -5,6 +5,8 @@ export type ApiErrorCode =
   | 'invalid'
   | 'conflict'
   | 'method_not_allowed'
+  | 'read_only'
+  | 'in_use'
   | 'error'
   | 'network';
 
@@ -14,6 +16,8 @@ const WARM: Record<ApiErrorCode, string> = {
   session_closed: "That step already happened. Let's pick up from here.",
   conflict: "That step already happened or didn't fit. Let's start fresh.",
   invalid: "That step already happened or didn't fit. Let's start fresh.",
+  read_only: "That comes from your config files, so it can't be changed here.",
+  in_use: 'Something still uses that. Remove it from there first.',
   error: 'Something went wrong on our side. Please try again.',
   network: "We couldn't reach the app. Check your connection and try again.",
 };
@@ -23,6 +27,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: ApiErrorCode,
+    /** The rest of the error body (e.g. `issues`, `referrers`), for screens that need it. */
+    readonly body: Record<string, unknown> = {},
   ) {
     super(WARM[code]);
     this.name = 'ApiError';

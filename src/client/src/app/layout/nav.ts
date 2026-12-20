@@ -9,4 +9,5 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { path: '/', label: 'Home', icon: 'house', exact: true },
   { path: '/reports', label: 'Reports', icon: 'chart-column', exact: false },
+  { path: '/shape', label: 'Shape', icon: 'shell', exact: false },
 ];

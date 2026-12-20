@@ -92,9 +92,11 @@ def _build(
     return bundle, []
 
 
-def semantic_issues(bundle: ConfigBundle, locate: Locate) -> list[ConfigIssue]:
+def semantic_issues(
+    bundle: ConfigBundle, locate: Locate, *, require_swell: bool = True
+) -> list[ConfigIssue]:
     issues: list[ConfigIssue] = []
-    if not bundle.swells:
+    if require_swell and not bundle.swells:
         issues.append(ConfigIssue("swells", "at least one swell is required"))
 
     for kind, items in (
@@ -194,7 +196,9 @@ def validate_dir(root: Path) -> LoadedConfig:
     return LoadedConfig(bundle, bundle.canonical_sha256(), warnings)
 
 
-def validate_payload(data: Any) -> tuple[ConfigBundle | None, list[ConfigIssue]]:
+def validate_payload(
+    data: Any, *, require_swell: bool = True
+) -> tuple[ConfigBundle | None, list[ConfigIssue]]:
     """Validate `{crest, swells[], breaks[], principles[]}`; issues carry JSON pointers."""
     if not isinstance(data, dict):
         return None, [ConfigIssue("", "expected an object")]
@@ -213,6 +217,6 @@ def validate_payload(data: Any) -> tuple[ConfigBundle | None, list[ConfigIssue]]
     def locate(kind: str, i: int) -> str:
         return f"/{FOLDERS[kind]}/{i}"
 
-    issues = semantic_issues(bundle, locate)
+    issues = semantic_issues(bundle, locate, require_swell=require_swell)
     ok = not issues
     return (bundle if ok else None), issues + warnings_for(bundle, locate)

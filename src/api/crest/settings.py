@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     config_example_fallback: bool = True
     config_example_dir: Path = Path("examples/config")
 
+    # `auto`: file-driven when a config dir is found, else everything is made in the app (Shape).
+    config_mode: Literal["auto", "files", "app"] = "auto"
+    # Set false to make a file-driven deployment strictly read-only (Shape refuses every write).
+    editor_writes: bool = True
+
     # The built Angular app (`npm run build` in client/ writes here; the image ships it).
     spa_dir: Path = Path(__file__).resolve().parent / "spa"
 

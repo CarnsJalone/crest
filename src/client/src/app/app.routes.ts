@@ -28,6 +28,10 @@ export const routes: Routes = [
         loadChildren: () =>
           import('./features/reports/reports.routes').then((m) => m.REPORTS_ROUTES),
       },
+      {
+        path: 'shape',
+        loadChildren: () => import('./features/shape/shape.routes').then((m) => m.SHAPE_ROUTES),
+      },
       ...dev,
     ],
   },

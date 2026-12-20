@@ -48,3 +48,10 @@ export interface HistoryQuery extends DateRangeQuery {
   cursor?: string;
   limit?: number;
 }
+
+export type ShapeOverview = S['ShapeOverview'];
+export type ShapeItem = S['ShapeItem'];
+export type ShapeIssue = S['ShapeIssue'];
+export type ShapePreview = S['PreviewOut'];
+export type ShapeExport = S['ExportOut'];
+export type ShapeKind = 'swell' | 'break' | 'principle';

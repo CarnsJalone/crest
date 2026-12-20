@@ -4,6 +4,7 @@ from crest.models.base import Base, utcnow
 from crest.models.config import (
     Break,
     BreakPrinciple,
+    ConfigItem,
     ConfigVersion,
     Greeting,
     Principle,
@@ -17,6 +18,7 @@ __all__ = [
     "Base",
     "Break",
     "BreakPrinciple",
+    "ConfigItem",
     "ConfigVersion",
     "EventType",
     "Greeting",

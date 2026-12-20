@@ -10,13 +10,15 @@ const KNOWN: readonly ApiErrorCode[] = [
   'invalid',
   'conflict',
   'method_not_allowed',
+  'read_only',
+  'in_use',
 ];
 
 function toApiError(e: HttpErrorResponse): ApiError {
   if (e.status === 0) return new ApiError(0, 'network');
-  const raw = (e.error as { code?: unknown } | null)?.code;
-  const code = KNOWN.find((k) => k === raw) ?? 'error';
-  return new ApiError(e.status, code);
+  const body = (e.error ?? {}) as Record<string, unknown>;
+  const code = KNOWN.find((k) => k === body['code']) ?? 'error';
+  return new ApiError(e.status, code, typeof body === 'object' ? body : {});
 }
 
 /** Turns every failed API call into an ApiError, so raw `detail` text never reaches a screen. */

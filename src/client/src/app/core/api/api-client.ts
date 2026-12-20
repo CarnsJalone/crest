@@ -19,6 +19,11 @@ import type {
   RandomPick,
   Rates,
   Session,
+  ShapeExport,
+  ShapeItem,
+  ShapeKind,
+  ShapeOverview,
+  ShapePreview,
   SessionEvent,
   SessionStart,
   SessionUpdate,
@@ -87,4 +92,23 @@ export class ApiClient {
   crest = (q: DateRangeQuery, bucket: Bucket) => this.get<Crest>('/stats/crest', { ...q, bucket });
   swellRates = (q: DateRangeQuery = {}) => this.get<Rates>('/stats/swells', { ...q });
   breakRates = (q: DateRangeQuery = {}) => this.get<Rates>('/stats/breaks', { ...q });
+
+  // ---- shape (the editor) ----
+  shape = () => this.get<ShapeOverview>('/shape');
+  shapeExport = () => this.get<ShapeExport>('/shape/export');
+  shapePreview(kind: ShapeKind | 'crest', data: Record<string, unknown>): Observable<ShapePreview> {
+    return this.http.post<ShapePreview>(`${V1}/shape/preview`, { kind, data });
+  }
+  shapeCreate(kind: ShapeKind, data: Record<string, unknown>): Observable<ShapeItem> {
+    return this.http.post<ShapeItem>(`${V1}/shape/${kind}`, data);
+  }
+  shapeUpdate(kind: ShapeKind | 'crest', id: string, data: Record<string, unknown>) {
+    return this.http.put<ShapeItem>(`${V1}/shape/${kind}/${id}`, data);
+  }
+  shapeDelete(kind: ShapeKind, id: string): Observable<void> {
+    return this.http.delete<void>(`${V1}/shape/${kind}/${id}`);
+  }
+  shapeReorder(kind: ShapeKind, ids: string[]): Observable<void> {
+    return this.http.post<void>(`${V1}/shape/${kind}/order`, { ids });
+  }
 }

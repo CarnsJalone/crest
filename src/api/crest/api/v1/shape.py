@@ -1,0 +1,80 @@
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Body, Depends, Request, Response
+
+from crest.api.v1.deps import Db
+from crest.schemas.shape import (
+    ExportOut,
+    ItemKind,
+    Kind,
+    OrderIn,
+    PreviewIn,
+    PreviewOut,
+    ShapeItem,
+    ShapeOverview,
+)
+from crest.services.shape import ShapeService
+
+router = APIRouter(tags=["shape"])
+CREATED = 201
+
+
+def shape_service(db: Db, request: Request) -> ShapeService:
+    return ShapeService(db, request.app.state.boot.shape, request.app.state.clock)
+
+
+Shape = Annotated[ShapeService, Depends(shape_service)]
+Data = Annotated[dict[str, Any], Body()]
+
+
+def _base(request: Request) -> str:
+    return str(request.base_url).rstrip("/")
+
+
+@router.get("/shape", response_model=ShapeOverview)
+def overview(svc: Shape) -> ShapeOverview:
+    """Everything, with where it came from. Items from the config files are read-only."""
+    return svc.overview()
+
+
+@router.post("/shape/preview", response_model=PreviewOut)
+def preview(body: PreviewIn, svc: Shape, request: Request) -> PreviewOut:
+    """The YAML an unsaved item would become, plus its problems. Saves nothing."""
+    return svc.preview(body.kind, body.data, _base(request))
+
+
+@router.get("/shape/export", response_model=ExportOut)
+def export(svc: Shape, request: Request) -> ExportOut:
+    """All files plus step-by-step directions for putting them in place."""
+    return svc.export(_base(request), f"{_base(request)}/api/v1/shape/export.zip")
+
+
+@router.get("/shape/export.zip")
+def export_zip(svc: Shape, request: Request) -> Response:
+    return Response(
+        svc.export_zip(_base(request)),
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="crest-config.zip"'},
+    )
+
+
+@router.post("/shape/{kind}/order", status_code=204)
+def reorder(kind: ItemKind, body: OrderIn, svc: Shape) -> Response:
+    svc.reorder(kind, body.ids)
+    return Response(status_code=204)
+
+
+@router.post("/shape/{kind}", response_model=ShapeItem, status_code=CREATED)
+def create(kind: ItemKind, data: Data, svc: Shape) -> ShapeItem:
+    return svc.create(kind, data)
+
+
+@router.put("/shape/{kind}/{item_id}", response_model=ShapeItem)
+def update(kind: Kind, item_id: str, data: Data, svc: Shape) -> ShapeItem:
+    return svc.update(kind, item_id, data)
+
+
+@router.delete("/shape/{kind}/{item_id}", status_code=204)
+def delete(kind: ItemKind, item_id: str, svc: Shape) -> Response:
+    svc.delete(kind, item_id)
+    return Response(status_code=204)

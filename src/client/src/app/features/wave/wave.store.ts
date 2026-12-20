@@ -4,6 +4,8 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import type { NewEvent, Session, SwellDetail } from '../../core/api/models';
+import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
+import { registerIcons } from '../../shared/ui/icon/icon-registry';
 import { ApiError } from '../../core/http/api-error';
 
 /** Where a failed write on a finished wave should land. */
@@ -17,6 +19,10 @@ type Intent = 'close' | 'other';
 export class WaveStore {
   private readonly api = inject(ApiClient);
   private readonly router = inject(Router);
+
+  constructor() {
+    registerIcons(CHOICE_ICONS); // swells and breaks may show any of these
+  }
 
   /** The session this store is on; set by the route guard (route params are not known earlier). */
   sid = '';

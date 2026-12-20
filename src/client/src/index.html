@@ -27,6 +27,18 @@
         if (t === 'dark') document.querySelector('meta[name="theme-color"]').content = '#0b1a26';
       })();
     </script>
+    <script>
+      // The app shell is cached by Angular's service worker (ngsw-worker.js, built with the app).
+      // Registered here, not through @angular/service-worker, to keep that code out of the first
+      // load; nothing in the app uses its update API. Skipped under `ng serve` (port 4200).
+      if ('serviceWorker' in navigator && location.port !== '4200') {
+        addEventListener('load', function () {
+          setTimeout(function () {
+            navigator.serviceWorker.register('ngsw-worker.js').catch(function () {});
+          }, 3000);
+        });
+      }
+    </script>
     <link
       rel="preload"
       href="fonts/inter-latin-wght.woff2"

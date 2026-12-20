@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
+import { extraIcons } from './icon-registry';
 import { ICON_SET } from './icon-set';
 
 /** Lucide icon as inline SVG. Decorative unless `label` is given. Unknown names show a circle. */
@@ -32,6 +33,8 @@ export class IconComponent {
   private readonly sanitizer = inject(DomSanitizer);
   // The markup is vendored Lucide SVG shipped in the bundle, never user input.
   protected readonly markup = computed(() =>
-    this.sanitizer.bypassSecurityTrustHtml(ICON_SET[this.name()] ?? ICON_SET['circle'] ?? ''),
+    this.sanitizer.bypassSecurityTrustHtml(
+      ICON_SET[this.name()] ?? extraIcons()[this.name()] ?? ICON_SET['circle'] ?? '',
+    ),
   );
 }

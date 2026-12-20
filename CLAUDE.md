@@ -20,18 +20,26 @@ It is the only `CLAUDE.md` for this repo. It sets the broad architectural direct
 ## What crest is
 A private, single-user web app for riding out cravings (urge surfing) and tracking every one. The
 tone is warm and never shaming. The headline stat is "waves ridden", not a streak. Mobile is a hard
-requirement. Design: [PLAN.md](PLAN.md). Brief: [PROMPT.md](PROMPT.md) (wins on conflict; flag it).
+requirement.
+**Language:** ocean/wave/surf themed. Use a theme word wherever the meaning survives (a craving is a
+wave, its cause a swell, a helper a break, getting through it riding it out, the editor is Shape).
+Action buttons stay plain ("Save", "Download") when a theme word would hide what happens.
+Design: [PLAN.md](PLAN.md). Brief: [PROMPT.md](PROMPT.md) (wins on conflict; flag it).
 Status and commands: [README.md](README.md).
 
 ## Architecture direction
 - API-first: `/api/v1` and (later) MCP are thin adapters over one service layer in
   `src/api/crest/services/`. No HTTP calls from the app to itself; no business logic in routes.
-- The config directory is the source of truth: `crest.yaml` plus one YAML file per **swell** (what
+- The config directory is the source of truth for file items: `crest.yaml` plus one YAML file per **swell** (what
   makes a wave rise), **break** (one thing that helps) and **principle** (an idea to keep in mind);
   swell -> breaks -> principles. Validated by `crest/config/` against the generated
   `src/api/schema/*.schema.json`, synced into SQLite at startup (upsert by id, archive, never delete;
   links stored per config version). Regenerate schemas after changing `crest/config/model.py`; a
   test fails on drift. Layout and fields: README "The config".
+  **Shape** (`/shape`, `services/shape.py`) makes items in the app: they live in `config_item`, are merged
+  with the files at startup (the file wins on an id clash; the app copy is dropped), validated together,
+  and synced as a new config version on every write. File items are read-only in the API and UI; the
+  app never writes the config dir (export is a download). Spec: `.rnd/06`.
 - SQLite + SQLAlchemy 2 + Alembic. Migrations run at startup. One instance only.
 - Layers: `repositories/` (SQL, return None) → `services/` (logic; each write method is one
   commit; raise `services.errors`) → `api/v1` (thin routes; errors map to 404/409/422). Services

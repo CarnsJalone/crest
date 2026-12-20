@@ -13,7 +13,8 @@ Get over the crest of a craving, and track every wave. Design: [PLAN.md](PLAN.md
 | M4 design system (tokens, shared components, gallery at `/dev/components`, dev only) | done |
 | M5 core UI (swell → breaks → principles → close-out, slip path, PWA, mobile test matrix) | rebuilt in Angular (M6) |
 | M6 Angular SPA replaces the Jinja UI, plus reports (spec `.rnd/04`) | built (API, flow, reports, Jinja removed); real-phone pass by the user pending |
-| M7–M9 (editor, deploy, MCP) | not started |
+| M7 Shape: make swells, breaks and principles in the app, preview the YAML, download it (spec `.rnd/06`) | built; validation pending |
+| M8–M9 (deploy, MCP) | not started |
 
 CI is not set up yet (planned with deploy, M8). Hosting, login and production config storage are open
 decisions: [PLAN.md §10](PLAN.md).
@@ -133,6 +134,23 @@ scope: break                # break (default) = only with breaks that list it
   still shows the setup it was ridden with. Changing nothing changes nothing (same content hash).
 - Over HTTP: `GET /api/v1/swells`, `/swells/{id}`, `/swells/{id}/random`, `/breaks/{id}`,
   `/principles?scope=global`, and `POST /api/v1/config/validate` to check a config without saving it.
+
+### Shape: editing in the app
+
+`/shape` lets you add swells, breaks and principles without touching files.
+
+- **Two kinds of item.** From your config files (locked, greyed out, read-only) and made in the app
+  (stored in the database, live the moment they are saved). They are validated together, so a swell made in
+  the app can use a break from your files. If the same id later appears in a file, the file wins.
+- **Modes** (`CREST_CONFIG_MODE`, default `auto`): `files` when a config directory is found,
+  otherwise `app`, where everything (name, greetings and all) is made in Shape. `CREST_EDITOR_WRITES=false`
+  makes a file-driven deployment strictly read-only.
+- **Bring it ashore.** The download is a zip of your whole config as YAML files, with step-by-step
+  directions worked out for this server (container or not, where the config folder is, git). The app
+  never writes the config folder itself. After you copy the files in and restart, those items come
+  from your files.
+- API: `GET /api/v1/shape`, `POST|PUT|DELETE /shape/{kind}[/{id}]`, `POST /shape/{kind}/order`,
+  `POST /shape/preview`, `GET /shape/export` (JSON with `directions`) and `/shape/export.zip`.
 
 ## Database changes
 

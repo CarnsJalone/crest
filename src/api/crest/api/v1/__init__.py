@@ -5,25 +5,29 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from crest.api.v1 import config, sessions, stats
+from crest.api.v1 import config, sessions, shape, stats
 from crest.services.errors import ServiceError
 
 router = APIRouter(prefix="/api/v1")
-for module in (config, sessions, stats):
+for module in (config, sessions, shape, stats):
     router.include_router(module.router)
 
 
 HTTP_CODES = {404: "not_found", 405: "method_not_allowed"}
 
 
-def _json(status: int, detail: str, code: str) -> JSONResponse:
+def _json(
+    status: int, detail: str, code: str, extra: dict[str, object] | None = None
+) -> JSONResponse:
     """The one error body: a message for logs, a stable `code` for clients (never shown as is)."""
-    return JSONResponse(status_code=status, content={"detail": detail, "code": code})
+    return JSONResponse(
+        status_code=status, content={"detail": detail, "code": code, **(extra or {})}
+    )
 
 
 async def _service_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, ServiceError)
-    return _json(exc.status_code, str(exc), exc.code)
+    return _json(exc.status_code, str(exc), exc.code, exc.extra)
 
 
 async def _invalid_request(request: Request, exc: Exception) -> JSONResponse:

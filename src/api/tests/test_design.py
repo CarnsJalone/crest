@@ -10,7 +10,9 @@ from tools import check_budget
 SRC = Path(__file__).resolve().parent.parent
 CLIENT = SRC.parent / "client" / "src"
 TOKENS = (CLIENT / "styles/tokens.css").read_text()
-ICON_SET = (CLIENT / "app/shared/ui/icon/icon-set.ts").read_text()
+ICON_SET = "\n".join(
+    (CLIENT / f"app/shared/ui/icon/{name}.ts").read_text() for name in ("icon-set", "choice-icons")
+)
 
 # (foreground, background, minimum ratio): text pairs need 4.5:1 (WCAG AA), focus ring 3:1.
 PAIRS = [

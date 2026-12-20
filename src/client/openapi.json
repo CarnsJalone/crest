@@ -803,6 +803,336 @@
         }
       }
     },
+    "/api/v1/shape": {
+      "get": {
+        "tags": [
+          "shape"
+        ],
+        "summary": "Overview",
+        "description": "Everything, with where it came from. Items from the config files are read-only.",
+        "operationId": "overview_api_v1_shape_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShapeOverview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shape/preview": {
+      "post": {
+        "tags": [
+          "shape"
+        ],
+        "summary": "Preview",
+        "description": "The YAML an unsaved item would become, plus its problems. Saves nothing.",
+        "operationId": "preview_api_v1_shape_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shape/export": {
+      "get": {
+        "tags": [
+          "shape"
+        ],
+        "summary": "Export",
+        "description": "All files plus step-by-step directions for putting them in place.",
+        "operationId": "export_api_v1_shape_export_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shape/export.zip": {
+      "get": {
+        "tags": [
+          "shape"
+        ],
+        "summary": "Export Zip",
+        "operationId": "export_zip_api_v1_shape_export_zip_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shape/{kind}/order": {
+      "post": {
+        "tags": [
+          "shape"
+        ],
+        "summary": "Reorder",
+        "operationId": "reorder_api_v1_shape__kind__order_post",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "swell",
+                "break",
+                "principle"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shape/{kind}": {
+      "post": {
+        "tags": [
+          "shape"
+        ],
+        "summary": "Create",
+        "operationId": "create_api_v1_shape__kind__post",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "swell",
+                "break",
+                "principle"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "title": "Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShapeItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shape/{kind}/{item_id}": {
+      "put": {
+        "tags": [
+          "shape"
+        ],
+        "summary": "Update",
+        "operationId": "update_api_v1_shape__kind___item_id__put",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "crest",
+                "swell",
+                "break",
+                "principle"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "title": "Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShapeItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "shape"
+        ],
+        "summary": "Delete",
+        "operationId": "delete_api_v1_shape__kind___item_id__delete",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "swell",
+                "break",
+                "principle"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/stats/summary": {
       "get": {
         "tags": [
@@ -1694,6 +2024,68 @@
         ],
         "title": "EventOut"
       },
+      "ExportFile": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "yaml": {
+            "type": "string",
+            "title": "Yaml"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "yaml"
+        ],
+        "title": "ExportFile"
+      },
+      "ExportOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "success",
+            "title": "Status",
+            "default": "success"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "files",
+              "app"
+            ],
+            "title": "Mode"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ExportFile"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "zip_url": {
+            "type": "string",
+            "title": "Zip Url"
+          },
+          "directions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Directions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "files",
+          "zip_url",
+          "directions"
+        ],
+        "title": "ExportOut"
+      },
       "GreetingOut": {
         "properties": {
           "text": {
@@ -1973,6 +2365,22 @@
         ],
         "title": "OpenSessionOut"
       },
+      "OrderIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "title": "OrderIn"
+      },
       "OutcomesOut": {
         "properties": {
           "rode_it_out": {
@@ -2000,6 +2408,57 @@
           "open"
         ],
         "title": "OutcomesOut"
+      },
+      "PreviewIn": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "crest",
+              "swell",
+              "break",
+              "principle"
+            ],
+            "title": "Kind"
+          },
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "data"
+        ],
+        "title": "PreviewIn"
+      },
+      "PreviewOut": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "yaml": {
+            "type": "string",
+            "title": "Yaml"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/ShapeIssue"
+            },
+            "type": "array",
+            "title": "Issues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "yaml",
+          "issues"
+        ],
+        "title": "PreviewOut"
       },
       "PrincipleOut": {
         "properties": {
@@ -2323,6 +2782,164 @@
         },
         "type": "object",
         "title": "SessionUpdate"
+      },
+      "ShapeIssue": {
+        "properties": {
+          "item": {
+            "type": "string",
+            "title": "Item",
+            "description": "`<kind>:<id>` of the item the problem is in"
+          },
+          "field": {
+            "type": "string",
+            "title": "Field",
+            "description": "JSON pointer inside the item, or empty for the whole item"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item",
+          "field",
+          "message"
+        ],
+        "title": "ShapeIssue"
+      },
+      "ShapeItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "crest",
+              "swell",
+              "break",
+              "principle"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "file",
+              "app"
+            ],
+            "title": "Origin"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "origin",
+          "position",
+          "data"
+        ],
+        "title": "ShapeItem"
+      },
+      "ShapeItems": {
+        "properties": {
+          "crest": {
+            "$ref": "#/components/schemas/ShapeItem"
+          },
+          "swells": {
+            "items": {
+              "$ref": "#/components/schemas/ShapeItem"
+            },
+            "type": "array",
+            "title": "Swells"
+          },
+          "breaks": {
+            "items": {
+              "$ref": "#/components/schemas/ShapeItem"
+            },
+            "type": "array",
+            "title": "Breaks"
+          },
+          "principles": {
+            "items": {
+              "$ref": "#/components/schemas/ShapeItem"
+            },
+            "type": "array",
+            "title": "Principles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "crest",
+          "swells",
+          "breaks",
+          "principles"
+        ],
+        "title": "ShapeItems"
+      },
+      "ShapeOverview": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "files",
+              "app"
+            ],
+            "title": "Mode"
+          },
+          "writable": {
+            "type": "boolean",
+            "title": "Writable"
+          },
+          "config_dir": {
+            "type": "string",
+            "title": "Config Dir"
+          },
+          "using_examples": {
+            "type": "boolean",
+            "title": "Using Examples"
+          },
+          "items": {
+            "$ref": "#/components/schemas/ShapeItems"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/ShapeIssue"
+            },
+            "type": "array",
+            "title": "Issues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "writable",
+          "config_dir",
+          "using_examples",
+          "items",
+          "issues"
+        ],
+        "title": "ShapeOverview"
       },
       "SlipIn": {
         "properties": {
