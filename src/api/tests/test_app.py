@@ -15,7 +15,9 @@ def test_health_and_ready_after_startup(settings: Settings) -> None:
     with TestClient(app) as client:  # runs the lifespan (migrate + sync example config)
         assert client.get("/health").json() == {"status": "ok"}
         assert client.get("/ready").json() == {"status": "ready"}
-        assert client.get("/metrics").status_code == 200
+        metrics = client.get("/metrics")
+        assert metrics.status_code == 200
+        assert metrics.headers["content-type"].startswith("text/plain")  # not the SPA fallback
         assert client.get("/api/openapi.json").status_code == 200
 
 

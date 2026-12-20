@@ -9,8 +9,8 @@ import random
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
-from prometheus_client import make_asgi_app
+from fastapi import FastAPI, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from crest.api import health, v1
 from crest.bootstrap import ConfigNotFound, boot
@@ -69,6 +69,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router)
     v1.install(app)
-    app.mount("/metrics", make_asgi_app())
+
+    # A plain route, not a Mount: a Mount only matches "/metrics/", so the SPA catch-all
+    # would answer "/metrics" (what scrapers request) instead.
+    @app.get("/metrics", include_in_schema=False)
+    def metrics() -> Response:
+        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
     spa.install(app, settings.spa_dir)  # last: catches every other GET
     return app
