@@ -1,6 +1,8 @@
 """Mobile test matrix (PLAN §5): the whole journey on real Chrome, per device, in both themes.
 
-Skips when Chrome is not installed. Screenshots go to $CREST_E2E_SHOTS (default: pytest tmp dir).
+Runs against the built Angular app served by FastAPI (`npm run build` in src/client first).
+Skips when Chrome is not installed or the app is not built.
+Screenshots go to $CREST_E2E_SHOTS (default: pytest tmp dir).
 """
 
 import os
@@ -44,7 +46,7 @@ TAP_CHECK = """(min) => [...document.querySelectorAll('a, button, label.tap, sum
   .map(([e, r]) => `${e.tagName} "${e.textContent.trim().slice(0, 30)}" `
     + `${r.width.toFixed(0)}x${r.height.toFixed(0)}`)"""
 
-# Wait out htmx view transitions so checks and screenshots see the new page, not a crossfade.
+# Wait out router view transitions so checks and screenshots see the new page, not a crossfade.
 SETTLE = """() => Promise.all(document.getAnimations()
   .filter(a => (a.effect?.pseudoElement || '').startsWith('::view-transition'))
   .map(a => a.finished.catch(() => null)))"""
@@ -59,6 +61,9 @@ def _free_port() -> int:
 @pytest.fixture(scope="module")
 def base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     tmp = tmp_path_factory.mktemp("e2e")
+    settings_probe = Settings()
+    if not (settings_probe.spa_dir / "index.html").is_file():
+        pytest.skip("web app not built: run `npm run build` in src/client")
     settings = Settings(
         env="test",
         database_path=tmp / "crest.db",
@@ -115,7 +120,7 @@ def _context(browser: Any, device: str, theme: str) -> Any:
 def _check(page: Any, shots: Path, tag: str, step: str) -> None:
     page.wait_for_load_state("networkidle")
     page.evaluate(SETTLE)
-    page.wait_for_timeout(350)  # htmx starts the transition after the swap; let it finish
+    page.wait_for_timeout(350)  # the view transition starts after the route swap; let it finish
     overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
     assert overflow <= 0, f"{tag} {step}: horizontal scroll of {overflow}px"
     small = page.evaluate(TAP_CHECK, MIN_TAP)
@@ -163,7 +168,7 @@ def test_journey(browser: Any, base_url: str, shots: Path, device: str, theme: s
     expect(page.get_by_role("link", name="Done")).to_be_visible()
     _check(page, shots, tag, "5-break")
     page.get_by_role("button", name="Remember why").click()
-    sheet = page.locator("dialog#why")
+    sheet = page.locator("dialog[open]")
     expect(sheet).to_be_visible()
     _check(page, shots, tag, "5b-sheet")
     page.keyboard.press("Escape")
@@ -189,6 +194,35 @@ def test_journey(browser: Any, base_url: str, shots: Path, device: str, theme: s
     _check(page, shots, tag, "9-slip-logged")
 
     assert not errors, errors
+    ctx.close()
+
+
+@pytest.mark.e2e
+def test_check_in_and_the_theme_toggle(browser: Any, base_url: str, shots: Path) -> None:
+    ctx = _context(browser, "Pixel 7", "light")
+    page = ctx.new_page()
+    page.goto(base_url + "/")
+    page.get_by_role("button", name="Dark theme").click()
+    assert page.evaluate("document.documentElement.dataset.theme") == "dark"
+    page.reload()
+    assert page.evaluate("document.documentElement.dataset.theme") == "dark"  # remembered
+    page.get_by_role("button", name="I'm OK right now").click()
+    sync_api.expect(page.get_by_role("heading", name="Nice. Logged.")).to_be_visible()
+    _check(page, shots, "pixel-dark", "checked-in")
+    ctx.close()
+
+
+@pytest.mark.e2e
+def test_deep_links_and_unknown_pages(browser: Any, base_url: str, shots: Path) -> None:
+    ctx = _context(browser, "Pixel 7", "light")
+    page = ctx.new_page()
+    page.goto(base_url + "/s/00000000-0000-0000-0000-000000000000/w")  # no such wave: home
+    sync_api.expect(page.get_by_role("button", name="I'm OK right now")).to_be_visible()
+    page.goto(base_url + "/no/such/page")
+    sync_api.expect(page.get_by_role("heading", name="We couldn't find that page.")).to_be_visible()
+    page.goto(base_url + "/slip/logged")  # reachable directly, and reloadable
+    page.reload()
+    sync_api.expect(page.get_by_role("heading", name="Logged.")).to_be_visible()
     ctx.close()
 
 
@@ -226,11 +260,11 @@ def test_principles_log_only_when_the_sheet_opens(browser: Any, base_url: str, s
     with page.expect_response(lambda r: r.url.endswith("/events")) as first:
         page.get_by_role("button", name="Remember why").click()
     assert first.value.ok, first.value.status  # principle_viewed reached the API
-    dialog = page.locator("dialog#why")
-    seen = dialog.locator("p.font-serif:visible").first.inner_text()
+    dialog = page.locator("dialog[open]")
+    seen = dialog.locator("p.font-serif").first.inner_text()
     with page.expect_response(lambda r: r.url.endswith("/events")):
         dialog.get_by_role("button", name="Next").click()
-    assert dialog.locator("p.font-serif:visible").first.inner_text() != seen
+    assert dialog.locator("p.font-serif").first.inner_text() != seen
     page.keyboard.press("Escape")
     page.get_by_role("button", name="Remember why").click()  # reopening must not log again
     page.wait_for_timeout(300)
@@ -242,19 +276,17 @@ def test_principles_log_only_when_the_sheet_opens(browser: Any, base_url: str, s
 def test_every_break_page_fits_a_small_phone(browser: Any, base_url: str, shots: Path) -> None:
     ctx = _context(browser, "small-320", "dark")
     page = ctx.new_page()
+    api = f"{base_url}/api/v1"
     for swell in ("bored", "late-night", "stressed", "caught-off-guard"):
-        landed = ctx.request.post(f"{base_url}/wave")  # follows the 303 to the swell picker
-        sid = landed.url.rsplit("/", 1)[-1]
-        ctx.request.post(f"{base_url}/s/{sid}/swell", form={"swell_id": swell})
-        page.goto(f"{base_url}/s/{sid}/w")
-        hrefs = page.locator("a[href*='/b/']").evaluate_all(
-            "els => els.map(e => e.getAttribute('href'))"
-        )
-        assert hrefs, swell
-        for href in hrefs:
-            page.goto(base_url + href)
-            _check(page, shots, f"sweep-{swell}", href.rsplit("/", 1)[-1])
-        ctx.request.post(f"{base_url}/s/{sid}/close")
+        sid = ctx.request.post(f"{api}/sessions", data={"entry": "craving"}).json()["id"]
+        ctx.request.patch(f"{api}/sessions/{sid}", data={"swell_id": swell})
+        breaks = ctx.request.get(f"{api}/swells/{swell}").json()["breaks"]
+        assert breaks, swell
+        for b in breaks:
+            page.goto(f"{base_url}/s/{sid}/b/{b['id']}")
+            sync_api.expect(page.get_by_role("link", name="Done")).to_be_visible()
+            _check(page, shots, f"sweep-{swell}", b["id"])
+        ctx.request.patch(f"{api}/sessions/{sid}", data={"outcome": "rode_it_out"})
     ctx.close()
 
 
@@ -270,12 +302,25 @@ def test_back_then_resubmit_is_not_a_dead_end(browser: Any, base_url: str, shots
     page.get_by_role("link", name="Done").click()
     page.get_by_role("button", name="I rode it out").click()
     sync_api.expect(page.get_by_role("heading", name="You rode it out.")).to_be_visible()
-    page.go_back()  # htmx restores the close page it saw
-    again = page.get_by_role("button", name="I rode it out")
-    if again.count():
-        again.click()  # the server answers with a redirect, not an error the user can't see
-        sync_api.expect(page.get_by_role("heading", name="You rode it out.")).to_be_visible()
-    else:
-        sync_api.expect(page.get_by_role("button", name="Riding a wave")).to_be_visible()
+    page.go_back()  # the close page: its wave is over, so the app sends you home
+    sync_api.expect(page.get_by_role("button", name="Riding a wave")).to_be_visible()
     sync_api.expect(page.get_by_text("That step already happened")).to_have_count(0)
+    ctx.close()
+
+
+@pytest.mark.e2e
+def test_double_tap_on_close_lands_on_ridden(browser: Any, base_url: str, shots: Path) -> None:
+    ctx = _context(browser, "Pixel 7", "light")
+    page = ctx.new_page()
+    api = f"{base_url}/api/v1"
+    sid = ctx.request.post(f"{api}/sessions", data={"entry": "craving"}).json()["id"]
+    ctx.request.patch(f"{api}/sessions/{sid}", data={"swell_id": "bored"})
+    page.goto(f"{base_url}/s/{sid}/close")
+    button = page.get_by_role("button", name="I rode it out")
+    expect = sync_api.expect
+    expect(button).to_be_visible()
+    # The wave is closed behind the page's back (another tab, a double tap): no dead end.
+    ctx.request.patch(f"{api}/sessions/{sid}", data={"outcome": "rode_it_out"})
+    button.click()
+    expect(page.get_by_role("heading", name="You rode it out.")).to_be_visible()
     ctx.close()

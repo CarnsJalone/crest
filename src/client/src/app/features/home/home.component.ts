@@ -1,23 +1,83 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { ApiClient } from '../../core/api/api-client';
+import { RouterLink } from '@angular/router';
+import { AlertComponent } from '../../shared/ui/alert/alert.component';
+import { ButtonComponent } from '../../shared/ui/button/button.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
 import { TypedTextComponent } from '../../shared/ui/typed-text/typed-text.component';
+import { PAGE } from '../../shared/page';
+import { HomeStore } from './home.store';
 
-/** Placeholder home: proves the shell, API client and types end to end. Phase 3 builds it out. */
 @Component({
   selector: 'crest-home',
-  imports: [PageTitleComponent, TypedTextComponent],
+  imports: [AlertComponent, ButtonComponent, PageTitleComponent, RouterLink, TypedTextComponent],
+  providers: [HomeStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<crest-page-title>
-    @if (greeting.value(); as g) {
-      <crest-typed-text [text]="g.text" />
-    } @else {
-      <span class="invisible">&nbsp;</span>
+  host: { class: PAGE },
+  template: `@if (store.wave(); as wave) {
+      <section
+        class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4"
+        aria-labelledby="checkback"
+      >
+        <h2 id="checkback" class="text-xl">
+          {{ store.checkBackDue() ? 'Earlier you were riding a wave.' : "You're riding a wave." }}
+          How did it go?
+        </h2>
+        <button crest-button [full]="true" [disabled]="store.busy()" (click)="store.rodeIt()">
+          I rode it out
+        </button>
+        <a
+          crest-button
+          variant="secondary"
+          [full]="true"
+          [routerLink]="wave.swell_id ? ['/s', wave.id, 'w'] : ['/s', wave.id]"
+        >
+          Still riding it
+        </a>
+        <a
+          crest-button
+          variant="slip"
+          [full]="true"
+          routerLink="/slip"
+          [queryParams]="{ sid: wave.id }"
+        >
+          I slipped
+        </a>
+      </section>
     }
-  </crest-page-title>`,
+    <crest-page-title>
+      @if (store.greeting.value(); as g) {
+        <crest-typed-text [text]="g.text" />
+      } @else {
+        <span class="invisible">&nbsp;</span>
+      }
+    </crest-page-title>
+    @if (store.error(); as e) {
+      <crest-alert [message]="e.message" />
+    }
+    @if (!store.wave()) {
+      <div class="mt-auto flex flex-col gap-3">
+        <button
+          crest-button
+          icon="check"
+          [full]="true"
+          [disabled]="store.busy()"
+          (click)="store.checkIn()"
+        >
+          I'm OK right now
+        </button>
+        <button
+          crest-button
+          variant="secondary"
+          icon="waves"
+          [full]="true"
+          [disabled]="store.busy()"
+          (click)="store.startWave()"
+        >
+          Riding a wave
+        </button>
+      </div>
+    }`,
 })
 export class HomeComponent {
-  private readonly api = inject(ApiClient);
-  protected readonly greeting = rxResource({ stream: () => this.api.greeting() });
+  protected readonly store = inject(HomeStore);
 }

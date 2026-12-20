@@ -27,6 +27,27 @@ export const routes: Routes = [
     ],
   },
   {
+    path: '',
+    loadComponent: () =>
+      import('./layout/flow-shell/flow-shell.component').then((m) => m.FlowShellComponent),
+    children: [
+      {
+        path: 'checked-in',
+        title: 'crest',
+        loadComponent: () =>
+          import('./features/checked-in/checked-in.page').then((m) => m.CheckedInPage),
+      },
+      {
+        path: 'slip',
+        loadChildren: () => import('./features/slip/slip.routes').then((m) => m.SLIP_ROUTES),
+      },
+      {
+        path: 's/:sid',
+        loadChildren: () => import('./features/wave/wave.routes').then((m) => m.WAVE_ROUTES),
+      },
+    ],
+  },
+  {
     path: '**',
     title: 'crest',
     loadComponent: () =>

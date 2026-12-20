@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from crest.api.v1 import config, sessions, stats
@@ -13,55 +13,29 @@ for module in (config, sessions, stats):
     router.include_router(module.router)
 
 
-# Pages never show internal messages: warm, generic copy by status.
-WARM = {
-    404: "We couldn't find that page.",
-    405: "That isn't something this page can do.",
-}
-WARM_DEFAULT = "That step already happened or didn't fit. Let's start fresh."
-
-
-def _html_error(status: int) -> HTMLResponse:
-    from crest.web import render  # the HTML adapter gets a page, not JSON
-
-    return HTMLResponse(
-        render("pages.Error", message=WARM.get(status, WARM_DEFAULT)), status_code=status
-    )
-
-
-def _is_api(request: Request) -> bool:
-    return request.url.path == "/api" or request.url.path.startswith("/api/")
-
-
 HTTP_CODES = {404: "not_found", 405: "method_not_allowed"}
 
 
 def _json(status: int, detail: str, code: str) -> JSONResponse:
-    """The one API error body: a message for logs, a stable `code` for clients."""
+    """The one error body: a message for logs, a stable `code` for clients (never shown as is)."""
     return JSONResponse(status_code=status, content={"detail": detail, "code": code})
 
 
-async def _service_error(request: Request, exc: Exception) -> JSONResponse | HTMLResponse:
+async def _service_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, ServiceError)
-    if _is_api(request):
-        return _json(exc.status_code, str(exc), exc.code)
-    return _html_error(exc.status_code)
+    return _json(exc.status_code, str(exc), exc.code)
 
 
-async def _invalid_request(request: Request, exc: Exception) -> JSONResponse | HTMLResponse:
+async def _invalid_request(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, RequestValidationError)
-    if _is_api(request):
-        first = exc.errors()[0]
-        where = ".".join(str(p) for p in first["loc"] if p not in ("body", "query", "path"))
-        return _json(422, f"{where}: {first['msg']}" if where else first["msg"], "invalid")
-    return _html_error(422)
+    first = exc.errors()[0]
+    where = ".".join(str(p) for p in first["loc"] if p not in ("body", "query", "path"))
+    return _json(422, f"{where}: {first['msg']}" if where else first["msg"], "invalid")
 
 
-async def _http_error(request: Request, exc: Exception) -> JSONResponse | HTMLResponse:
+async def _http_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, StarletteHTTPException)
-    if _is_api(request) or request.url.path.startswith(("/static/", "/metrics")):
-        return _json(exc.status_code, str(exc.detail), HTTP_CODES.get(exc.status_code, "error"))
-    return _html_error(exc.status_code)
+    return _json(exc.status_code, str(exc.detail), HTTP_CODES.get(exc.status_code, "error"))
 
 
 def install(app: FastAPI) -> None:

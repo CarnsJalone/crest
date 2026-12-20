@@ -1,20 +1,16 @@
+"""Design checks that do not need a browser: token contrast, the first-load budget, icons."""
+
 import re
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
-import crest as crest
-from crest.main import create_app
-from crest.settings import Settings
-from crest.web import STATIC, icon_svg
 from tools import check_budget
 
 SRC = Path(__file__).resolve().parent.parent
-CSS = (STATIC / "src/app.css").read_text()  # legacy Jinja UI; removed in phase 5
-TOKENS = (SRC.parent / "client/src/styles/tokens.css").read_text()
-COMPONENTS = SRC / "crest/components"
-GALLERY = (SRC / "crest/templates/dev/Gallery.jinja").read_text()
+CLIENT = SRC.parent / "client" / "src"
+TOKENS = (CLIENT / "styles/tokens.css").read_text()
+ICON_SET = (CLIENT / "app/shared/ui/icon/icon-set.ts").read_text()
 
 # (foreground, background, minimum ratio): text pairs need 4.5:1 (WCAG AA), focus ring 3:1.
 PAIRS = [
@@ -72,69 +68,21 @@ def test_both_themes_define_the_same_tokens() -> None:
     assert _tokens("light").keys() == _tokens("dark").keys()
 
 
-def test_every_component_is_in_the_gallery() -> None:
-    missing = [
-        p.stem
-        for p in COMPONENTS.glob("*.jinja")
-        if p.stem != "Layout" and f"<{p.stem}" not in GALLERY
-    ]
-    assert not missing
-
-
-def test_gallery_is_dev_only(settings: Settings) -> None:
-    client = TestClient(create_app(settings))  # env=test: dev pages on
-    r = client.get("/dev/components")
-    assert r.status_code == 200 and "<title>crest components</title>" in r.text
-    assert 'name="viewport"' in r.text and "viewport-fit=cover" in r.text
-    assert client.get("/static/js/app.js").status_code == 200
-    prod = TestClient(create_app(settings.model_copy(update={"env": "prod"})))
-    assert "crest components" not in prod.get("/dev/components").text  # the SPA answers instead
-
-
-def test_unknown_icon_falls_back() -> None:
-    assert icon_svg("not-an-icon") == icon_svg("circle")
-    assert "path" in icon_svg("waves")
-
-
 @pytest.mark.skipif(
-    not (STATIC / "dist/app.css").exists(), reason="CSS not built (python tools/tailwind.py build)"
+    not (check_budget.SPA / "index.html").exists(), reason="web app not built (npm run build)"
 )
 def test_first_load_budget() -> None:
     assert check_budget.main() == 0
 
 
-def test_vendored_assets_match_recorded_hashes() -> None:
-    import hashlib
-
-    rows = re.findall(
-        r"^\| ([\w./-]+) \|.*\| ([0-9a-f]{64}) \|$", (STATIC / "VENDORED.md").read_text(), re.M
-    )
-    assert len(rows) == 4
-    for rel, digest in rows:
-        assert hashlib.sha256((STATIC / rel).read_bytes()).hexdigest() == digest, rel
-
-
-def test_font_preload_matches_the_css_url() -> None:
-    from crest.web import static_url
-
-    assert static_url("fonts/inter-latin-wght.woff2") == "/static/fonts/inter-latin-wght.woff2"
-    assert "../fonts/inter-latin-wght.woff2" in CSS
-    assert "?v=" in static_url("dist/app.css")
-
-
-def test_component_tags_never_interpolate_attrs() -> None:
-    """JinjaX passes plain attributes on component tags literally: `{{ }}` there is a bug."""
-    tag = re.compile(r"<[A-Z][A-Za-z]*\b[^>]*?\{\{", re.S)
-    root = Path(crest.__file__).parent
-    bad = [str(p.relative_to(root)) for p in root.rglob("*.jinja") if tag.search(p.read_text())]
-    assert not bad, f'use :attr="expr" on component tags: {bad}'
-
-
-def test_example_config_icons_are_all_vendored() -> None:
+def test_example_config_icons_are_all_in_the_icon_set() -> None:
     from crest.config.validator import validate_dir
-    from crest.web import _icons
     from tests.conftest import EXAMPLE
 
     b = validate_dir(EXAMPLE).bundle
     used = {i.icon for i in (*b.swells, *b.breaks) if i.icon}
-    assert used and used <= set(_icons()), used - set(_icons())
+    available = {
+        a or b or c
+        for a, b, c in re.findall(r"""^  (?:"([\w-]+)"|'([\w-]+)'|(\w+)):""", ICON_SET, re.M)
+    }
+    assert used and used <= available, used - available

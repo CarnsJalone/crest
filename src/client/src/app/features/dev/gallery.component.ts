@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import type { Principle } from '../../core/api/models';
+import { AlertComponent } from '../../shared/ui/alert/alert.component';
+import { ChoiceListComponent } from '../../shared/ui/choice-list/choice-list.component';
 import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
 import { BottomBarComponent } from '../../shared/ui/bottom-bar/bottom-bar.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
@@ -33,6 +35,8 @@ const PRINCIPLES: Principle[] = [
 @Component({
   selector: 'crest-gallery',
   imports: [
+    AlertComponent,
+    ChoiceListComponent,
     BackLinkComponent,
     BottomBarComponent,
     ButtonComponent,
@@ -84,7 +88,8 @@ const PRINCIPLES: Principle[] = [
     </section>
 
     <section class="flex flex-col gap-3">
-      <h2 class="text-xl">Stat, empty state</h2>
+      <h2 class="text-xl">Stat, empty state, alert</h2>
+      <crest-alert message="That step already happened. Let's pick up from here." />
       <crest-stat [value]="12" label="waves ridden" />
       <crest-stat [value]="3" label="this week" tone="plain" />
       <crest-empty-state />
@@ -94,6 +99,11 @@ const PRINCIPLES: Principle[] = [
       <h2 class="text-xl">Intensity chips, text field</h2>
       <crest-intensity-chips [(value)]="intensity" />
       <p class="text-muted">Chosen: {{ intensity() ?? 'nothing' }}</p>
+      <crest-choice-list
+        legend="What stirred it up? (optional)"
+        [options]="choices"
+        [(value)]="choice"
+      />
       <crest-text-field
         label="What might help next time?"
         hint="Only you see this."
@@ -123,6 +133,11 @@ const PRINCIPLES: Principle[] = [
 export class GalleryComponent {
   protected readonly intensity = signal<number | null>(null);
   protected readonly note = signal('');
+  protected readonly choice = signal<string | null>(null);
+  protected readonly choices = [
+    { id: 'bored', label: 'Bored and restless' },
+    { id: 'late', label: 'Late and cannot switch off' },
+  ];
   protected readonly principles = PRINCIPLES;
   protected readonly items = [
     { id: 'walk', title: 'Take a short walk' },

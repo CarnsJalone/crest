@@ -1,0 +1,32 @@
+import { inject } from '@angular/core';
+import type { CanActivateFn } from '@angular/router';
+import { Router } from '@angular/router';
+import { WaveStore } from './wave.store';
+
+/** What a page needs before it can show. A failed need redirects to the step that fixes it. */
+export type Need = 'live' | 'swell' | 'rating' | 'break' | 'ridden';
+
+/**
+ * Mirrors "what step am I on?" for every page of `/s/:sid`, including reloads and the back
+ * button: not an open craving goes home; no swell goes back to choosing one; and so on.
+ */
+export const wave =
+  (need: Need): CanActivateFn =>
+  async (route) => {
+    const store = inject(WaveStore);
+    const router = inject(Router);
+    store.open(route.paramMap.get('sid') ?? '');
+    const base = `/s/${store.sid}`;
+    const to = (path: string) => router.parseUrl(path);
+
+    const session = await store.refresh();
+    if (!session) return to('/');
+    if (need === 'ridden') return session.outcome === 'rode_it_out' || to('/');
+    if (session.outcome !== null || session.entry !== 'craving') return to('/');
+    if (need === 'live') return true;
+    if (!session.swell_id) return to(base);
+    if (need === 'swell') return true;
+    if (need === 'rating') return store.rates || to(`${base}/w`);
+    const offered = store.swell()?.breaks.some((b) => b.id === route.paramMap.get('breakId'));
+    return offered || to(`${base}/w`);
+  };

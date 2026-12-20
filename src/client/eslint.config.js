@@ -33,14 +33,19 @@ module.exports = defineConfig([
   {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
-    rules: {},
+    rules: {
+      // `heading` is the visible text of <crest-option-card>.
+      '@angular-eslint/template/elements-content': [
+        'error',
+        { allowList: ['innerHTML', 'innerText', 'outerHTML', 'textContent', 'heading'] },
+      ],
+    },
   },
   {
-    // Option cards render their content from inputs; the sheet's backdrop click is a mouse
-    // convenience on top of the native <dialog>, which already handles Esc and focus.
-    files: ['**/gallery.component.ts/*.html', '**/sheet.component.ts/*.html'],
+    // The sheet's backdrop click is a mouse convenience on top of the native <dialog>, which
+    // already handles Esc and focus.
+    files: ['**/sheet.component.ts/*.html'],
     rules: {
-      '@angular-eslint/template/elements-content': 'off',
       '@angular-eslint/template/click-events-have-key-events': 'off',
       '@angular-eslint/template/interactive-supports-focus': 'off',
     },
