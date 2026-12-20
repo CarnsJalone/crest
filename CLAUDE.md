@@ -36,5 +36,7 @@ Status and commands: [README.md](README.md).
 - Standalone repo since 2026-12-20. It was moved out of a monorepo whose Kubernetes deploy
   plan was dropped before anything was deployed. Hosting, login (the app has none) and production
   flow storage are open (PLAN.md §10).
+- PLAN.md and PROMPT.md are local-only (gitignored by the user's choice); they exist in the working
+  copy but not on GitHub. Real name/email as commit author is fine; the privacy rule is about content.
 - Tooling: uv (pinned Python 3.12) from `src/`. A copied `.venv` won't run on another machine;
   recreate it with `uv sync`.
