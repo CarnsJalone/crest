@@ -57,6 +57,9 @@ Status and commands: [README.md](README.md).
   config storage are open (PLAN.md §10).
 - PLAN.md, PROMPT.md and `.rnd/` (design briefs and implementation plans) are local-only
   (gitignored by the user's choice); they exist in the working copy but not on GitHub. `.rnd/NN.*.md` are numbered; the highest-numbered plan is the current spec (a later plan can be a detour; it says which plan resumes after it). Real name/email as commit author is fine; the privacy rule is about content.
+- Repo is public. CI/release live in `.github/`: `ci.yml` (api, client, image build) gates `release.yml`,
+  which on a `vX.Y.Z` tag (must equal `src/api/pyproject.toml` version) pushes the amd64 image to
+  `ghcr.io/<owner>/crest` and cuts a GitHub Release. MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
 - Tooling: uv (pinned Python 3.12) from `src/api/`; Node 22+ and npm from `src/client/`. A copied `.venv` or
   `node_modules` won't run on another machine; recreate with `uv sync` / `npm ci`. The Dockerfile is at
   the repo root and builds from the root (it compiles the Angular app first).
