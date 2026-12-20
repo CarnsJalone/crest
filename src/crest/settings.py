@@ -1,0 +1,37 @@
+"""Typed, env-driven settings. Every knob is a CREST_* env var (or a line in .env locally)."""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="CREST_", env_file=".env", extra="ignore")
+
+    env: Literal["dev", "test", "prod"] = "dev"
+    log_level: str = "info"
+
+    # SQLite file. The parent dir must be writable (the /data volume in the container).
+    database_path: Path = Path("data/crest.db")
+
+    # The personal flow. Validated at startup; an invalid file stops the app from starting.
+    flow_path: Path = Path("config/flow.json")
+    # If the flow file is missing: dev falls back to the bundled example, prod refuses to start.
+    flow_example_fallback: bool = True
+    flow_example_path: Path = Path("examples/flow.example.json")
+
+    # Where nightly `VACUUM INTO` copies go, and how many to keep.
+    backup_dir: Path = Path("data/backups")
+    backup_keep: int = Field(default=14, ge=1)
+
+    @property
+    def database_url(self) -> str:
+        return f"sqlite:///{self.database_path}"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

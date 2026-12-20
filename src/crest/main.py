@@ -1,0 +1,62 @@
+"""ASGI entry point: `uvicorn crest.main:create_app --factory`.
+
+A factory (no module-level app) so importing this module has no side effects: tests and the CLI
+build their own app with their own settings.
+"""
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from prometheus_client import make_asgi_app
+
+from crest.api import health
+from crest.bootstrap import FlowNotFound, boot
+from crest.db import make_engine, make_session_factory
+from crest.flow.validator import FlowValidationError
+from crest.settings import Settings, get_settings
+
+log = logging.getLogger("crest")
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    logging.basicConfig(
+        level=settings.log_level.upper(), format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
+    engine = make_engine(settings)
+    factory = make_session_factory(engine)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # An invalid flow raises here and uvicorn exits non-zero: fail fast, logs list every error.
+        try:
+            app.state.boot = boot(settings, engine, factory)
+        except FlowValidationError as e:
+            log.error("refusing to start: flow has %d error(s)", len(e.issues))
+            for issue in e.issues:
+                log.error("  %s", issue)
+            raise
+        except FlowNotFound as e:
+            log.error("refusing to start: %s", e)
+            raise
+        app.state.ready = True
+        yield
+        engine.dispose()
+
+    app = FastAPI(
+        title="crest",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url="/api/docs",
+        redoc_url=None,
+        openapi_url="/api/openapi.json",
+    )
+    app.state.settings = settings
+    app.state.session_factory = factory
+    app.state.ready = False
+
+    app.include_router(health.router)
+    app.mount("/metrics", make_asgi_app())
+    return app

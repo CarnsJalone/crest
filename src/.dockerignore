@@ -1,0 +1,20 @@
+# Never bake secrets, personal config or local state into the image.
+# NOTE: the Dockerfile's `COPY . .` ignores .gitignore; only this file keeps things out.
+.env
+config/
+*.local.json
+data/
+*.db
+*.db-wal
+*.db-shm
+.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Dev-only.
+tests/
+Dockerfile
+.dockerignore
+.gitignore

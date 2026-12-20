@@ -1,0 +1,40 @@
+# Crest
+
+## This file is the project's SOUL.md
+It is the only `CLAUDE.md` for this repo. It sets the broad architectural direction, and it improves itself.
+- At the end of EVERY prompt, and whenever a change happens, re-read this file and improve it: add new project-level knowledge, condense wordy entries, delete what is no longer true or relevant.
+- Add broad, project-level knowledge only, not new workload specifics.
+- Only improve what is worth improving; no churn for its own sake. Tell the user what changed.
+- Never weaken or remove a "Hard rule" without the user's explicit approval.
+
+## Hard rules
+- **Never commit or push** unless the user asks for it in that same request.
+- **A change is "done" only after a separate agent validates it.** Your own checks are not enough.
+- **Keep every change source-controlled**, except personal data, which never enters git.
+- **Privacy:** committed files (code, docs, examples, tests, commit messages) never contain the user's
+  name, the specific habit, the production hostname/domain, or any line from the personal flow, not
+  even paraphrased. Those live only in `src/config/flow.json` (gitignored at the root and in `src/`,
+  and dockerignored). Write example content from scratch. Run `python3 scripts/privacy_check.py` after staging, before every commit.
+- Never deploy anything without asking.
+
+## What crest is
+A private, single-user web app for riding out cravings (urge surfing) and tracking every one. The
+tone is warm and never shaming. The headline stat is "waves ridden", not a streak. Mobile is a hard
+requirement. Design: [PLAN.md](PLAN.md). Brief: [PROMPT.md](PROMPT.md) (wins on conflict; flag it).
+Status and commands: [README.md](README.md).
+
+## Architecture direction
+- API-first: HTML routes, `/api/v1` and (later) MCP are thin adapters over one service layer in
+  `src/crest/services/`. No HTTP calls from the app to itself; no business logic in routes or templates.
+- `flow.json` is the source of truth for triggers/actions/reasons: validated against the generated
+  `src/schema/flow.schema.json`, synced into SQLite at startup (upsert by slug, archive, never delete).
+  Regenerate the schema after changing `crest/flow/model.py`; a test fails on drift.
+- SQLite + SQLAlchemy 2 + Alembic. Migrations run at startup. One instance only.
+- Build in milestone order (PLAN.md §9) and stop after each milestone with a short demo note.
+
+## Repo facts
+- Standalone repo since 2026-12-20. It was moved out of a monorepo whose Kubernetes deploy
+  plan was dropped before anything was deployed. Hosting, login (the app has none) and production
+  flow storage are open (PLAN.md §10).
+- Tooling: uv (pinned Python 3.12) from `src/`. A copied `.venv` won't run on another machine;
+  recreate it with `uv sync`.

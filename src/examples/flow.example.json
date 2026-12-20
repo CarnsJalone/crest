@@ -1,0 +1,84 @@
+{
+  "$schema": "../schema/flow.schema.json",
+  "version": 1,
+  "profile": { "name": "friend", "timezone": "UTC" },
+  "greetings": [
+    "Hi {name}. How's it going?",
+    "Welcome back, {name}.",
+    "Hey {name}, what's up?",
+    "Glad you're here, {name}."
+  ],
+  "settings": { "default_timer_minutes": 15, "check_back_minutes": 20 },
+  "rules": [
+    { "id": "interval-rule", "label": "Interval rule", "counter": "marked-day", "min_interval_days": 3 }
+  ],
+  "nodes": [
+    {
+      "id": "strong-urge",
+      "kind": "trigger",
+      "title": "A strong urge just showed up",
+      "icon": "activity",
+      "children": [
+        { "ref": "halt-check" },
+        { "ref": "box-breathing" },
+        { "id": "call-someone", "kind": "action", "title": "Text or call someone you trust", "timer_seconds": 600 },
+        { "id": "count-backwards", "kind": "action", "title": "Count back from 100 in sevens", "icon": "hash" },
+        { "ref": "cold-water" }
+      ]
+    },
+    {
+      "id": "gated-urge",
+      "kind": "trigger",
+      "title": "An urge your interval rule already covers",
+      "icon": "calendar-check",
+      "gate": { "rule": "interval-rule" },
+      "children": [
+        { "id": "wait-ten", "kind": "action", "title": "Set a 10-minute timer and let it run", "timer_seconds": 600 },
+        {
+          "id": "basics",
+          "kind": "group",
+          "title": "Run the basics",
+          "children": [{ "ref": "halt-check" }, { "ref": "box-breathing" }, { "ref": "cold-water" }]
+        }
+      ]
+    },
+    {
+      "id": "unexpected-cue",
+      "kind": "trigger",
+      "title": "Something caught you off guard",
+      "icon": "alert-circle",
+      "children": [
+        { "id": "five-senses", "kind": "action", "title": "Name five things you can see and four you can hear", "timer_seconds": 180 },
+        { "id": "one-word", "kind": "action", "title": "Write one word for how you feel right now", "prompts": ["journal"] }
+      ]
+    },
+    {
+      "id": "low-battery",
+      "kind": "trigger",
+      "title": "Running low: stressed, tired or restless",
+      "icon": "battery-low",
+      "children": [
+        { "id": "notice-the-pattern", "kind": "action", "title": "Notice the pattern: low energy makes urges louder." },
+        { "id": "small-reset", "kind": "action", "title": "Do a small reset: a shower, a snack, or an early night", "timer_seconds": 1800 }
+      ]
+    }
+  ],
+  "shared_actions": [
+    {
+      "id": "halt-check",
+      "kind": "action",
+      "title": "Check in with HALT",
+      "detail": "Hungry, angry, lonely or tired? Notice which one fits, then write one line.",
+      "icon": "scan-heart",
+      "timer_seconds": 60,
+      "prompts": ["halt", "journal"]
+    },
+    { "id": "box-breathing", "kind": "action", "title": "Box breathing: in 4, hold 4, out 4, hold 4", "icon": "wind", "timer_seconds": 240 },
+    { "id": "cold-water", "kind": "action", "title": "Splash cold water on your face", "icon": "droplet", "timer_seconds": 30 }
+  ],
+  "reasons": [
+    { "id": "waves-pass", "text": "Urges rise, peak and fade. This one will too." },
+    { "id": "values", "text": "You're choosing the life you actually want." },
+    { "id": "kindness", "text": "Whatever happens next, you deserve kindness, including from yourself." }
+  ]
+}

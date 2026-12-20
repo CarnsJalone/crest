@@ -1,0 +1,21 @@
+# Personal data is NEVER committed: the personal flow (names, habit, your own lines), local
+# databases, env files. src/.gitignore repeats these; this root copy catches files placed elsewhere.
+flow.json
+!src/examples/flow.example.json
+config/
+*.local.json
+.env
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Tooling state
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+PLAN.md
+PROMPT.md
