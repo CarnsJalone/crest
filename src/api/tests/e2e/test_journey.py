@@ -34,6 +34,13 @@ DEVICES = [
 CUSTOM: dict[str, dict[str, Any]] = {
     "small-320": {"viewport": {"width": 320, "height": 568}, "is_mobile": True, "has_touch": True},
     "desktop": {"viewport": {"width": 1280, "height": 800}},
+    "desktop-1366": {"viewport": {"width": 1366, "height": 768}},
+    "desktop-1920": {"viewport": {"width": 1920, "height": 1080}},
+    "ipad-landscape": {
+        "viewport": {"width": 1024, "height": 768},
+        "is_mobile": True,
+        "has_touch": True,
+    },
 }
 MIN_TAP = 44  # px; our controls aim for 48, the floor we assert is WCAG 2.5.5's 44
 
@@ -403,4 +410,88 @@ def test_reports_from_the_nav_and_a_bad_range(browser: Any, base_url: str, shots
     )
     page.get_by_role("link", name="Home").last.click()
     sync_api.expect(page.get_by_role("button", name="I'm OK right now")).to_be_visible()
+    ctx.close()
+
+
+RAIL = 72  # px, the collapsed rail
+
+
+def _box(page: Any, selector: str) -> dict[str, float]:
+    return page.locator(selector).first.bounding_box()
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize("device", ["desktop-1366", "desktop-1920"])
+def test_desktop_rail(browser: Any, base_url: str, shots: Path, device: str, theme: str) -> None:
+    tag = f"rail-{device}-{theme}"
+    ctx = _context(browser, device, theme)
+    page = ctx.new_page()
+    page.goto(base_url + "/")
+    expect = sync_api.expect
+    expect(page.get_by_role("button", name="I'm OK right now")).to_be_visible()
+    expect(page.locator("crest-header")).to_be_hidden()  # the rail carries brand and theme
+    _check(page, shots, tag, "1-collapsed")
+
+    rail = _box(page, "crest-sidebar nav")
+    assert rail["x"] == 0 and abs(rail["width"] - RAIL) <= 1, rail
+    h1 = _box(page, "main h1")
+
+    # Hovering widens the rail over the page; nothing moves.
+    page.mouse.move(20, 300)
+    page.wait_for_timeout(600)
+    assert _box(page, "crest-sidebar nav")["width"] >= 200
+    assert _box(page, "main h1")["x"] == h1["x"], "the page must not shift when the rail opens"
+    page.screenshot(path=shots / f"{tag}-2-expanded.png")
+    page.mouse.move(900, 300)
+    page.wait_for_timeout(600)
+    assert abs(_box(page, "crest-sidebar nav")["width"] - RAIL) <= 1
+
+    # Keyboard focus opens it too.
+    page.keyboard.press("Tab")  # skip link
+    page.keyboard.press("Tab")  # first rail link
+    page.wait_for_timeout(400)
+    assert _box(page, "crest-sidebar nav")["width"] >= 200
+    page.evaluate("document.activeElement.blur()")  # leave the rail
+    page.mouse.move(900, 300)
+    page.wait_for_timeout(400)
+
+    # One centre axis: content and footer share the middle of the area right of the rail.
+    vw = page.evaluate("window.innerWidth")
+    axis = RAIL + (vw - RAIL) / 2
+    for selector in ("main h1", "crest-safety-footer"):
+        b = _box(page, selector)
+        assert abs(b["x"] + b["width"] / 2 - axis) <= 2, (selector, b, axis)
+    ctx.close()
+
+
+@pytest.mark.e2e
+def test_ipad_landscape_keeps_the_icon_rail(browser: Any, base_url: str, shots: Path) -> None:
+    ctx = _context(browser, "ipad-landscape", "light")
+    page = ctx.new_page()
+    page.goto(base_url + "/")
+    sync_api.expect(page.get_by_role("button", name="I'm OK right now")).to_be_visible()
+    _check(page, shots, "ipad-landscape", "home")
+    assert abs(_box(page, "crest-sidebar nav")["width"] - RAIL) <= 1
+    page.get_by_role("link", name="Reports").click()  # icon taps still navigate
+    sync_api.expect(page.get_by_role("heading", name="Your waves")).to_be_visible()
+    ctx.close()
+
+
+@pytest.mark.e2e
+def test_open_wave_home_has_one_slip_link_and_a_sane_heading_order(
+    browser: Any, base_url: str, shots: Path
+) -> None:
+    ctx = _context(browser, "desktop-1366", "light")
+    ctx.request.post(f"{base_url}/api/v1/sessions", data={"entry": "craving"})
+    page = ctx.new_page()
+    page.goto(base_url + "/")
+    sync_api.expect(page.get_by_role("heading", name="How did it go?", exact=False)).to_be_visible()
+    assert page.get_by_role("link", name="I slipped").count() == 1
+    order = page.evaluate("[...document.querySelectorAll('main h1, main h2')].map(e => e.tagName)")
+    assert order[:2] == ["H1", "H2"], order
+    ctx.request.patch(  # tidy: close the wave so other tests start clean
+        f"{base_url}/api/v1/sessions/{ctx.request.get(f'{base_url}/api/v1/sessions/open').json()['session']['id']}",
+        data={"outcome": "abandoned"},
+    )
     ctx.close()

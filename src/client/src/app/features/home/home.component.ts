@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { LayoutService } from '../../layout/layout.service';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
@@ -13,7 +14,17 @@ import { HomeStore } from './home.store';
   providers: [HomeStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: PAGE },
-  template: `@if (store.wave(); as wave) {
+  template: `<crest-page-title>
+      @if (store.greeting.value(); as g) {
+        <crest-typed-text [text]="g.text" />
+      } @else {
+        <span class="invisible">&nbsp;</span>
+      }
+    </crest-page-title>
+    @if (store.error(); as e) {
+      <crest-alert [message]="e.message" />
+    }
+    @if (store.wave(); as wave) {
       <section
         class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4"
         aria-labelledby="checkback"
@@ -44,16 +55,6 @@ import { HomeStore } from './home.store';
         </a>
       </section>
     }
-    <crest-page-title>
-      @if (store.greeting.value(); as g) {
-        <crest-typed-text [text]="g.text" />
-      } @else {
-        <span class="invisible">&nbsp;</span>
-      }
-    </crest-page-title>
-    @if (store.error(); as e) {
-      <crest-alert [message]="e.message" />
-    }
     @if (!store.wave()) {
       <div class="mt-auto flex flex-col gap-3">
         <button
@@ -80,4 +81,11 @@ import { HomeStore } from './home.store';
 })
 export class HomeComponent {
   protected readonly store = inject(HomeStore);
+
+  constructor() {
+    // The check-back card already offers "I slipped"; don't show a second one in the footer.
+    const layout = inject(LayoutService);
+    effect(() => layout.footerSlip.set(!this.store.wave()));
+    inject(DestroyRef).onDestroy(() => layout.footerSlip.set(true));
+  }
 }

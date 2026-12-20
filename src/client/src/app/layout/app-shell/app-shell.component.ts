@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { HeaderComponent } from '../header/header.component';
+import { LayoutService } from '../layout.service';
 import { NAV_ITEMS } from '../nav';
 import { SafetyFooterComponent } from '../safety-footer/safety-footer.component';
 import { SidebarComponent } from '../sidebar/sidebar.component';
@@ -17,15 +18,21 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
     SafetyFooterComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex min-h-dvh flex-col' },
+  host: { class: 'block min-h-dvh' },
   template: `<crest-header />
-    <div class="mx-auto flex w-full max-w-5xl flex-1 gap-8 px-4 py-6">
-      <crest-sidebar [items]="nav" />
-      <main id="main" class="flex min-w-0 flex-1 flex-col gap-6"><router-outlet /></main>
+    <crest-sidebar [items]="nav" />
+    <div class="flex min-h-[calc(100dvh-3.5rem)] flex-col lg:min-h-dvh lg:pl-18">
+      <main id="main" class="gutter flex flex-1 flex-col py-8 lg:py-12"><router-outlet /></main>
+      <div class="gutter">
+        <crest-safety-footer
+          class="page-narrow mt-8 border-t border-line pt-6 pb-24 lg:pb-8"
+          [showSlip]="layout.footerSlip()"
+        />
+      </div>
     </div>
-    <crest-safety-footer class="pb-4" />
     <crest-bottom-nav [items]="nav" />`,
 })
 export class AppShellComponent {
   protected readonly nav = NAV_ITEMS;
+  protected readonly layout = inject(LayoutService);
 }

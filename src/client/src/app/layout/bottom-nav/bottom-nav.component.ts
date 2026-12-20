@@ -9,7 +9,7 @@ import type { NavItem } from '../nav';
   imports: [RouterLink, RouterLinkActive, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'sticky bottom-0 z-10 block border-t border-line bg-bg/95 backdrop-blur lg:hidden',
+    class: 'sticky bottom-0 z-20 block border-t border-line bg-bg/95 backdrop-blur lg:hidden',
     style: 'padding-bottom: env(safe-area-inset-bottom)',
   },
   template: `<nav aria-label="Main" class="mx-auto flex max-w-md">

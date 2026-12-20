@@ -6,8 +6,8 @@ import { ThemeToggleComponent } from '../../shared/ui/theme-toggle/theme-toggle.
   selector: 'crest-header',
   imports: [RouterLink, ThemeToggleComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block border-b border-line bg-bg' },
-  template: `<div class="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-1">
+  host: { class: 'block border-b border-line bg-bg lg:hidden' },
+  template: `<div class="gutter flex h-14 items-center justify-between">
     <a
       routerLink="/"
       class="tap flex items-center gap-2 rounded-xl font-serif text-xl font-semibold"

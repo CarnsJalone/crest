@@ -79,6 +79,23 @@
 }
 
 @layer components {
+  /* Stacking: rail 30 > bottom nav 20 > bottom bar 10. Dialogs use the top layer, above all. */
+  .gutter {
+    padding-inline: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+  .page-narrow {
+    @apply mx-auto w-full max-w-xl;
+  }
+  .page-wide {
+    @apply mx-auto w-full max-w-5xl;
+  }
+  /* Rail text: hidden while the rail is collapsed, faded in when it widens. */
+  .rail-label {
+    @apply transition-opacity duration-150;
+  }
+  .group\/rail:not(:hover):not(:focus-within) .rail-label {
+    @apply opacity-0;
+  }
   .shell {
     @apply mx-auto w-full max-w-[30rem];
     padding-top: max(1rem, env(safe-area-inset-top));

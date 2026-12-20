@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { PAGE_WIDE } from '../../shared/page';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
 import { RangePickerComponent } from './ui/range-picker.component';
 import { ReportsStore } from './reports.store';
@@ -18,7 +19,7 @@ const TABS = [
   imports: [PageTitleComponent, RangePickerComponent, RouterLink, RouterLinkActive, RouterOutlet],
   providers: [ReportsStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex flex-col gap-6' },
+  host: { class: PAGE_WIDE },
   template: `<crest-page-title>Your waves</crest-page-title>
     <crest-range-picker [value]="store.range()" (picked)="store.setRange($event)" />
     <nav aria-label="Reports" class="-mx-4 overflow-x-auto px-4">
