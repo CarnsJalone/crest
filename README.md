@@ -81,3 +81,5 @@ for words the flow doesn't contain such as the habit, hostname or username) and 
 content** contains the name, timezone or its city, a capitalised name from the flow, a personal line,
 or a 4-word run from one (also across line breaks). It also fails if a
 personal file is staged or a staged file has unstaged edits.
+`--all` audits every file in git instead of only what the next commit changes. It also warns if your
+git `user.name`/`user.email` contains personal text, because commit metadata is published too.
