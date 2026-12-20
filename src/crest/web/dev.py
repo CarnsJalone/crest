@@ -37,7 +37,14 @@ DEMO_ITEMS = [
     {"id": "call-someone", "title": "Text or call someone you trust"},
 ]
 
+DEMO_REASONS = [
+    {"id": "waves-pass", "text": "Urges rise, peak and fade. This one will too."},
+    {"id": "values", "text": "You're choosing the life you actually want."},
+]
+
 
 @router.get("/components", response_class=HTMLResponse)
 def gallery() -> HTMLResponse:
-    return HTMLResponse(render("dev.Gallery", gates=SAMPLE_GATES, demo_items=DEMO_ITEMS))
+    return HTMLResponse(
+        render("dev.Gallery", gates=SAMPLE_GATES, demo_items=DEMO_ITEMS, demo_reasons=DEMO_REASONS)
+    )

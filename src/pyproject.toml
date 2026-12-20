@@ -10,6 +10,7 @@ dependencies = [
     "jinjax>=0.68",
     "prometheus-client>=0.27.0",
     "pydantic-settings>=2.16.4",
+    "python-multipart>=0.0.37",
     "sqlalchemy>=2.0",
     "typer>=0.29.5",
     "uvicorn[standard]>=0.58.0",
@@ -21,6 +22,7 @@ crest = "crest.cli:app"
 [dependency-groups]
 dev = [
     "httpx2>=2.18.1",
+    "playwright>=1.66.1",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
@@ -52,3 +54,4 @@ venv = ".venv"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = ["e2e: real-browser mobile matrix (needs Chrome)"]

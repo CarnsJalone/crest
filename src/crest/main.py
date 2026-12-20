@@ -19,7 +19,7 @@ from crest.db import make_engine, make_session_factory
 from crest.flow.validator import FlowValidationError
 from crest.models.base import utcnow
 from crest.settings import Settings, get_settings
-from crest.web import STATIC
+from crest.web import STATIC, pages, pwa
 from crest.web import dev as web_dev
 
 log = logging.getLogger("crest")
@@ -67,6 +67,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     v1.install(app)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    app.include_router(pwa.router)
+    app.include_router(pages.router)
     if settings.env != "prod":
         app.include_router(web_dev.router)
     app.mount("/metrics", make_asgi_app())

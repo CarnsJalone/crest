@@ -1,0 +1,7 @@
+{#def name, label, value="", hint="" #}
+{# One-line text input: 16px (no iOS zoom), enterkeyhint=done, label always visible. #}
+<label {{ attrs.render(class="flex flex-col gap-2") }}>
+  <span class="font-semibold">{{ label }}</span>
+  <input type="text" name="{{ name }}" value="{{ value }}" maxlength="2000" enterkeyhint="done" autocomplete="off" class="min-h-12 rounded-xl border border-line-strong bg-surface px-4 py-3 text-ink placeholder:text-muted">
+  {% if hint %}<span class="text-sm text-muted">{{ hint }}</span>{% endif %}
+</label>

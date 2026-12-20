@@ -1,0 +1,13 @@
+{#def reasons, sid="" #}
+{# The "why" deck, one card at a time. Each card shown is logged as reason_viewed. #}
+<div {{ attrs.render(class="flex flex-col gap-4") }} x-data="reasonsDeck({{ reasons|map(attribute='id')|list|tojson|forceescape }}, {{ sid|tojson|forceescape }})">
+  {% for r in reasons %}
+  <p class="min-h-24 rounded-2xl bg-sand p-5 font-serif text-xl leading-snug text-on-sand" x-show="i === {{ loop.index0 }}" {% if not loop.first %}x-cloak{% endif %}>{{ r.text }}</p>
+  {% endfor %}
+  {% if reasons|length > 1 %}
+  <div class="flex items-center justify-between gap-3">
+    <span class="text-sm text-muted" x-text="`${i + 1} of {{ reasons|length }}`">1 of {{ reasons|length }}</span>
+    <Button variant="ghost" icon="chevron-right" @click="next()">Next reason</Button>
+  </div>
+  {% endif %}
+</div>

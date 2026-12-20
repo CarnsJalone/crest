@@ -1,0 +1,28 @@
+{#def sid, node, pick_items #}
+<Layout>
+  <BackLink :href="'/s/' ~ sid" label="All triggers" />
+  <h1 class="text-3xl">{{ node.title }}</h1>
+  {% if node.detail %}<p class="text-muted">{{ node.detail }}</p>{% endif %}
+  {% if node.gate %}
+  <div class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
+    <GateBadge :status="node.gate" />
+    {% if node.gate.allowed %}
+    <form method="post" action="/s/{{ sid }}/mark">
+      <input type="hidden" name="counter" value="{{ node.gate.counter }}">
+      <input type="hidden" name="back" value="/s/{{ sid }}/n/{{ node.id }}">
+      <Button type="submit" variant="ghost" icon="calendar-check" full>Mark today</Button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% if pick_items|length > 1 %}
+  <Randomizer :items="pick_items" :data-base="'/s/' ~ sid ~ '/a/'" :data-from="node.id"
+    x-on:crest:picked="setTimeout(() => location.assign($el.dataset.base + $event.detail.id + '?from=' + $el.dataset.from + '&r=' + $event.detail.candidates), 700)" />
+  {% endif %}
+  <div class="flex flex-col gap-3">
+    {% for c in node.children %}
+    <OptionCard :title="c.title" :detail="c.detail or ''" :icon="c.icon or ('chevron-right' if c.kind == 'group' else 'circle')" :gate="c.gate" :href="('/s/' ~ sid ~ '/n/' ~ c.id) if c.kind == 'group' else ('/s/' ~ sid ~ '/a/' ~ c.id ~ '?from=' ~ node.id)" />
+    {% endfor %}
+  </div>
+  <SafetyFooter :sid="sid" class="mt-auto" />
+</Layout>

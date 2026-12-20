@@ -1,0 +1,6 @@
+{#def sid="" #}
+{# Always-reachable "I slipped" plus a quiet line to a human. #}
+<footer {{ attrs.render(class="flex flex-col items-center gap-2 pt-2 text-center") }}>
+  <a href="/slip{{ '?sid=' ~ sid if sid else '' }}" class="tap inline-flex items-center gap-2 rounded-xl px-4 font-medium text-on-coral-soft"><Icon name="life-buoy" :size="20" />I slipped</a>
+  <a href="tel:988" class="text-sm text-muted underline underline-offset-4">Need to talk to someone? Call or text 988</a>
+</footer>

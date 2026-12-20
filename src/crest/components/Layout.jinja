@@ -8,6 +8,14 @@
   <title>{{ title }}</title>
   <meta name="theme-color" content="#f4f9fa">
   <meta name="color-scheme" content="light dark">
+  <meta name="htmx-config" content='{"historyRestoreAsHxRequest": false, "globalViewTransitions": true, "scrollIntoViewOnBoost": false}'>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="{{ static('icons/icon.svg') }}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{{ static('icons/apple-touch-icon.png') }}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="crest">
   <script>
     (function () {
       var t = localStorage.getItem("crest-theme") ||
@@ -22,7 +30,7 @@
   <script defer src="{{ static('js/app.js') }}"></script>
   <script defer src="{{ static('vendor/alpine-3.17.6.min.js') }}"></script>
 </head>
-<body class="flex min-h-dvh flex-col">
+<body class="flex min-h-dvh flex-col" hx-boost="true">
   <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
   <main id="main" class="shell flex flex-1 flex-col gap-6 pb-6">{{ content }}</main>
 </body>

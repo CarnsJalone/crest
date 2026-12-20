@@ -1,0 +1,43 @@
+{#def sid, action, parent, here, saved, reasons #}
+<Layout>
+  <BackLink :href="('/s/' ~ sid ~ '/n/' ~ parent) if parent else ('/s/' ~ sid)" label="Try another" />
+  <h1 class="text-3xl">{{ action.title }}</h1>
+  {% if action.detail %}<p class="text-lg">{{ action.detail }}</p>{% endif %}
+  {% if action.timer_seconds %}
+  <WaveTimer :seconds="action.timer_seconds" :data-sid="sid" :data-node="action.id"
+    x-on:crest:timer-started="crestEvent($el.dataset.sid, 'timer_started', $el.dataset.node, {seconds: $event.detail.seconds})"
+    x-on:crest:timer-completed="crestEvent($el.dataset.sid, 'timer_completed', $el.dataset.node, {seconds: $event.detail.seconds})" />
+  {% endif %}
+  {% if "halt" in action.prompts %}
+  <form method="post" action="/s/{{ sid }}/halt" class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
+    <input type="hidden" name="back" value="{{ here }}">
+    <fieldset class="flex flex-col gap-3"><legend class="mb-3 font-semibold">Which of these fit right now?</legend>
+      <div class="flex flex-wrap gap-2">
+        <ToggleChip name="hungry" label="Hungry" /><ToggleChip name="angry" label="Angry" /><ToggleChip name="lonely" label="Lonely" /><ToggleChip name="tired" label="Tired" />
+      </div>
+    </fieldset>
+    <Button type="submit" variant="secondary">{{ "Saved. Save again" if saved == "halt" else "Save" }}</Button>
+  </form>
+  {% endif %}
+  {% if "journal" in action.prompts %}
+  <form method="post" action="/s/{{ sid }}/note" class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
+    <input type="hidden" name="back" value="{{ here }}"><input type="hidden" name="node_id" value="{{ action.id }}">
+    <TextField name="body" label="One line about it" hint="Only you see this." />
+    <Button type="submit" variant="secondary">{{ "Saved. Add another" if saved == "note" else "Save" }}</Button>
+  </form>
+  {% endif %}
+  {% if "intensity" in action.prompts %}
+  <form method="post" action="/s/{{ sid }}/rate" class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
+    <input type="hidden" name="back" value="{{ here }}">
+    <IntensityChips legend="How strong is it now?" />
+    <Button type="submit" variant="secondary">{{ "Saved" if saved == "rating" else "Save rating" }}</Button>
+  </form>
+  {% endif %}
+  {% if reasons %}
+  <Sheet id="why" title="Why this matters"><ReasonsDeck :reasons="reasons" :sid="sid" /></Sheet>
+  {% endif %}
+  <BottomBar>
+    <Button :href="'/s/' ~ sid ~ '/close'" full icon="check">Done</Button>
+    {% if reasons %}<Button variant="ghost" full icon="heart" onclick="document.getElementById('why').showModal()">Show me why</Button>{% endif %}
+  </BottomBar>
+</Layout>

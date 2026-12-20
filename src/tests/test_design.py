@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+import crest
 from crest.main import create_app
 from crest.settings import Settings
 from crest.web import STATIC, icon_svg
@@ -118,3 +119,11 @@ def test_font_preload_matches_the_css_url() -> None:
     assert static_url("fonts/inter-latin-wght.woff2") == "/static/fonts/inter-latin-wght.woff2"
     assert "../fonts/inter-latin-wght.woff2" in CSS
     assert "?v=" in static_url("dist/app.css")
+
+
+def test_component_tags_never_interpolate_attrs() -> None:
+    """JinjaX passes plain attributes on component tags literally: `{{ }}` there is a bug."""
+    tag = re.compile(r"<[A-Z][A-Za-z]*\b[^>]*?\{\{", re.S)
+    root = Path(crest.__file__).parent
+    bad = [str(p.relative_to(root)) for p in root.rglob("*.jinja") if tag.search(p.read_text())]
+    assert not bad, f'use :attr="expr" on component tags: {bad}'

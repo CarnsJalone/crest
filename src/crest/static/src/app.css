@@ -136,6 +136,10 @@
     margin-inline: calc(-1 * max(1rem, env(safe-area-inset-left), env(safe-area-inset-right)));
     padding-inline: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
   }
+  /* Phones in landscape: a pinned bar would cover half the screen, so let it scroll. */
+  @media (max-height: 480px) {
+    .bottom-bar { position: static; }
+  }
   .scroll-area {
     overscroll-behavior: contain;
   }
@@ -147,6 +151,9 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation: none !important;
   }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
     animation: none !important;

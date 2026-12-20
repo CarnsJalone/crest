@@ -10,7 +10,42 @@ window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e)
   if (meta) meta.content = e.matches ? "#0b1a26" : "#f4f9fa";
 });
 
+// Fire-and-forget analytics event to the JSON API (the browser is just another API client).
+window.crestEvent = (sid, type, nodeId, payload) => {
+  if (!sid) return;
+  fetch(`/api/v1/sessions/${sid}/events`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ type, node_id: nodeId || null, payload: payload || null }),
+    keepalive: true,
+  }).catch(() => {});
+};
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
 document.addEventListener("alpine:init", () => {
+  // The reasons deck: one card at a time; each card actually seen is logged once.
+  // Inside a closed <dialog> nothing is seen until it opens.
+  Alpine.data("reasonsDeck", (ids, sid) => ({
+    i: 0,
+    logged: new Set(),
+    init() {
+      const dialog = this.$el.closest("dialog");
+      if (!dialog) return this.seen();
+      if (dialog.open) this.seen();
+      this.watch = new MutationObserver(() => dialog.open && this.seen());
+      this.watch.observe(dialog, { attributes: true, attributeFilter: ["open"] });
+    },
+    destroy() { this.watch?.disconnect(); },
+    seen() {
+      const id = ids[this.i];
+      if (!id || this.logged.has(id)) return;
+      this.logged.add(id);
+      crestEvent(sid, "reason_viewed", null, { reason_id: id });
+    },
+    next() { this.i = (this.i + 1) % ids.length; this.seen(); },
+  }));
+
   // Theme follows the OS until the user picks one; the choice lives in localStorage.
   Alpine.data("themeToggle", () => ({
     dark: document.documentElement.dataset.theme === "dark",

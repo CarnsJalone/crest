@@ -1,4 +1,4 @@
-{#def gates, demo_items #}
+{#def gates, demo_items, demo_reasons #}
 {# Every component in its states. Check both themes, 320-480px wide, and keyboard focus. #}
 <Layout title="crest components">
   <header class="flex items-center justify-between gap-4">
@@ -56,6 +56,12 @@
 
   <section class="flex flex-col gap-3" aria-labelledby="g-icons"><h2 id="g-icons" class="text-xl">Icon</h2>
     <div class="flex flex-wrap gap-3 text-primary">{% for n in ["waves", "activity", "scan-heart", "wind", "droplet", "timer", "shuffle", "heart", "life-buoy", "not-an-icon"] %}<Icon :name="n" :label="n" />{% endfor %}</div>
+  </section>
+
+  <section class="flex flex-col gap-3" aria-labelledby="g-form"><h2 id="g-form" class="text-xl">TextField + ReasonsDeck + SafetyFooter</h2>
+    <TextField name="demo" label="One line about it" hint="Optional. Only you see this." />
+    <ReasonsDeck :reasons="demo_reasons" />
+    <SafetyFooter />
   </section>
 
   <BottomBar>
