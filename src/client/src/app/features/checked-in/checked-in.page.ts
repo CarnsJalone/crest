@@ -28,5 +28,6 @@ import { PAGE } from '../../shared/page';
     </crest-bottom-bar>`,
 })
 export class CheckedInPage {
-  protected readonly summary = rxResource({ stream: () => inject(ApiClient).summary() });
+  private readonly api = inject(ApiClient);
+  protected readonly summary = rxResource({ stream: () => this.api.summary() });
 }
