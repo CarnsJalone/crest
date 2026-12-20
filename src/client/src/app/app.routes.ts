@@ -23,6 +23,11 @@ export const routes: Routes = [
         title: 'crest',
         loadComponent: () => import('./features/home/home.component').then((m) => m.HomeComponent),
       },
+      {
+        path: 'reports',
+        loadChildren: () =>
+          import('./features/reports/reports.routes').then((m) => m.REPORTS_ROUTES),
+      },
       ...dev,
     ],
   },

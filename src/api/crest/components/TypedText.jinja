@@ -1,8 +1,0 @@
-{#def text, tag="h1" #}
-{# Types the text out; an invisible copy reserves the final size so the layout never shifts. #}
-{% do attrs.add_class("relative font-serif text-3xl leading-tight sm:text-4xl") %}
-<{{ tag }} {{ attrs.render() }} x-data="typed({{ text|tojson|forceescape }})" aria-label="{{ text }}">
-  <span class="invisible" aria-hidden="true">{{ text }}</span>
-  <span class="absolute inset-0" aria-hidden="true" x-text="shown"></span>
-  <noscript><span class="absolute inset-0 bg-bg">{{ text }}</span></noscript>
-</{{ tag }}>

@@ -26,7 +26,6 @@
 /src/client/.angular/
 /src/client/dist/
 /src/api/crest/spa/
-/src/api/crest/static/dist/
 /src/api/.tools/
 
 # Dev-only.

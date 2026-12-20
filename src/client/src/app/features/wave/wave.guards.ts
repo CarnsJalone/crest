@@ -19,7 +19,8 @@ export const wave =
     const base = `/s/${store.sid}`;
     const to = (path: string) => router.parseUrl(path);
 
-    const session = await store.refresh();
+    // A failed lookup (server down) must not leave a blank page: go home, where errors are shown.
+    const session = await store.refresh().catch(() => null);
     if (!session) return to('/');
     if (need === 'ridden') return session.outcome === 'rode_it_out' || to('/');
     if (session.outcome !== null || session.entry !== 'craving') return to('/');

@@ -10,9 +10,9 @@ Get over the crest of a craving, and track every wave. Design: [PLAN.md](PLAN.md
 | M1 data layer (SQLAlchemy models, Alembic baseline, SQLite pragmas) | done |
 | M2 config (Pydantic models → `schema/*.schema.json`, validator, sync, `crest` CLI, example config) | done; reshaped into swells / breaks / principles (below) |
 | M3 repositories, services + API v1 (`/api/v1`, OpenAPI at `/api/docs`) | done |
-| M4 design system + JinjaX components (gallery at `/dev/components`, dev only) | done |
-| M5 core UI (swell → breaks → principles → close-out, slip path, PWA, mobile test matrix) | built; validation pending |
-| M6 Angular SPA replaces the Jinja UI, plus reports (spec `.rnd/04`) | phase 1 API done; phase 2 scaffold built (`src/client/`, served by FastAPI); flow, reports and Jinja removal to come |
+| M4 design system (tokens, shared components, gallery at `/dev/components`, dev only) | done |
+| M5 core UI (swell → breaks → principles → close-out, slip path, PWA, mobile test matrix) | rebuilt in Angular (M6) |
+| M6 Angular SPA replaces the Jinja UI, plus reports (spec `.rnd/04`) | built (API, flow, reports, Jinja removed); real-phone pass by the user pending |
 | M7–M9 (editor, deploy, MCP) | not started |
 
 CI is not set up yet (planned with deploy, M8). Hosting, login and production config storage are open
@@ -26,7 +26,6 @@ uv sync                               # needs uv; it fetches Python 3.12 itself.
 cp .env.example .env                  # optional; defaults work
 # put your personal config in config/ (gitignored + dockerignored); else dev uses examples/config
 uv run crest validate config
-uv run python tools/tailwind.py build   # legacy Jinja UI CSS (goes away with it)
 uv run uvicorn crest.main:create_app --factory --reload
 # http://127.0.0.1:8000/ready, /api/docs
 ```
@@ -50,6 +49,7 @@ CSS+JS of the build): `uv run python tools/check_budget.py`.
 Checks (all must pass before a milestone is done):
 
 ```bash
+# build the client first (cd ../client && npm run build); pytest includes the browser e2e (needs Chrome)
 uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest
 ```
 
@@ -95,7 +95,7 @@ check_back_minutes: 15                      # how long a wave can sit open befor
 id: bored                   # lowercase-kebab, stable
 name: Bored and restless
 description: Nothing to do, and the urge is filling the gap.   # optional
-icon: cloud                 # optional Lucide id (see crest/web/icons.json); unknown falls back to a circle
+icon: cloud                 # optional Lucide id (see src/client/src/app/shared/ui/icon/icon-set.ts); unknown falls back to a circle
 intensity: true             # optional, default true. false = no 1-10 rating for this swell
 breaks:                     # at least one, shown in this order
   - id: short-walk

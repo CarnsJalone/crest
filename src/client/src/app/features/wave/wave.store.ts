@@ -59,12 +59,13 @@ export class WaveStore {
   }
 
   async chooseSwell(swellId: string): Promise<void> {
-    const session = await this.act('other', () =>
-      firstValueFrom(this.api.updateSession(this.sid, { swell_id: swellId })),
-    );
-    if (!session) return;
-    this.session.set(session);
-    this.swell.set(await firstValueFrom(this.api.swell(swellId)));
+    const done = await this.act('other', async () => {
+      const session = await firstValueFrom(this.api.updateSession(this.sid, { swell_id: swellId }));
+      return { session, swell: await firstValueFrom(this.api.swell(swellId)) };
+    });
+    if (!done) return;
+    this.session.set(done.session);
+    this.swell.set(done.swell);
     await this.router.navigate(['/s', this.sid, this.rates ? 'rate' : 'w']);
   }
 

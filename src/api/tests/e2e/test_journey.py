@@ -6,6 +6,7 @@ Screenshots go to $CREST_E2E_SHOTS (default: pytest tmp dir).
 """
 
 import os
+import re
 import socket
 import threading
 import time
@@ -323,4 +324,83 @@ def test_double_tap_on_close_lands_on_ridden(browser: Any, base_url: str, shots:
     ctx.request.patch(f"{api}/sessions/{sid}", data={"outcome": "rode_it_out"})
     button.click()
     expect(page.get_by_role("heading", name="You rode it out.")).to_be_visible()
+    ctx.close()
+
+
+def _seed(ctx: Any, base_url: str) -> None:
+    """A few finished waves, a slip and a check-in, made through the API."""
+    api = f"{base_url}/api/v1"
+    for swell, start, end in [("bored", 7, 3), ("bored", 6, 2)]:
+        sid = ctx.request.post(f"{api}/sessions", data={"entry": "craving"}).json()["id"]
+        ctx.request.patch(
+            f"{api}/sessions/{sid}", data={"swell_id": swell, "intensity_start": start}
+        )
+        done = {"outcome": "rode_it_out", "intensity_end": end}
+        assert ctx.request.patch(f"{api}/sessions/{sid}", data=done).ok
+    assert ctx.request.post(f"{api}/slips", data={"swell_id": "stressed"}).ok
+    ctx.request.post(f"{api}/sessions", data={"entry": "ok_checkin"})
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize("device", DEVICES)
+def test_reports(browser: Any, base_url: str, shots: Path, device: str, theme: str) -> None:
+    tag = f"reports-{device.replace(' ', '_').replace('(', '').replace(')', '')}-{theme}"
+    ctx = _context(browser, device, theme)
+    _seed(ctx, base_url)
+    page = ctx.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    expect = sync_api.expect
+
+    page.goto(base_url + "/reports")
+    expect(page.get_by_role("heading", name="Your waves")).to_be_visible()
+    expect(page.get_by_role("heading", name="Over time")).to_be_visible()
+    assert page.url.endswith("/reports/overview")
+    _check(page, shots, tag, "1-overview")
+
+    # The chart has a table twin.
+    page.get_by_role("button", name="View as table").first.click()
+    expect(page.get_by_role("table").first).to_be_visible()
+    _check(page, shots, tag, "1b-table")
+
+    # The range sticks to the URL and survives a tab change.
+    page.get_by_role("button", name="30 days").click()
+    page.wait_for_url("**range=30d")
+    page.get_by_role("link", name="Patterns").click()
+    expect(page.get_by_role("heading", name="Day by day")).to_be_visible()
+    assert "range=30d" in page.url
+    _check(page, shots, tag, "2-patterns")
+    page.locator("crest-heat-grid button").filter(has_text=re.compile(r"\d")).first.click()
+    expect(page.locator("crest-heat-grid p[aria-live]").first).not_to_contain_text("Tap a square")
+
+    page.get_by_role("link", name="The crest").click()
+    expect(page.get_by_text("average drop")).to_be_visible()
+    _check(page, shots, tag, "3-crest")
+
+    page.get_by_role("link", name="What helps").click()
+    expect(page.get_by_role("heading", name="What stirs it up")).to_be_visible()
+    _check(page, shots, tag, "4-helps")
+
+    page.get_by_role("link", name="History").click()
+    expect(page.get_by_role("list").last.get_by_role("listitem").first).to_be_visible()
+    page.get_by_role("button", name="Check-ins").click()
+    expect(page.get_by_text("Check-in").first).to_be_visible()
+    _check(page, shots, tag, "5-history")
+
+    assert not errors, errors
+    ctx.close()
+
+
+@pytest.mark.e2e
+def test_reports_from_the_nav_and_a_bad_range(browser: Any, base_url: str, shots: Path) -> None:
+    ctx = _context(browser, "Pixel 7", "light")
+    page = ctx.new_page()
+    page.goto(base_url + "/reports/helps?range=garbage")  # unknown range: the default, no error
+    sync_api.expect(page.get_by_role("button", name="90 days")).to_have_attribute(
+        "aria-pressed", "true"
+    )
+    page.get_by_role("link", name="Home").last.click()
+    sync_api.expect(page.get_by_role("button", name="I'm OK right now")).to_be_visible()
     ctx.close()

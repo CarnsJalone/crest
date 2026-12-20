@@ -1,6 +1,0 @@
-{#def value, label, tone="sand" #}
-{# A big number with a plain-language label (e.g. waves ridden). #}
-<div {{ attrs.render(class="flex flex-col gap-1 rounded-2xl p-4 " ~ ("bg-sand text-on-sand" if tone == "sand" else "bg-surface border border-line")) }}>
-  <span class="font-serif text-4xl font-semibold tabular-nums">{{ value }}</span>
-  <span class="font-medium">{{ label }}</span>
-</div>

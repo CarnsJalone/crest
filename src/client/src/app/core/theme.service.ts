@@ -46,6 +46,7 @@ export class ThemeService {
   toggle(): void {
     const next: Theme = this.isDark() ? 'light' : 'dark';
     this.saved.set(next);
+    this.doc.documentElement.dataset['theme'] = next; // now, not after the next effect pass
     this.doc.defaultView?.localStorage.setItem(KEY, next);
   }
 

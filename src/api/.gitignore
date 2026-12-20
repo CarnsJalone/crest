@@ -11,6 +11,4 @@ __pycache__/
 *.db
 *.db-wal
 *.db-shm
-.tools/
-crest/static/dist/
 crest/spa/

@@ -26,8 +26,8 @@ RUN uv sync --locked --no-install-project --no-dev
 
 COPY src/api/ .
 COPY --from=web /build/src/api/crest/spa/ crest/spa/
-# Legacy-UI CSS (pinned Tailwind CLI; removed with the Jinja UI), then the first-load budget gate.
-RUN python tools/tailwind.py build && python tools/check_budget.py 
+# First-load budget gate on the built app.
+RUN python tools/check_budget.py
 RUN uv sync --locked --no-dev --no-editable
 
 # Build gates: a stale schema or an invalid example config fails the image build.

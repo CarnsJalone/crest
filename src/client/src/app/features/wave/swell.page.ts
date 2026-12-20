@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
 import { OptionCardComponent } from '../../shared/ui/option-card/option-card.component';
@@ -64,7 +64,14 @@ export class SwellPage {
     () => this.store.swell()?.breaks.map((b) => ({ id: b.id, title: b.name })) ?? [],
   );
 
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    // Leaving during the pause must not log a pick or navigate afterwards.
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+  }
+
   protected onPicked(p: Picked): void {
-    setTimeout(() => void this.store.picked(p.id, p.candidates), SETTLE_MS);
+    this.timer = setTimeout(() => void this.store.picked(p.id, p.candidates), SETTLE_MS);
   }
 }

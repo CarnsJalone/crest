@@ -36,12 +36,11 @@ Status and commands: [README.md](README.md).
 - Layers: `repositories/` (SQL, return None) → `services/` (logic; each write method is one
   commit; raise `services.errors`) → `api/v1` (thin routes; errors map to 404/409/422). Services
   take `now`/`rng`; the app keeps them on `app.state` so tests can swap them.
-- UI: an Angular SPA in `src/client/` (decided 2026-12-20; replaces JinjaX/htmx/Alpine during M6, spec
-  `.rnd/04`). It talks only to `/api/v1`, using types generated from OpenAPI (`crest openapi` → `src/client/openapi.json` → `npm run api:types`; both are drift-checked). Signals, standalone,
+- UI: an Angular SPA in `src/client/` (M6, spec `.rnd/04`; the old JinjaX/htmx/Alpine UI is gone). It talks only to `/api/v1`, using types generated from OpenAPI (`crest openapi` → `src/client/openapi.json` → `npm run api:types`; both are drift-checked). Signals, standalone,
   OnPush, zoneless; feature stores and presentational `shared/ui` components; Chart.js only in the lazy
   reports chunk. The prod build is served by FastAPI from `src/api/crest/spa/`, so there is one image. Style only with
   the semantic token utilities (`bg-surface`, `text-ink`, ...); `tests/test_design.py` enforces contrast.
-  Every UI component appears in the dev gallery. The initial CSS+JS stays under 100 KB gz (`src/api/tools/check_budget.py`).
+  Every UI component appears in the dev gallery. The initial CSS+JS stays under 100 KB gz (`src/api/tools/check_budget.py`; ~98 KB now, so watch main-bundle growth). Route-level stores read route params from the guard, not at construction. e2e (`src/api/tests/e2e`) needs `npm run build` first.
 - Build in milestone order (PLAN.md §9) and stop after each milestone with a short demo note.
 
 ## Repo facts

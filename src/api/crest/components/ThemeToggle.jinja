@@ -1,4 +1,0 @@
-{# Light/dark switch; default follows the OS (see Layout). #}
-<button type="button" {{ attrs.render(class="tap flex items-center justify-center rounded-full text-muted") }} x-data="themeToggle" @click="toggle()" :aria-pressed="dark" aria-label="Dark theme">
-  <span x-show="!dark"><Icon name="moon" /></span><span x-show="dark" x-cloak><Icon name="sun" /></span>
-</button>

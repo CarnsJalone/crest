@@ -6,8 +6,6 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
     "fastapi>=0.168.3",
-    "jinja2>=3.1.6",
-    "jinjax>=0.68",
     "prometheus-client>=0.27.0",
     "pydantic-settings>=2.16.4",
     "python-multipart>=0.0.37",
@@ -36,9 +34,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["crest"]
-# Built before packaging (tools/tailwind.py; `npm run build` in client/); gitignored, so they must
-# be listed explicitly.
-artifacts = ["crest/static/dist/*", "crest/spa/**"]
+# The Angular build (`npm run build` in src/client) is gitignored, so it must be listed explicitly.
+artifacts = ["crest/spa/**"]
 
 [tool.ruff]
 line-length = 100
