@@ -10,7 +10,8 @@ Get over the crest of a craving, and track every wave. Design: [PLAN.md](PLAN.md
 | M1 data layer (SQLAlchemy models, Alembic baseline, SQLite pragmas) | done |
 | M2 flow (Pydantic model → `schema/flow.schema.json`, validator, sync, `crest` CLI, example flow) | done |
 | M3 repositories, services + API v1 (`/api/v1`, OpenAPI at `/api/docs`) | done |
-| M4–M9 (components, core UI, insights, editor, deploy, MCP) | not started |
+| M4 design system + JinjaX components (gallery at `/dev/components`, dev only) | done |
+| M5–M9 (core UI, insights, editor, deploy, MCP) | not started |
 
 CI is not set up yet (planned with deploy, M8). Hosting, login and production flow storage are open
 decisions: [PLAN.md §10](PLAN.md).
@@ -23,6 +24,7 @@ uv sync                               # needs uv; it fetches Python 3.12 itself.
 cp .env.example .env                  # optional; defaults work
 # put your personal flow at config/flow.json (gitignored + dockerignored); else dev uses the example
 uv run crest validate config/flow.json
+uv run python tools/tailwind.py build   # CSS (pinned Tailwind CLI, downloaded once to .tools/); `watch` while editing
 uv run uvicorn crest.main:create_app --factory --reload
 # http://127.0.0.1:8000/ready, /api/docs
 ```

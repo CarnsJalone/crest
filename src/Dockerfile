@@ -14,6 +14,8 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-install-project --no-dev
 
 COPY . .
+# CSS first (pinned Tailwind standalone CLI, checksum-verified) so the wheel ships it.
+RUN python tools/tailwind.py build && python tools/check_budget.py
 RUN uv sync --locked --no-dev --no-editable
 
 # Build gates: a stale schema or an invalid example flow fails the image build.

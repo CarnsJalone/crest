@@ -1,0 +1,18 @@
+{#def seconds #}
+{# Countdown drawn as a rising wave; past the midpoint it tells you you're over the crest. #}
+<div {{ attrs.render(class="flex flex-col items-center gap-4") }} x-data="waveTimer({{ seconds|int }})">
+  <div class="relative size-56 overflow-hidden rounded-full border-4 border-primary-soft bg-surface" role="timer" aria-live="off" :aria-label="label + ' left'">
+    <div class="absolute inset-x-0 bottom-0 transition-[height] duration-1000 ease-linear" :style="`height:${8 + progress * 84}%`">
+      <svg class="wave-motion absolute -top-4 left-0 h-6 w-[200%] text-primary" viewBox="0 0 200 24" preserveAspectRatio="none" aria-hidden="true">
+        <path fill="currentColor" d="M0 12 Q12.5 0 25 12 T50 12 T75 12 T100 12 T125 12 T150 12 T175 12 T200 12 V24 H0Z"/>
+      </svg>
+      <div class="absolute inset-0 top-2 bg-primary"></div>
+    </div>
+    <span class="relative flex h-full items-center justify-center"><span class="rounded-2xl bg-surface/90 px-3 font-serif text-5xl tabular-nums text-ink" x-text="label">{{ '%d:%02d'|format(seconds // 60, seconds % 60) }}</span></span>
+  </div>
+  <p class="min-h-6 text-center text-muted" aria-live="polite" x-text="left === 0 ? 'You rode it out.' : (pastCrest ? 'You\'re past the crest.' : (running ? 'Breathe. It rises, then it falls.' : ''))"></p>
+  <div class="flex gap-3">
+    <Button variant="primary" icon="timer" x-show="!running && left > 0" @click="start()">Start</Button>
+    <Button variant="ghost" x-show="running" x-cloak @click="pause()">Pause</Button>
+  </div>
+</div>

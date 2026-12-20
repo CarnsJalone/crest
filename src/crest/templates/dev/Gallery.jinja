@@ -1,0 +1,64 @@
+{#def gates, demo_items #}
+{# Every component in its states. Check both themes, 320-480px wide, and keyboard focus. #}
+<Layout title="crest components">
+  <header class="flex items-center justify-between gap-4">
+    <h1 class="text-2xl">Components</h1>
+    <ThemeToggle />
+  </header>
+
+  <section class="flex flex-col gap-3" aria-labelledby="g-type"><h2 id="g-type" class="text-xl">TypedText</h2>
+    <TypedText text="Hi friend. How's it going?" />
+  </section>
+
+  <section class="flex flex-col gap-3" aria-labelledby="g-btn"><h2 id="g-btn" class="text-xl">Button</h2>
+    <Button full>I'm OK right now</Button>
+    <Button variant="secondary" icon="waves" full>Riding a wave</Button>
+    <Button variant="ghost">Try another</Button>
+    <Button variant="slip" icon="life-buoy">I slipped</Button>
+    <Button href="#g-btn" variant="ghost" icon="chevron-right">As a link</Button>
+    <Button disabled>Disabled</Button>
+  </section>
+
+  <section class="flex flex-col gap-3" aria-labelledby="g-card"><h2 id="g-card" class="text-xl">OptionCard + GateBadge</h2>
+    <OptionCard title="A strong urge just showed up" icon="activity" href="#g-card" />
+    <OptionCard title="An urge your interval rule already covers" icon="calendar-check" :gate="gates.closed" />
+    <OptionCard title="Running low: stressed, tired or restless, with a long title that wraps onto more lines" detail="Detail text sits under the title." icon="battery-low" :gate="gates.open" />
+    <GateBadge :status="gates.closed" />
+    <BackLink href="#g-card" />
+  </section>
+
+  <section class="flex flex-col gap-3" aria-labelledby="g-input"><h2 id="g-input" class="text-xl">IntensityChips + ToggleChip</h2>
+    <IntensityChips :value="6" />
+    <div class="flex flex-wrap gap-2">
+      <ToggleChip name="hungry" label="Hungry" />
+      <ToggleChip name="angry" label="Angry" checked />
+      <ToggleChip name="lonely" label="Lonely" />
+      <ToggleChip name="tired" label="Tired" />
+    </div>
+  </section>
+
+  <section class="flex flex-col gap-3" aria-labelledby="g-timer"><h2 id="g-timer" class="text-xl">WaveTimer</h2>
+    <WaveTimer :seconds="20" />
+  </section>
+
+  <section class="flex flex-col gap-3" aria-labelledby="g-rand"><h2 id="g-rand" class="text-xl">Randomizer</h2>
+    <Randomizer :items="demo_items" />
+  </section>
+
+  <section class="flex flex-col gap-3" aria-labelledby="g-stat"><h2 id="g-stat" class="text-xl">Stat</h2>
+    <div class="grid grid-cols-2 gap-3"><Stat value="12" label="waves ridden" /><Stat value="3" label="this week" tone="plain" /></div>
+  </section>
+
+  <section class="flex flex-col gap-3" aria-labelledby="g-sheet"><h2 id="g-sheet" class="text-xl">Sheet</h2>
+    <Button variant="ghost" onclick="document.getElementById('demo-sheet').showModal()">Open sheet</Button>
+    <Sheet id="demo-sheet" title="Why this matters"><p>Urges rise, peak and fade. This one will too.</p></Sheet>
+  </section>
+
+  <section class="flex flex-col gap-3" aria-labelledby="g-icons"><h2 id="g-icons" class="text-xl">Icon</h2>
+    <div class="flex flex-wrap gap-3 text-primary">{% for n in ["waves", "activity", "scan-heart", "wind", "droplet", "timer", "shuffle", "heart", "life-buoy", "not-an-icon"] %}<Icon :name="n" :label="n" />{% endfor %}</div>
+  </section>
+
+  <BottomBar>
+    <Button full>Done</Button>
+  </BottomBar>
+</Layout>

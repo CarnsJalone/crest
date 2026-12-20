@@ -1,0 +1,7 @@
+{#def status #}
+{# Interval-rule status: "Day 2 of 3. Not yet." or open. Text, not colour alone. #}
+{% if status.allowed %}
+<span class="inline-flex w-fit items-center gap-1 rounded-full bg-primary-soft px-3 py-1 text-sm font-medium text-on-primary-soft"><Icon name="check" :size="16" />{{ status.label }}: open</span>
+{% else %}
+<span class="inline-flex w-fit items-center gap-1 rounded-full bg-sand px-3 py-1 text-sm font-medium text-on-sand"><Icon name="calendar-clock" :size="16" />Day {{ status.days_since }} of {{ status.min_interval_days }}. Not yet.</span>
+{% endif %}

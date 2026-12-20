@@ -18,3 +18,5 @@ tests/
 Dockerfile
 .dockerignore
 .gitignore
+.tools/
+crest/static/dist/

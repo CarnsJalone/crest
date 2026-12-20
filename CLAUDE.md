@@ -33,6 +33,11 @@ Status and commands: [README.md](README.md).
 - Layers: `repositories/` (SQL, return None) → `services/` (logic; each write method is one
   commit; raise `services.errors`) → `api/v1` (thin routes; errors map to 404/409/422). Services
   take `now`/`rng`; the app keeps them on `app.state` so tests can swap them.
+- UI: JinjaX components in `src/crest/components/` (pages in `templates/`). Pass Python values as
+  `:attr="expr"`; on component tags write Alpine bindings as `x-bind:x` / `@click`. Style only with
+  the semantic token utilities (`bg-surface`, `text-ink`, ...); tokens live in
+  `static/src/app.css` and `tests/test_design.py` enforces contrast. Every component appears in the
+  `/dev/components` gallery (a test checks). CSS+JS first load stays under 100 KB gz (`tools/check_budget.py`).
 - Build in milestone order (PLAN.md §9) and stop after each milestone with a short demo note.
 
 ## Repo facts

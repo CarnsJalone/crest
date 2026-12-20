@@ -10,6 +10,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from prometheus_client import make_asgi_app
 
 from crest.api import health, v1
@@ -18,6 +19,8 @@ from crest.db import make_engine, make_session_factory
 from crest.flow.validator import FlowValidationError
 from crest.models.base import utcnow
 from crest.settings import Settings, get_settings
+from crest.web import STATIC
+from crest.web import dev as web_dev
 
 log = logging.getLogger("crest")
 
@@ -63,5 +66,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router)
     v1.install(app)
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    if settings.env != "prod":
+        app.include_router(web_dev.router)
     app.mount("/metrics", make_asgi_app())
     return app
