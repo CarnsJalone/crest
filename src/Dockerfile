@@ -18,10 +18,10 @@ COPY . .
 RUN python tools/tailwind.py build && python tools/check_budget.py
 RUN uv sync --locked --no-dev --no-editable
 
-# Build gates: a stale schema or an invalid example flow fails the image build.
-# (The personal flow is never in the image; it is validated at app startup.)
-RUN /app/.venv/bin/crest schema --check schema/flow.schema.json \
- && /app/.venv/bin/crest validate examples/flow.example.json
+# Build gates: a stale schema or an invalid example config fails the image build.
+# (The personal config is never in the image; it is validated at app startup.)
+RUN /app/.venv/bin/crest schema --check schema \
+ && /app/.venv/bin/crest validate examples/config
 
 # ---- runtime stage: slim, non-root, read-only rootfs friendly ----
 FROM python:3.12-slim-bookworm AS runtime
@@ -45,8 +45,8 @@ ENV PATH="/app/.venv/bin:$PATH" \
     CREST_LOG_LEVEL=info \
     CREST_DATABASE_PATH=/data/crest.db \
     CREST_BACKUP_DIR=/data/backups \
-    CREST_FLOW_PATH=/config/flow.json \
-    CREST_FLOW_EXAMPLE_PATH=/app/examples/flow.example.json
+    CREST_CONFIG_DIR=/config \
+    CREST_CONFIG_EXAMPLE_DIR=/app/examples/config
 
 USER 999
 EXPOSE 8000

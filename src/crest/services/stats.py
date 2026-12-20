@@ -10,15 +10,14 @@ from sqlalchemy.orm import Session
 
 from crest import models as m
 from crest.models.enums import SessionEntry, SessionOutcome
-from crest.repositories.flow import FlowRepo
+from crest.repositories.config import ConfigRepo
 from crest.repositories.stats import StatsRepo
 from crest.schemas.stats import (
     CrestOut,
     DayCount,
-    HaltOut,
     HeatmapOut,
     HourlyOut,
-    NodeRate,
+    ItemRate,
     RatesOut,
     SummaryOut,
 )
@@ -42,25 +41,25 @@ def _rates(rows: Iterable[tuple[str, str, m.UrgeSession]]) -> RatesOut:
         rode[nid] += sess.outcome is RODE
         closed[nid] += sess.outcome in (RODE, SLIPPED)
     items = [
-        NodeRate(
-            node_id=nid,
-            title=titles[nid],
+        ItemRate(
+            id=nid,
+            name=titles[nid],
             count=count[nid],
             rode_it_out=rode[nid],
             rate=round(rode[nid] / closed[nid], 3) if closed[nid] else None,
         )
         for nid in count
     ]
-    items.sort(key=lambda r: (-r.count, r.node_id))
+    items.sort(key=lambda r: (-r.count, r.id))
     return RatesOut(items=items)
 
 
 class StatsService:
     def __init__(self, session: Session, now: Callable[[], datetime] = m.utcnow):
-        self.repo, self.flow, self.now = StatsRepo(session), FlowRepo(session), now
+        self.repo, self.config, self.now = StatsRepo(session), ConfigRepo(session), now
 
     def _tz(self) -> ZoneInfo:
-        return ZoneInfo(require(self.flow.profile(), "profile").timezone)
+        return ZoneInfo(require(self.config.profile(), "profile").timezone)
 
     def _cravings(self) -> list[m.UrgeSession]:
         return [s for s in self.repo.sessions() if s.entry is SessionEntry.CRAVING]
@@ -127,20 +126,10 @@ class StatsService:
             avg_end=_avg([float(b) for _, b in pairs]),
         )
 
-    def triggers(self) -> RatesOut:
-        rows = [(s.trigger_node_id, s) for s in self._cravings() if s.trigger_node_id]
-        titles = self.repo.node_titles({nid for nid, _ in rows})
-        return _rates((nid, titles.get(nid, nid), s) for nid, s in rows)
+    def swells(self) -> RatesOut:
+        rows = [(s.swell_id, s) for s in self._cravings() if s.swell_id]
+        names = self.repo.swell_names({sid for sid, _ in rows})
+        return _rates((sid, names.get(sid, sid), s) for sid, s in rows)
 
-    def actions(self) -> RatesOut:
-        return _rates(self.repo.chosen_actions())
-
-    def halt(self) -> HaltOut:
-        checks = self.repo.halt_checks()
-        return HaltOut(
-            n=len(checks),
-            hungry=sum(c.hungry for c in checks),
-            angry=sum(c.angry for c in checks),
-            lonely=sum(c.lonely for c in checks),
-            tired=sum(c.tired for c in checks),
-        )
+    def breaks(self) -> RatesOut:
+        return _rates(self.repo.viewed_breaks())

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Profile": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "timezone": {
+          "default": "UTC",
+          "description": "IANA zone used to bucket days",
+          "title": "Timezone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "Profile",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "`crest.yaml`: who the app is for and the small global settings.",
+  "properties": {
+    "profile": {
+      "$ref": "#/$defs/Profile"
+    },
+    "greetings": {
+      "items": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Greetings",
+      "type": "array"
+    },
+    "check_back_minutes": {
+      "default": 15,
+      "maximum": 240,
+      "minimum": 1,
+      "title": "Check Back Minutes",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "profile",
+    "greetings"
+  ],
+  "title": "CrestFile",
+  "type": "object"
+}

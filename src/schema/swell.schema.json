@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Ref": {
+      "additionalProperties": false,
+      "description": "A reference to another item by id. A mapping (not a bare string) leaves room for options.",
+      "properties": {
+        "id": {
+          "description": "Stable id (lowercase-kebab). It is the analytics key: renaming = a new item.",
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Ref",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What is making the wave rise.",
+  "properties": {
+    "id": {
+      "description": "Stable id (lowercase-kebab). It is the analytics key: renaming = a new item.",
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "description": {
+      "anyOf": [
+        {
+          "maxLength": 1000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Description"
+    },
+    "icon": {
+      "anyOf": [
+        {
+          "description": "Lucide icon id",
+          "maxLength": 64,
+          "pattern": "^[a-z0-9-]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Icon"
+    },
+    "intensity": {
+      "default": true,
+      "description": "Ask for a 1-10 rating at start and end",
+      "title": "Intensity",
+      "type": "boolean"
+    },
+    "breaks": {
+      "items": {
+        "$ref": "#/$defs/Ref"
+      },
+      "minItems": 1,
+      "title": "Breaks",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "breaks"
+  ],
+  "title": "Swell",
+  "type": "object"
+}

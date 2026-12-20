@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 from crest.models.enums import EventTypeCode, SessionEntry, SessionOutcome
-from crest.schemas.flow import Orm
+from crest.schemas.config import Orm
 
 Intensity = Annotated[int, Field(ge=1, le=10)]
 Slug = Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=64)]
@@ -18,7 +18,8 @@ class SessionStart(BaseModel):
 
 
 class SessionUpdate(BaseModel):
-    trigger_node_id: Slug | None = None
+    swell_id: Slug | None = None
+    intensity_start: Intensity | None = None
     intensity_end: Intensity | None = None
     # A slip goes through POST .../slip so it always gets its Slip row and slip_logged event.
     outcome: Literal[SessionOutcome.RODE_IT_OUT] | None = None
@@ -32,8 +33,8 @@ class SessionOut(Orm):
     intensity_start: int | None
     intensity_end: int | None
     outcome: SessionOutcome | None
-    trigger_node_id: str | None
-    flow_version_id: int
+    swell_id: str | None
+    config_version_id: int
     is_test: bool
 
 
@@ -44,14 +45,12 @@ class OpenSessionOut(BaseModel):
 
 class EventIn(BaseModel):
     type: Literal[
-        EventTypeCode.NODE_VIEWED,
-        EventTypeCode.ACTION_CHOSEN,
+        EventTypeCode.BREAK_VIEWED,
         EventTypeCode.RANDOM_PICK,
-        EventTypeCode.TIMER_STARTED,
-        EventTypeCode.TIMER_COMPLETED,
-        EventTypeCode.REASON_VIEWED,
+        EventTypeCode.PRINCIPLE_VIEWED,
     ]
-    node_id: Slug | None = None
+    break_id: Slug | None = None
+    principle_id: Slug | None = None
     payload: dict[str, object] | None = None
 
 
@@ -60,40 +59,24 @@ class EventOut(Orm):
     session_id: str
     ts: datetime
     type: str
-    node_id: str | None
+    swell_id: str | None
+    break_id: str | None
+    principle_id: str | None
     payload: dict[str, object] | None
 
 
-class HaltIn(BaseModel):
-    hungry: bool = False
-    angry: bool = False
-    lonely: bool = False
-    tired: bool = False
-    note: Text | None = None
-
-
-class NoteIn(BaseModel):
-    body: Text
-    node_id: Slug | None = None
-
-
 class SlipIn(BaseModel):
-    trigger_node_id: Slug | None = None
-    skipped_step_node_id: Slug | None = None
+    swell_id: Slug | None = None
     next_time_note: Text | None = None
 
 
-class CounterMarkIn(BaseModel):
-    session_id: str | None = None
-    ts: datetime | None = None  # backdating; defaults to now
+class _RandomPick(BaseModel, extra="forbid", strict=True):
+    candidates: int = Field(ge=1, le=500)
 
 
-class CounterMarkOut(Orm):
-    id: int
-    counter: str
-    ts: datetime
-    session_id: str | None
-
-
-class CreatedOut(BaseModel):
-    id: int | str
+# Client-sent event types: payload model (None = no payload) and which reference is required.
+EVENT_RULES: dict[EventTypeCode, tuple[type[BaseModel] | None, str]] = {
+    EventTypeCode.BREAK_VIEWED: (None, "break_id"),
+    EventTypeCode.RANDOM_PICK: (_RandomPick, "break_id"),
+    EventTypeCode.PRINCIPLE_VIEWED: (None, "principle_id"),
+}

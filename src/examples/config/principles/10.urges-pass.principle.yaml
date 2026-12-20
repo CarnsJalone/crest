@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=../../../schema/principle.schema.json
+id: urges-pass
+name: Urges pass
+description: Every wave rises, crests and falls. You only have to ride this one.
+scope: global

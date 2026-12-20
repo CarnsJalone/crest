@@ -54,9 +54,9 @@ class UrgeSession(Base):
     outcome: Mapped[SessionOutcome | None] = mapped_column(
         str_enum(SessionOutcome, "session_outcome")
     )
-    trigger_node_id: Mapped[str | None] = mapped_column(ForeignKey("node.id"), index=True)
-    flow_version_id: Mapped[int] = mapped_column(ForeignKey("flow_version.id"))
-    # Preview sessions from the flow editor; excluded from every stat.
+    swell_id: Mapped[str | None] = mapped_column(ForeignKey("swell.id"), index=True)
+    config_version_id: Mapped[int] = mapped_column(ForeignKey("config_version.id"))
+    # Preview sessions from a future config editor; excluded from every stat.
     is_test: Mapped[bool] = mapped_column(Boolean, default=False)
 
     events: Mapped[list["SessionEvent"]] = relationship(
@@ -75,50 +75,14 @@ class SessionEvent(Base):
     )
     ts: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
     event_type_id: Mapped[int] = mapped_column(ForeignKey("event_type.id"))
-    node_id: Mapped[str | None] = mapped_column(ForeignKey("node.id"), index=True)
+    swell_id: Mapped[str | None] = mapped_column(ForeignKey("swell.id"))
+    break_id: Mapped[str | None] = mapped_column(ForeignKey("brk.id"), index=True)
+    principle_id: Mapped[str | None] = mapped_column(ForeignKey("principle.id"))
     # Small, per-type typed payload (validated by the service layer before it gets here).
     payload: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
     session: Mapped[UrgeSession] = relationship(back_populates="events")
     event_type: Mapped[EventType] = relationship(lazy="joined")
-
-
-class HaltCheck(Base):
-    __tablename__ = "halt_check"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    session_id: Mapped[str] = mapped_column(
-        ForeignKey("session.id", ondelete="CASCADE"), index=True
-    )
-    ts: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
-    hungry: Mapped[bool] = mapped_column(Boolean, default=False)
-    angry: Mapped[bool] = mapped_column(Boolean, default=False)
-    lonely: Mapped[bool] = mapped_column(Boolean, default=False)
-    tired: Mapped[bool] = mapped_column(Boolean, default=False)
-    note: Mapped[str | None] = mapped_column(Text)
-
-
-class JournalEntry(Base):
-    __tablename__ = "journal_entry"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    session_id: Mapped[str | None] = mapped_column(
-        ForeignKey("session.id", ondelete="SET NULL"), index=True
-    )
-    node_id: Mapped[str | None] = mapped_column(ForeignKey("node.id"))
-    ts: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
-    body: Mapped[str] = mapped_column(Text)
-
-
-class CounterMark(Base):
-    """A dated mark on a named counter; interval rules read these."""
-
-    __tablename__ = "counter_mark"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    counter: Mapped[str] = mapped_column(String(64), index=True)
-    ts: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
-    session_id: Mapped[str | None] = mapped_column(ForeignKey("session.id", ondelete="SET NULL"))
 
 
 class Slip(Base):
@@ -128,6 +92,5 @@ class Slip(Base):
         ForeignKey("session.id", ondelete="CASCADE"), primary_key=True
     )
     ts: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
-    trigger_node_id: Mapped[str | None] = mapped_column(ForeignKey("node.id"))
-    skipped_step_node_id: Mapped[str | None] = mapped_column(ForeignKey("node.id"))
+    swell_id: Mapped[str | None] = mapped_column(ForeignKey("swell.id"))
     next_time_note: Mapped[str | None] = mapped_column(Text)

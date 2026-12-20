@@ -1,0 +1,23 @@
+{#def sid, swell, breaks, picks, remember #}
+<Layout>
+  <BackLink :href="'/s/' ~ sid" label="All swells" />
+  <h1 class="text-3xl">{{ swell.name }}</h1>
+  {% if swell.description %}<p class="text-lg text-muted">{{ swell.description }}</p>{% endif %}
+  <p class="font-medium">Pick one thing to try:</p>
+  {% if picks|length > 1 %}
+  <form id="pick-form" method="post" action="/s/{{ sid }}/pick" hidden>
+    <input type="hidden" name="break_id"><input type="hidden" name="candidates">
+  </form>
+  <Randomizer :items="picks" x-on:crest:picked="setTimeout(() => { const f = document.getElementById('pick-form'); f.break_id.value = $event.detail.id; f.candidates.value = $event.detail.candidates; f.requestSubmit(); }, 700)" />
+  {% endif %}
+  <div class="flex flex-col gap-3">
+    {% for b in breaks %}
+    <OptionCard :title="b.name" :detail="b.description or ''" :icon="b.icon or 'circle'" :href="'/s/' ~ sid ~ '/b/' ~ b.id" />
+    {% endfor %}
+  </div>
+  {% if remember %}
+  <Button variant="ghost" icon="heart" onclick="document.getElementById('why').showModal()">Remember why</Button>
+  <Sheet id="why" title="Remember why"><PrinciplesDeck :principles="remember" :sid="sid" /></Sheet>
+  {% endif %}
+  <SafetyFooter :sid="sid" class="mt-auto" />
+</Layout>

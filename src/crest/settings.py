@@ -17,11 +17,12 @@ class Settings(BaseSettings):
     # SQLite file. The parent dir must be writable (the /data volume in the container).
     database_path: Path = Path("data/crest.db")
 
-    # The personal flow. Validated at startup; an invalid file stops the app from starting.
-    flow_path: Path = Path("config/flow.json")
-    # If the flow file is missing: dev falls back to the bundled example, prod refuses to start.
-    flow_example_fallback: bool = True
-    flow_example_path: Path = Path("examples/flow.example.json")
+    # The personal config directory (crest.yaml + swells/ breaks/ principles/). Validated at
+    # startup; an invalid config stops the app from starting.
+    config_dir: Path = Path("config")
+    # If the config dir is missing: dev falls back to the bundled example, prod refuses to start.
+    config_example_fallback: bool = True
+    config_example_dir: Path = Path("examples/config")
 
     # Where nightly `VACUUM INTO` copies go, and how many to keep.
     backup_dir: Path = Path("data/backups")

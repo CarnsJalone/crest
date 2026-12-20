@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=../../../schema/break.schema.json
+id: name-five-things
+name: Name five things you can see
+description: Say them out loud, then four you can touch.
+icon: hash

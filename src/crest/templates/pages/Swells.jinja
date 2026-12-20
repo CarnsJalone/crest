@@ -1,0 +1,13 @@
+{#def sid, swells #}
+<Layout>
+  <h1 class="text-3xl">What's stirring it up?</h1>
+  <div class="flex flex-col gap-3">
+    {% for s in swells %}
+    <form method="post" action="/s/{{ sid }}/swell">
+      <input type="hidden" name="swell_id" value="{{ s.id }}">
+      <OptionCard type="submit" :title="s.name" :detail="s.description or ''" :icon="s.icon or 'waves'" />
+    </form>
+    {% endfor %}
+  </div>
+  <SafetyFooter :sid="sid" class="mt-auto" />
+</Layout>

@@ -1,23 +1,23 @@
 """The app's HTML pages: thin adapters over the same services as /api/v1 (in-process, no HTTP).
 
 Every route renders a full page (htmx boosts links/forms and swaps <body>), so refresh, deep
-links and the system back button all work. Writes are POST -> 303 redirect -> GET.
+links and the system back button all work. Writes are POST -> 303 redirect -> GET, and a POST
+against a session that has already closed just redirects somewhere sensible instead of failing.
 """
 
-import re
 from typing import Annotated
 
 from fastapi import APIRouter, Form, Query
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from crest.api.v1.deps import Flow, Rules, Sessions, Stats
-from crest.models.enums import EventTypeCode, SessionEntry, SessionOutcome
-from crest.schemas.sessions import EventIn, HaltIn, NoteIn, SessionStart, SessionUpdate, SlipIn
+from crest.api.v1.deps import Config, Sessions, Stats
+from crest.models.enums import EventTypeCode, PrincipleScope, SessionEntry, SessionOutcome
+from crest.schemas.sessions import EventIn, SessionOut, SessionStart, SessionUpdate, SlipIn
 from crest.web import render
 
 router = APIRouter(include_in_schema=False)
-SAFE_BACK = re.compile(r"^/s/[0-9a-f-]{36}(/[a-z0-9/-]*)?(\?[a-z0-9=&-]*)?$")
-OptText = Annotated[str | None, Form(max_length=2000)]
+Resp = HTMLResponse | RedirectResponse
+SLUG = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 
 
 def page(name: str, status: int = 200, **kw: object) -> HTMLResponse:
@@ -28,22 +28,22 @@ def go(url: str) -> RedirectResponse:
     return RedirectResponse(url, status_code=303)
 
 
-def back_to(url: str | None, default: str) -> str:
-    """Only ever redirect inside a session's own pages (no open redirects)."""
-    return url if url and SAFE_BACK.match(url) else default
-
-
 def _blank(v: str | None) -> str | None:
     return v.strip() or None if v else None
+
+
+def _live(sessions: Sessions, sid: str) -> SessionOut | None:
+    """The session if it is an open craving; None means "nothing to do here, go home"."""
+    s = sessions.get(sid)
+    return s if s.outcome is None and s.entry is SessionEntry.CRAVING else None
 
 
 # ---- home, check-in ----------------------------------------------------------------------
 
 
 @router.get("/")
-def home(flow: Flow, sessions: Sessions) -> HTMLResponse:
-    opened = sessions.open()
-    return page("Home", greeting=flow.greeting().text, open=opened)
+def home(config: Config, sessions: Sessions) -> HTMLResponse:
+    return page("Home", greeting=config.greeting().text, open=sessions.open())
 
 
 @router.post("/checkin")
@@ -57,158 +57,141 @@ def checked_in(stats: Stats) -> HTMLResponse:
     return page("CheckedIn", summary=stats.summary())
 
 
-# ---- the craving path ----------------------------------------------------------------------
-
-
-@router.get("/wave")
-def wave() -> HTMLResponse:
-    return page("Wave")
+# ---- the craving path: swell -> (rate) -> breaks -> close ----------------------------------
 
 
 @router.post("/wave")
-def start_wave(
-    sessions: Sessions, intensity: Annotated[int | None, Form(ge=1, le=10)] = None
-) -> RedirectResponse:
-    s = sessions.start(SessionStart(entry=SessionEntry.CRAVING, intensity_start=intensity))
-    return go(f"/s/{s.id}")
-
-
-def _live(sessions: Sessions, sid: str) -> bool:
-    return sessions.get(sid).outcome is None
+def start_wave(sessions: Sessions) -> RedirectResponse:
+    return go(f"/s/{sessions.start(SessionStart(entry=SessionEntry.CRAVING)).id}")
 
 
 @router.get("/s/{sid}", response_model=None)
-def triggers(sid: str, flow: Flow, sessions: Sessions) -> HTMLResponse | RedirectResponse:
+def swells(sid: str, config: Config, sessions: Sessions) -> Resp:
     if not _live(sessions, sid):
         return go("/")
-    return page("Triggers", sid=sid, triggers=flow.tree().triggers)
+    return page("Swells", sid=sid, swells=config.swells().swells)
 
 
-@router.post("/s/{sid}/trigger")
-def choose_trigger(
-    sid: str, sessions: Sessions, node_id: Annotated[str, Form()]
+@router.post("/s/{sid}/swell")
+def choose_swell(
+    sid: str,
+    config: Config,
+    sessions: Sessions,
+    swell_id: Annotated[str, Form(pattern=SLUG)],
 ) -> RedirectResponse:
-    sessions.update(sid, SessionUpdate(trigger_node_id=node_id))
-    return go(f"/s/{sid}/n/{node_id}")
-
-
-@router.get("/s/{sid}/n/{node_id}", response_model=None)
-def node(sid: str, node_id: str, flow: Flow, sessions: Sessions) -> HTMLResponse | RedirectResponse:
     if not _live(sessions, sid):
         return go("/")
-    detail = flow.node(node_id)
-    sessions.add_event(sid, EventIn(type=EventTypeCode.NODE_VIEWED, node_id=node_id))
-    picks = [{"id": a.id, "title": a.title} for a in detail.actions]
-    return page("Node", sid=sid, node=detail.node, pick_items=picks)
+    sessions.update(sid, SessionUpdate(swell_id=swell_id))
+    return go(f"/s/{sid}/rate" if config.swell(swell_id).swell.intensity else f"/s/{sid}/w")
 
 
-@router.get("/s/{sid}/a/{action_id}", response_model=None)
-def action(
-    sid: str,
-    action_id: str,
-    flow: Flow,
-    sessions: Sessions,
-    parent: Annotated[str | None, Query(alias="from", pattern=r"^[a-z0-9-]+$")] = None,
-    r: Annotated[int | None, Query(ge=1, le=500)] = None,
-    saved: Annotated[str | None, Query(pattern=r"^[a-z]+$")] = None,
-) -> HTMLResponse | RedirectResponse:
-    if not _live(sessions, sid):
+@router.get("/s/{sid}/rate", response_model=None)
+def rate(sid: str, config: Config, sessions: Sessions) -> Resp:
+    s = _live(sessions, sid)
+    if not s:
         return go("/")
-    act = flow.node(action_id).node
-    if saved is None:  # first visit, not the redirect after saving a prompt
-        if r is not None:
-            sessions.add_event(
-                sid,
-                EventIn(
-                    type=EventTypeCode.RANDOM_PICK, node_id=action_id, payload={"candidates": r}
-                ),
-            )
-        sessions.add_event(sid, EventIn(type=EventTypeCode.ACTION_CHOSEN, node_id=action_id))
-    here = f"/s/{sid}/a/{action_id}" + (f"?from={parent}" if parent else "")
-    return page(
-        "Action",
-        sid=sid,
-        action=act,
-        parent=parent,
-        here=here,
-        saved=saved,
-        reasons=flow.reasons(),
-    )
-
-
-@router.post("/s/{sid}/halt")
-def halt(
-    sid: str,
-    sessions: Sessions,
-    back: Annotated[str, Form()],
-    hungry: Annotated[bool, Form()] = False,
-    angry: Annotated[bool, Form()] = False,
-    lonely: Annotated[bool, Form()] = False,
-    tired: Annotated[bool, Form()] = False,
-) -> RedirectResponse:
-    sessions.halt(sid, HaltIn(hungry=hungry, angry=angry, lonely=lonely, tired=tired))
-    return go(_with(back_to(back, f"/s/{sid}"), "saved=halt"))
-
-
-@router.post("/s/{sid}/note")
-def note(
-    sid: str,
-    sessions: Sessions,
-    back: Annotated[str, Form()],
-    body: OptText = None,
-    node_id: Annotated[str | None, Form()] = None,
-) -> RedirectResponse:
-    if text := _blank(body):
-        sessions.note(sid, NoteIn(body=text, node_id=node_id))
-    return go(_with(back_to(back, f"/s/{sid}"), "saved=note"))
+    if not s.swell_id or not config.swell(s.swell_id).swell.intensity:
+        return go(f"/s/{sid}/w" if s.swell_id else f"/s/{sid}")
+    return page("Rate", sid=sid, value=s.intensity_start)
 
 
 @router.post("/s/{sid}/rate")
-def rate(
+def save_rating(
     sid: str,
     sessions: Sessions,
-    back: Annotated[str, Form()],
     intensity: Annotated[int | None, Form(ge=1, le=10)] = None,
 ) -> RedirectResponse:
+    if not _live(sessions, sid):
+        return go("/")
     if intensity is not None:
-        sessions.update(sid, SessionUpdate(intensity_end=intensity))
-    return go(_with(back_to(back, f"/s/{sid}"), "saved=rating"))
+        sessions.update(sid, SessionUpdate(intensity_start=intensity))
+    return go(f"/s/{sid}/w")
 
 
-@router.post("/s/{sid}/mark")
-def mark(
-    sid: str, rules: Rules, counter: Annotated[str, Form()], back: Annotated[str, Form()]
+@router.get("/s/{sid}/w", response_model=None)
+def swell(sid: str, config: Config, sessions: Sessions) -> Resp:
+    s = _live(sessions, sid)
+    if not s:
+        return go("/")
+    if not s.swell_id:
+        return go(f"/s/{sid}")
+    detail = config.swell(s.swell_id)
+    picks = [{"id": b.id, "title": b.name} for b in detail.breaks]
+    return page(
+        "Swell",
+        sid=sid,
+        swell=detail.swell,
+        breaks=detail.breaks,
+        picks=picks,
+        remember=config.principles(PrincipleScope.GLOBAL),
+    )
+
+
+@router.post("/s/{sid}/pick")
+def pick(
+    sid: str,
+    sessions: Sessions,
+    break_id: Annotated[str, Form(pattern=SLUG)],
+    candidates: Annotated[int, Form(ge=1, le=500)],
 ) -> RedirectResponse:
-    rules.mark(counter, sid)
-    return go(back_to(back, f"/s/{sid}"))
+    if not _live(sessions, sid):
+        return go("/")
+    event = EventIn(
+        type=EventTypeCode.RANDOM_PICK, break_id=break_id, payload={"candidates": candidates}
+    )
+    sessions.add_event(sid, event)
+    return go(f"/s/{sid}/b/{break_id}")
 
 
-def _with(url: str, query: str) -> str:
-    base = url.split("saved=")[0].rstrip("?&")
-    return f"{base}{'&' if '?' in base else '?'}{query}"
+@router.get("/s/{sid}/b/{break_id}", response_model=None)
+def break_page(sid: str, break_id: str, config: Config, sessions: Sessions) -> Resp:
+    s = _live(sessions, sid)
+    if not s:
+        return go("/")
+    if not s.swell_id:
+        return go(f"/s/{sid}")
+    if not config.offers_break(s.swell_id, break_id, s.config_version_id):
+        return go(f"/s/{sid}/w")
+    detail = config.break_(break_id)
+    sessions.add_event(sid, EventIn(type=EventTypeCode.BREAK_VIEWED, break_id=break_id), once=True)
+    return page(
+        "Break",
+        sid=sid,
+        chosen=detail.chosen,
+        principles=detail.principles,
+        remember=config.principles(PrincipleScope.GLOBAL),
+    )
 
 
-# ---- close-out -------------------------------------------------------------------------------
+# ---- close-out -----------------------------------------------------------------------------
 
 
 @router.get("/s/{sid}/close", response_model=None)
-def close(sid: str, sessions: Sessions) -> HTMLResponse | RedirectResponse:
-    if not _live(sessions, sid):
+def close(sid: str, config: Config, sessions: Sessions) -> Resp:
+    s = _live(sessions, sid)
+    if not s:
         return go("/")
-    return page("Close", sid=sid)
+    rating = config.swell(s.swell_id).swell.intensity if s.swell_id else True
+    return page("Close", sid=sid, rating=rating)
 
 
 @router.post("/s/{sid}/close")
 def close_out(
     sid: str, sessions: Sessions, intensity: Annotated[int | None, Form(ge=1, le=10)] = None
 ) -> RedirectResponse:
+    s = sessions.get(sid)
+    if s.outcome is not None or s.entry is not SessionEntry.CRAVING:  # double tap, or back button
+        return go(f"/s/{sid}/ridden" if s.outcome is SessionOutcome.RODE_IT_OUT else "/")
     sessions.update(sid, SessionUpdate(intensity_end=intensity, outcome=SessionOutcome.RODE_IT_OUT))
     return go(f"/s/{sid}/ridden")
 
 
-@router.get("/s/{sid}/ridden")
-def ridden(sid: str, sessions: Sessions, stats: Stats) -> HTMLResponse:
-    return page("Ridden", session=sessions.get(sid), summary=stats.summary())
+@router.get("/s/{sid}/ridden", response_model=None)
+def ridden(sid: str, sessions: Sessions, stats: Stats) -> Resp:
+    s = sessions.get(sid)
+    if s.outcome is not SessionOutcome.RODE_IT_OUT:
+        return go("/")
+    return page("Ridden", session=s, summary=stats.summary())
 
 
 # ---- "I slipped" (always reachable) --------------------------------------------------------
@@ -216,23 +199,35 @@ def ridden(sid: str, sessions: Sessions, stats: Stats) -> HTMLResponse:
 
 @router.get("/slip")
 def slip(
-    flow: Flow,
+    config: Config,
     sessions: Sessions,
     sid: Annotated[str | None, Query(pattern=r"^[0-9a-f-]{36}$")] = None,
 ) -> HTMLResponse:
-    current = sessions.get(sid) if sid else None
-    return page("Slip", sid=sid, current=current, triggers=flow.tree().triggers)
+    current = _live(sessions, sid) if sid else None  # only an open wave can take the slip
+    return page(
+        "Slip",
+        sid=current.id if current else None,
+        current=current,
+        swells=config.swells().swells,
+    )
 
 
 @router.post("/slip")
 def log_slip(
     sessions: Sessions,
-    sid: Annotated[str | None, Form()] = None,
-    trigger_node_id: Annotated[str | None, Form()] = None,
-    next_time_note: OptText = None,
+    sid: Annotated[str | None, Form(pattern=r"^[0-9a-f-]{36}$")] = None,
+    swell_id: Annotated[str | None, Form()] = None,
+    next_time_note: Annotated[str | None, Form(max_length=2000)] = None,
 ) -> RedirectResponse:
-    data = SlipIn(trigger_node_id=_blank(trigger_node_id), next_time_note=_blank(next_time_note))
-    sessions.slip(_blank(sid), data)
+    target = _blank(sid)
+    if target:
+        current = sessions.get(target)
+        if current.outcome is SessionOutcome.SLIPPED:  # resubmitted: it's already logged
+            return go("/slip/logged")
+        if current.outcome is not None or current.entry is not SessionEntry.CRAVING:
+            target = None  # that wave is over; this is a new slip
+    data = SlipIn(swell_id=_blank(swell_id), next_time_note=_blank(next_time_note))
+    sessions.slip(target, data)
     return go("/slip/logged")
 
 

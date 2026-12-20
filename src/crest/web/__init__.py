@@ -1,8 +1,8 @@
 """HTML adapter: JinjaX components and pages, rendered in-process (no HTTP calls to /api)."""
 
+import hashlib
 import json
 from functools import cache
-from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
@@ -32,12 +32,27 @@ def static_url(path: str) -> str:
     return f"/static/{path}"
 
 
-@cache
+_signature: tuple[tuple[str, int, int], ...] | None = None
+_digest = "dev"
+
+
 def _version() -> str:
-    try:
-        return version("crest")
-    except PackageNotFoundError:
-        return "dev"
+    """Short content hash of everything under static/ (except sources), so any change busts caches.
+
+    Memoised on (path, mtime, size) so a request costs one directory walk, not a re-hash.
+    """
+    global _signature, _digest
+    files = sorted(
+        p for p in STATIC.rglob("*") if p.is_file() and "src" not in p.relative_to(STATIC).parts[:1]
+    )
+    sig = tuple((str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in files)
+    if sig != _signature:
+        h = hashlib.sha256()
+        for p in files:
+            h.update(str(p.relative_to(STATIC)).encode())
+            h.update(p.read_bytes())
+        _signature, _digest = sig, h.hexdigest()[:12]
+    return _digest
 
 
 @cache

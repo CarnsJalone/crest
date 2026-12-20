@@ -127,3 +127,13 @@ def test_component_tags_never_interpolate_attrs() -> None:
     root = Path(crest.__file__).parent
     bad = [str(p.relative_to(root)) for p in root.rglob("*.jinja") if tag.search(p.read_text())]
     assert not bad, f'use :attr="expr" on component tags: {bad}'
+
+
+def test_example_config_icons_are_all_vendored() -> None:
+    from crest.config.validator import validate_dir
+    from crest.web import _icons
+    from tests.conftest import EXAMPLE
+
+    b = validate_dir(EXAMPLE).bundle
+    used = {i.icon for i in (*b.swells, *b.breaks) if i.icon}
+    assert used and used <= set(_icons()), used - set(_icons())

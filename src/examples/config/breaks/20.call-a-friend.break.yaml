@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../../schema/break.schema.json
+id: call-a-friend
+name: Text or call someone you trust
+description: You don't have to explain. "Thinking of you" is enough.
+icon: smartphone
+principles:
+  - id: not-alone

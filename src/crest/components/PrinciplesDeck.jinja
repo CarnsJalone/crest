@@ -1,0 +1,18 @@
+{#def principles, sid="" #}
+{# Principles, one card at a time. Each card actually seen is logged as principle_viewed. #}
+<div {{ attrs.render(class="flex flex-col gap-4") }} x-data="principlesDeck({{ principles|map(attribute='id')|list|tojson|forceescape }}, {{ sid|tojson|forceescape }})">
+  <div aria-live="polite">
+    {% for p in principles %}
+    <div class="flex min-h-32 flex-col gap-2 rounded-2xl bg-sand p-5 text-on-sand" x-show="i === {{ loop.index0 }}" {% if not loop.first %}x-cloak{% endif %}>
+      <p class="font-serif text-xl leading-snug">{{ p.name }}</p>
+      {% if p.description %}<p>{{ p.description }}</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% if principles|length > 1 %}
+  <div class="flex items-center justify-between gap-3">
+    <span class="text-sm text-muted" x-text="`${i + 1} of {{ principles|length }}`">1 of {{ principles|length }}</span>
+    <Button variant="ghost" icon="chevron-right" @click="next()">Next</Button>
+  </div>
+  {% endif %}
+</div>

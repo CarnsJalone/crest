@@ -1,16 +1,17 @@
-{#def sid, current, triggers #}
+{#def sid, current, swells #}
 <Layout>
-  <BackLink :href="('/s/' ~ sid) if sid and current and not current.outcome else '/'" />
+  <BackLink :href="('/s/' ~ sid ~ '/w') if sid and current and current.swell_id else ('/s/' ~ sid if sid else '/')" />
   <h1 class="text-3xl">Thank you for being honest.</h1>
   <p class="text-lg">A slip is one moment, not a reset of everything you've built. What you do next matters more.</p>
   <form method="post" action="/slip" class="flex flex-1 flex-col gap-6">
     {% if sid %}<input type="hidden" name="sid" value="{{ sid }}">{% endif %}
-    <fieldset class="flex flex-col gap-2"><legend class="mb-3 font-semibold">What set it off? (optional)</legend>
-      {% for t in triggers %}
+    <fieldset class="flex flex-col gap-2"><legend class="mb-3 font-semibold">What stirred it up? (optional)</legend>
+      {% for t in swells %}
       <label class="tap flex cursor-pointer items-center gap-3 rounded-xl border border-line-strong bg-surface px-4 py-3 has-checked:border-primary has-checked:bg-primary-soft has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus">
-        <input type="radio" name="trigger_node_id" value="{{ t.id }}" class="size-5 accent-primary" {% if current and current.trigger_node_id == t.id %}checked{% endif %}>{{ t.title }}
+        <input type="radio" name="swell_id" value="{{ t.id }}" class="size-5 accent-primary" {% if current and current.swell_id == t.id %}checked{% endif %}>{{ t.name }}
       </label>
       {% endfor %}
+      <Button type="button" variant="ghost" onclick="this.form.querySelectorAll('input[name=swell_id]').forEach(i => i.checked = false)">Clear</Button>
     </fieldset>
     <TextField name="next_time_note" label="What might help next time?" hint="One small change is plenty." />
     <p class="text-muted">If you can, reach out to someone instead of being alone with this.</p>

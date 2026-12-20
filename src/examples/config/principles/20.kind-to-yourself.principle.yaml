@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=../../../schema/principle.schema.json
+id: kind-to-yourself
+name: Be kind to yourself
+description: One rough moment says nothing final about you. Speak to yourself the way you would to someone you love.
+scope: global

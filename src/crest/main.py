@@ -14,9 +14,9 @@ from fastapi.staticfiles import StaticFiles
 from prometheus_client import make_asgi_app
 
 from crest.api import health, v1
-from crest.bootstrap import FlowNotFound, boot
+from crest.bootstrap import ConfigNotFound, boot
+from crest.config.validator import ConfigValidationError
 from crest.db import make_engine, make_session_factory
-from crest.flow.validator import FlowValidationError
 from crest.models.base import utcnow
 from crest.settings import Settings, get_settings
 from crest.web import STATIC, pages, pwa
@@ -35,15 +35,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        # An invalid flow raises here and uvicorn exits non-zero: fail fast, logs list every error.
+        # An invalid config raises here and uvicorn exits non-zero: fail fast, every error logged.
         try:
             app.state.boot = boot(settings, engine, factory)
-        except FlowValidationError as e:
-            log.error("refusing to start: flow has %d error(s)", len(e.issues))
+        except ConfigValidationError as e:
+            log.error("refusing to start: config has %d error(s)", len(e.issues))
             for issue in e.issues:
                 log.error("  %s", issue)
             raise
-        except FlowNotFound as e:
+        except ConfigNotFound as e:
             log.error("refusing to start: %s", e)
             raise
         app.state.ready = True

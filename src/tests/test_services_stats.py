@@ -1,8 +1,7 @@
 from sqlalchemy.orm import Session
 
-from crest.models.enums import EventTypeCode as E
-from crest.models.enums import SessionEntry
-from crest.schemas.sessions import EventIn, HaltIn, SessionStart, SessionUpdate, SlipIn
+from crest.models.enums import SessionEntry, SessionOutcome
+from crest.schemas.sessions import EventIn, SessionStart, SessionUpdate, SlipIn
 from crest.services.sessions import SessionService
 from crest.services.stats import StatsService
 from tests.conftest import FakeClock
@@ -10,30 +9,31 @@ from tests.conftest import FakeClock
 CRAVING = SessionEntry.CRAVING
 
 
+def _view(svc: SessionService, sid: str, break_id: str) -> None:
+    svc.add_event(sid, EventIn(type="break_viewed", break_id=break_id))  # type: ignore[arg-type]
+
+
 def _ride(
-    svc: SessionService, start: int, end: int, trigger: str, action: str, *, test: bool = False
+    svc: SessionService, start: int, end: int, swell: str, brk: str, *, test: bool = False
 ) -> None:
     s = svc.start(SessionStart(entry=CRAVING, intensity_start=start, is_test=test))
-    svc.add_event(s.id, EventIn(type=E.ACTION_CHOSEN, node_id=action))
-    svc.update(
-        s.id,
-        SessionUpdate(trigger_node_id=trigger, intensity_end=end, outcome="rode_it_out"),  # type: ignore[arg-type]
-    )
+    svc.update(s.id, SessionUpdate(swell_id=swell))
+    _view(svc, s.id, brk)
+    svc.update(s.id, SessionUpdate(intensity_end=end, outcome=SessionOutcome.RODE_IT_OUT))
 
 
 def test_stats_from_seeded_sessions(db: Session, clock: FakeClock) -> None:
     svc = SessionService(db, clock)
-    _ride(svc, 8, 3, "strong-urge", "halt-check")  # Mon 12:00 UTC
+    _ride(svc, 8, 3, "bored", "short-walk")  # Mon 12:00 UTC
     clock.advance(hours=3)
     s = svc.start(SessionStart(entry=CRAVING, intensity_start=9))
-    svc.add_event(s.id, EventIn(type=E.ACTION_CHOSEN, node_id="halt-check"))
-    svc.halt(s.id, HaltIn(tired=True, lonely=True))
-    svc.update(s.id, SessionUpdate(trigger_node_id="strong-urge"))
+    svc.update(s.id, SessionUpdate(swell_id="bored"))
+    _view(svc, s.id, "short-walk")
     svc.slip(s.id, SlipIn())  # Mon 15:00
     clock.advance(days=1)
-    _ride(svc, 6, 2, "unexpected-cue", "five-senses")  # Tue 15:00
+    _ride(svc, 6, 2, "stressed", "short-walk")  # Tue 15:00
     svc.start(SessionStart(entry=SessionEntry.OK_CHECKIN))
-    _ride(svc, 10, 1, "strong-urge", "halt-check", test=True)  # excluded everywhere
+    _ride(svc, 10, 1, "bored", "short-walk", test=True)  # excluded everywhere
     clock.advance(days=2)  # Thu
 
     st = StatsService(db, clock)
@@ -54,17 +54,14 @@ def test_stats_from_seeded_sessions(db: Session, clock: FakeClock) -> None:
     crest = st.crest()
     assert (crest.n, crest.avg_start, crest.avg_end) == (2, 7.0, 2.5)
 
-    trig = {r.node_id: r for r in st.triggers().items}
-    assert (trig["strong-urge"].count, trig["strong-urge"].rate) == (2, 0.5)
-    assert trig["unexpected-cue"].rate == 1.0
-    acts = {r.node_id: r for r in st.actions().items}
-    assert (acts["halt-check"].count, acts["halt-check"].rode_it_out) == (2, 1)
-
-    halt = st.halt()
-    assert (halt.n, halt.tired, halt.lonely, halt.hungry) == (1, 1, 1, 0)
+    swells = {r.id: r for r in st.swells().items}
+    assert (swells["bored"].count, swells["bored"].rate) == (2, 0.5)
+    assert swells["stressed"].rate == 1.0 and swells["bored"].name == "Bored and restless"
+    breaks = {r.id: r for r in st.breaks().items}
+    assert (breaks["short-walk"].count, breaks["short-walk"].rode_it_out) == (3, 2)
 
 
 def test_stats_on_empty_db(db: Session, clock: FakeClock) -> None:
     st = StatsService(db, clock)
     assert st.summary().waves_ridden_total == 0 and st.summary().avg_intensity_drop is None
-    assert st.crest().avg_start is None and st.triggers().items == []
+    assert st.crest().avg_start is None and st.swells().items == []

@@ -34,21 +34,13 @@ class CrestOut(BaseModel):
     avg_end: float | None
 
 
-class NodeRate(BaseModel):
-    node_id: str
-    title: str
+class ItemRate(BaseModel):
+    id: str
+    name: str
     count: int
     rode_it_out: int
     rate: float | None  # rode_it_out / closed (ridden or slipped)
 
 
 class RatesOut(BaseModel):
-    items: list[NodeRate]
-
-
-class HaltOut(BaseModel):
-    n: int
-    hungry: int
-    angry: int
-    lonely: int
-    tired: int
+    items: list[ItemRate]

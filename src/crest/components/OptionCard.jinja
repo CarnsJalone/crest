@@ -1,4 +1,4 @@
-{#def title, detail="", icon="", href="", gate=None, type="button" #}
+{#def title, detail="", icon="", href="", type="button" #}
 {# Full-width tappable card: the whole card is the target. Long titles wrap, never truncate. #}
 {% do attrs.add_class("tap flex w-full items-start gap-4 rounded-2xl border border-line bg-surface p-4 text-left shadow-sm hover:border-primary") %}
 {% if href %}<a {{ attrs.render(href=href) }}>{% else %}<button {{ attrs.render(type=type) }}>{% endif %}
@@ -6,7 +6,6 @@
   <span class="flex min-w-0 flex-1 flex-col gap-1">
     <span class="text-lg font-semibold leading-snug break-words">{{ title }}</span>
     {% if detail %}<span class="text-muted">{{ detail }}</span>{% endif %}
-    {% if gate %}<GateBadge :status="gate" />{% endif %}
   </span>
   <Icon name="chevron-right" class="mt-2 shrink-0 text-muted" />
 {% if href %}</a>{% else %}</button>{% endif %}

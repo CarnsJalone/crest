@@ -62,7 +62,7 @@ def base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     settings = Settings(
         env="test",
         database_path=tmp / "crest.db",
-        flow_path=tmp / "missing.json",
+        config_dir=tmp / "no-config-here",
         backup_dir=tmp / "backups",
     )
     port = _free_port()
@@ -99,10 +99,17 @@ def shots(tmp_path: Path) -> Path:
     return root
 
 
+# Seeded so "I can't decide" lands on the same break every run (the suite must be repeatable).
+SEED_RANDOM = """(() => { let s = 12345;
+  Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; })();"""
+
+
 def _context(browser: Any, device: str, theme: str) -> Any:
     opts = dict(CUSTOM.get(device) or browser.crest_devices[device])
     opts.pop("default_browser_type", None)
-    return browser.new_context(**opts, color_scheme=theme)
+    ctx = browser.new_context(**opts, color_scheme=theme)
+    ctx.add_init_script(SEED_RANDOM)
+    return ctx
 
 
 def _check(page: Any, shots: Path, tag: str, step: str) -> None:
@@ -138,23 +145,31 @@ def test_journey(browser: Any, base_url: str, shots: Path, device: str, theme: s
     expect(page.get_by_role("button", name="I'm OK right now")).to_be_visible()
     _check(page, shots, tag, "1-home")
 
-    page.get_by_role("link", name="Riding a wave").click()
-    expect(page.get_by_role("heading", name="You're riding a wave.")).to_be_visible()
+    page.get_by_role("button", name="Riding a wave").click()
+    expect(page.get_by_role("heading", name="What's stirring it up?")).to_be_visible()
+    _check(page, shots, tag, "2-swells")
+    page.get_by_role("button", name="Bored and restless").click()
+
+    expect(page.get_by_role("heading", name="How strong is it right now?")).to_be_visible()
     page.locator("label.tap", has_text="7").first.click()
-    _check(page, shots, tag, "2-wave")
+    _check(page, shots, tag, "3-rate")
     page.get_by_role("button", name="Continue").click()
 
-    expect(page.get_by_role("heading", name="What's stirring it up?")).to_be_visible()
-    _check(page, shots, tag, "3-triggers")
-    page.get_by_role("button", name="A strong urge just showed up").click()
-
-    expect(page.get_by_role("heading", name="A strong urge just showed up")).to_be_visible()
-    _check(page, shots, tag, "4-node")
+    expect(page.get_by_role("heading", name="Bored and restless")).to_be_visible()
+    _check(page, shots, tag, "4-swell")
     page.get_by_role("button", name="I can't decide").click()
-    page.wait_for_url("**/a/**", timeout=10_000)
+    page.wait_for_url("**/b/**", timeout=10_000)
 
-    _check(page, shots, tag, "5-action")
+    expect(page.get_by_role("link", name="Done")).to_be_visible()
+    _check(page, shots, tag, "5-break")
+    page.get_by_role("button", name="Remember why").click()
+    sheet = page.locator("dialog#why")
+    expect(sheet).to_be_visible()
+    _check(page, shots, tag, "5b-sheet")
+    page.keyboard.press("Escape")
+    expect(sheet).to_be_hidden()
     page.get_by_role("link", name="Done").click()
+
     expect(page.get_by_role("heading", name="How's the wave now?")).to_be_visible()
     page.locator("label.tap", has_text="3").first.click()
     _check(page, shots, tag, "6-close")
@@ -167,7 +182,7 @@ def test_journey(browser: Any, base_url: str, shots: Path, device: str, theme: s
     page.get_by_role("link", name="Back home").click()
     page.get_by_role("link", name="I slipped").click()
     expect(page.get_by_role("heading", name="Thank you for being honest.")).to_be_visible()
-    page.get_by_text("Running low").click()
+    page.get_by_text("Late and can't switch off").click()
     _check(page, shots, tag, "8-slip")
     page.get_by_role("button", name="Log it and move on").click()
     expect(page.get_by_role("heading", name="Logged.")).to_be_visible()
@@ -178,32 +193,89 @@ def test_journey(browser: Any, base_url: str, shots: Path, device: str, theme: s
 
 
 @pytest.mark.e2e
-def test_reasons_deck_and_timer(browser: Any, base_url: str, shots: Path) -> None:
+def test_intensity_off_swell_skips_the_rating(browser: Any, base_url: str, shots: Path) -> None:
     ctx = _context(browser, "Pixel 7", "light")
     page = ctx.new_page()
-    sent_urls: list[str] = []
-    page.on("request", lambda r: sent_urls.append(r.url))
-    page.goto(base_url + "/wave")
+    page.goto(base_url + "/")
+    page.get_by_role("button", name="Riding a wave").click()
+    page.get_by_role("button", name="Something caught you off guard").click()
+    sync_api.expect(
+        page.get_by_role("heading", name="Something caught you off guard")
+    ).to_be_visible()
+    page.get_by_role("link", name="Splash cold water").click()
+    page.get_by_role("link", name="Done").click()
+    sync_api.expect(page.get_by_role("heading", name="How's the wave now?")).to_be_visible()
+    sync_api.expect(page.get_by_text("Rate it again")).to_have_count(0)
+    page.get_by_role("button", name="I rode it out").click()
+    sync_api.expect(page.get_by_role("heading", name="You rode it out.")).to_be_visible()
+    ctx.close()
+
+
+@pytest.mark.e2e
+def test_principles_log_only_when_the_sheet_opens(browser: Any, base_url: str, shots: Path) -> None:
+    ctx = _context(browser, "Pixel 7", "light")
+    page = ctx.new_page()
+    posted: list[str] = []
+    page.on("request", lambda r: posted.append(r.url) if r.url.endswith("/events") else None)
+    page.goto(base_url + "/")
+    page.get_by_role("button", name="Riding a wave").click()
+    page.get_by_role("button", name="Stressed or on edge").click()
     page.get_by_role("button", name="Skip rating").click()
-    page.get_by_role("button", name="An urge your interval rule already covers").click()
-    _check(page, shots, "pixel-gated", "node")
-    page.get_by_role("link", name="Set a 10-minute timer").first.click()
-    sync_api.expect(page.get_by_role("button", name="Start")).to_be_visible()
     page.wait_for_load_state("networkidle")
-    assert not [u for u in sent_urls if u.endswith("/events")], (
-        "nothing is logged before the user acts"
-    )
-    with page.expect_response(lambda r: r.url.endswith("/events")) as sent:
-        page.get_by_role("button", name="Start").click()
-    assert sent.value.ok, sent.value.status  # timer_started reached the API
-    with page.expect_response(lambda r: r.url.endswith("/events")) as viewed:
-        page.get_by_role("button", name="Show me why").click()
-    assert viewed.value.ok, viewed.value.status  # reason_viewed reached the API
-    sync_api.expect(page.get_by_role("timer")).to_be_visible()
+    assert posted == [], "nothing is logged before the user acts"
+    with page.expect_response(lambda r: r.url.endswith("/events")) as first:
+        page.get_by_role("button", name="Remember why").click()
+    assert first.value.ok, first.value.status  # principle_viewed reached the API
     dialog = page.locator("dialog#why")
-    sync_api.expect(dialog).to_be_visible()
-    first = dialog.locator("p.font-serif:visible").first.inner_text()
-    dialog.get_by_role("button", name="Next reason").click()
-    assert dialog.locator("p.font-serif:visible").first.inner_text() != first
-    _check(page, shots, "pixel-reasons", "deck")
+    seen = dialog.locator("p.font-serif:visible").first.inner_text()
+    with page.expect_response(lambda r: r.url.endswith("/events")):
+        dialog.get_by_role("button", name="Next").click()
+    assert dialog.locator("p.font-serif:visible").first.inner_text() != seen
+    page.keyboard.press("Escape")
+    page.get_by_role("button", name="Remember why").click()  # reopening must not log again
+    page.wait_for_timeout(300)
+    assert len(posted) == 2, posted
+    ctx.close()
+
+
+@pytest.mark.e2e
+def test_every_break_page_fits_a_small_phone(browser: Any, base_url: str, shots: Path) -> None:
+    ctx = _context(browser, "small-320", "dark")
+    page = ctx.new_page()
+    for swell in ("bored", "late-night", "stressed", "caught-off-guard"):
+        landed = ctx.request.post(f"{base_url}/wave")  # follows the 303 to the swell picker
+        sid = landed.url.rsplit("/", 1)[-1]
+        ctx.request.post(f"{base_url}/s/{sid}/swell", form={"swell_id": swell})
+        page.goto(f"{base_url}/s/{sid}/w")
+        hrefs = page.locator("a[href*='/b/']").evaluate_all(
+            "els => els.map(e => e.getAttribute('href'))"
+        )
+        assert hrefs, swell
+        for href in hrefs:
+            page.goto(base_url + href)
+            _check(page, shots, f"sweep-{swell}", href.rsplit("/", 1)[-1])
+        ctx.request.post(f"{base_url}/s/{sid}/close")
+    ctx.close()
+
+
+@pytest.mark.e2e
+def test_back_then_resubmit_is_not_a_dead_end(browser: Any, base_url: str, shots: Path) -> None:
+    ctx = _context(browser, "Pixel 7", "light")
+    page = ctx.new_page()
+    page.goto(base_url + "/")
+    page.get_by_role("button", name="Riding a wave").click()
+    page.get_by_role("button", name="Stressed or on edge").click()
+    page.get_by_role("button", name="Skip rating").click()
+    page.get_by_role("link", name="Take a short walk").click()
+    page.get_by_role("link", name="Done").click()
+    page.get_by_role("button", name="I rode it out").click()
+    sync_api.expect(page.get_by_role("heading", name="You rode it out.")).to_be_visible()
+    page.go_back()  # htmx restores the close page it saw
+    again = page.get_by_role("button", name="I rode it out")
+    if again.count():
+        again.click()  # the server answers with a redirect, not an error the user can't see
+        sync_api.expect(page.get_by_role("heading", name="You rode it out.")).to_be_visible()
+    else:
+        sync_api.expect(page.get_by_role("button", name="Riding a wave")).to_be_visible()
+    sync_api.expect(page.get_by_text("That step already happened")).to_have_count(0)
     ctx.close()

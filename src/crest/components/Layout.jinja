@@ -8,7 +8,7 @@
   <title>{{ title }}</title>
   <meta name="theme-color" content="#f4f9fa">
   <meta name="color-scheme" content="light dark">
-  <meta name="htmx-config" content='{"historyRestoreAsHxRequest": false, "globalViewTransitions": true, "scrollIntoViewOnBoost": false}'>
+  <meta name="htmx-config" content='{"historyRestoreAsHxRequest": false, "globalViewTransitions": true, "scrollIntoViewOnBoost": false, "responseHandling": [{"code": "204", "swap": false}, {"code": "[23]..", "swap": true}, {"code": "[45]..", "swap": true, "error": false}]}'>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="{{ static('icons/icon.svg') }}" type="image/svg+xml">
   <link rel="apple-touch-icon" href="{{ static('icons/apple-touch-icon.png') }}">

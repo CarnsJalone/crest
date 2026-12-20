@@ -6,8 +6,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
-from crest.services.flow import FlowService
-from crest.services.rules import RuleService
+from crest.services.config import ConfigService
 from crest.services.sessions import SessionService
 from crest.services.stats import StatsService
 
@@ -23,23 +22,18 @@ def get_db(request: Request) -> Iterator[Session]:
 Db = Annotated[Session, Depends(get_db)]
 
 
-def flow_service(db: Db, request: Request) -> FlowService:
-    return FlowService(db, request.app.state.clock, request.app.state.rng)
+def config_service(db: Db, request: Request) -> ConfigService:
+    return ConfigService(db, request.app.state.clock, request.app.state.rng)
 
 
 def session_service(db: Db, request: Request) -> SessionService:
     return SessionService(db, request.app.state.clock)
 
 
-def rule_service(db: Db, request: Request) -> RuleService:
-    return RuleService(db, request.app.state.clock)
-
-
 def stats_service(db: Db, request: Request) -> StatsService:
     return StatsService(db, request.app.state.clock)
 
 
-Flow = Annotated[FlowService, Depends(flow_service)]
+Config = Annotated[ConfigService, Depends(config_service)]
 Sessions = Annotated[SessionService, Depends(session_service)]
-Rules = Annotated[RuleService, Depends(rule_service)]
 Stats = Annotated[StatsService, Depends(stats_service)]

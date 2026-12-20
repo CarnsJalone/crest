@@ -1,4 +1,4 @@
-"""Startup sequence shared by the web app and the CLI: migrate -> validate flow -> sync."""
+"""Startup sequence shared by the web app and the CLI: migrate -> validate config -> sync."""
 
 import logging
 from dataclasses import dataclass
@@ -7,51 +7,53 @@ from pathlib import Path
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from crest.config.sync import SyncResult, sync_config
+from crest.config.validator import validate_dir
 from crest.db import session_scope
-from crest.flow.sync import SyncResult, sync_flow
-from crest.flow.validator import validate_file
 from crest.migrate import upgrade_to_head
 from crest.settings import Settings
 
 log = logging.getLogger("crest.bootstrap")
 
 
-class FlowNotFound(Exception):
+class ConfigNotFound(Exception):
     pass
 
 
 @dataclass(frozen=True)
 class BootResult:
-    flow_path: Path
+    config_dir: Path
     sync: SyncResult
 
 
-def resolve_flow_path(settings: Settings) -> Path:
-    if settings.flow_path.is_file():
-        return settings.flow_path
-    # Prod must never silently run on the example flow.
-    if settings.flow_example_fallback and settings.env != "prod":
+def resolve_config_dir(settings: Settings) -> Path:
+    if (settings.config_dir / "crest.yaml").is_file():
+        return settings.config_dir
+    # Prod must never silently run on the example config.
+    if settings.config_example_fallback and settings.env != "prod":
         log.warning(
-            "flow %s not found; using example %s", settings.flow_path, settings.flow_example_path
+            "config %s not found; using example %s",
+            settings.config_dir,
+            settings.config_example_dir,
         )
-        return settings.flow_example_path
-    raise FlowNotFound(f"flow file not found: {settings.flow_path}")
+        return settings.config_example_dir
+    raise ConfigNotFound(f"config not found: {settings.config_dir}/crest.yaml")
 
 
 def boot(settings: Settings, engine: Engine, factory: sessionmaker[Session]) -> BootResult:
-    """Raises FlowValidationError / FlowNotFound; callers decide how to fail (exit vs. HTTP)."""
+    """Raises ConfigValidationError / ConfigNotFound; callers decide how to fail."""
     upgrade_to_head(engine)
-    path = resolve_flow_path(settings)
-    loaded = validate_file(path)
+    path = resolve_config_dir(settings)
+    loaded = validate_dir(path)
     for warning in loaded.warnings:
-        log.warning("flow %s", warning)
+        log.warning("config %s", warning)
     with session_scope(factory) as session:
-        result = sync_flow(session, loaded)
+        result = sync_config(session, loaded)
     log.info(
-        "flow %s synced (version %s, %s, archived %s)",
+        "config %s synced (version %s, %s, archived %s)",
         path,
-        result.flow_version_id,
+        result.config_version_id,
         "new" if result.created else "unchanged",
         result.archived,
     )
-    return BootResult(flow_path=path, sync=result)
+    return BootResult(config_dir=path, sync=result)

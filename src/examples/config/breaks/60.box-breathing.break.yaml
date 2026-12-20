@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../../schema/break.schema.json
+id: box-breathing
+name: "Box breathing: in 4, hold 4, out 4, hold 4"
+description: Four rounds. Slow is the point.
+icon: wind
+principles:
+  - id: change-the-scene

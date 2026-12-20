@@ -1,7 +1,7 @@
 # Never bake secrets, personal config or local state into the image.
 # NOTE: the Dockerfile's `COPY . .` ignores .gitignore; only this file keeps things out.
 .env
-config/
+/config/
 *.local.json
 data/
 *.db

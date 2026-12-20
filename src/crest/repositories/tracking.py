@@ -40,26 +40,31 @@ class TrackingRepo:
         session_id: str,
         code: EventTypeCode,
         ts: datetime,
-        node_id: str | None = None,
+        *,
+        swell_id: str | None = None,
+        break_id: str | None = None,
+        principle_id: str | None = None,
         payload: dict[str, Any] | None = None,
     ) -> m.SessionEvent:
         ev = m.SessionEvent(
             session_id=session_id,
             event_type_id=self._type_id(code),
             ts=ts,
-            node_id=node_id,
+            swell_id=swell_id,
+            break_id=break_id,
+            principle_id=principle_id,
             payload=payload,
         )
         self.s.add(ev)
         return ev
 
-    def slip(self, session_id: str) -> m.Slip | None:
-        return self.s.get(m.Slip, session_id)
-
-    def last_mark(self, counter: str) -> m.CounterMark | None:
+    def last_event(self, session_id: str) -> m.SessionEvent | None:
         return self.s.scalar(
-            select(m.CounterMark)
-            .where(m.CounterMark.counter == counter)
-            .order_by(m.CounterMark.ts.desc())
+            select(m.SessionEvent)
+            .where(m.SessionEvent.session_id == session_id)
+            .order_by(m.SessionEvent.id.desc())
             .limit(1)
         )
+
+    def slip(self, session_id: str) -> m.Slip | None:
+        return self.s.get(m.Slip, session_id)

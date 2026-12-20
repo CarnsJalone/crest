@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../../../schema/principle.schema.json
+id: change-the-scene
+name: Change the scene
+description: A new place or a new rhythm interrupts the loop.

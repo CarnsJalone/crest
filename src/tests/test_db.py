@@ -9,16 +9,18 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from crest import models as m
 from crest.migrate import downgrade_to_base, upgrade_to_head
-from crest.models.enums import FlowSource, SessionEntry
+from crest.models.enums import ConfigSource, SessionEntry
 
 
 def test_upgrade_downgrade_roundtrip(engine: Engine) -> None:
     upgrade_to_head(engine)
-    assert {"node", "session", "session_event"} <= set(inspect(engine).get_table_names())
+    assert {"swell", "brk", "principle", "session", "session_event"} <= set(
+        inspect(engine).get_table_names()
+    )
     downgrade_to_base(engine)
     assert set(inspect(engine).get_table_names()) <= {"alembic_version"}
     upgrade_to_head(engine)
-    assert "node" in inspect(engine).get_table_names()
+    assert "swell" in inspect(engine).get_table_names()
 
 
 def test_models_match_migrations(engine: Engine) -> None:
@@ -36,8 +38,8 @@ def test_sqlite_pragmas(engine: Engine) -> None:
         assert conn.execute(text("PRAGMA journal_mode")).scalar() == "wal"
 
 
-def _version(session: Session) -> m.FlowVersion:
-    v = m.FlowVersion(sha256="0" * 64, source=FlowSource.FILE)
+def _version(session: Session) -> m.ConfigVersion:
+    v = m.ConfigVersion(sha256="0" * 64, source=ConfigSource.FILE)
     session.add(v)
     session.flush()
     return v
@@ -46,7 +48,7 @@ def _version(session: Session) -> m.FlowVersion:
 def test_foreign_keys_enforced(factory: sessionmaker[Session]) -> None:
     with factory() as session:
         session.add(
-            m.UrgeSession(entry=SessionEntry.CRAVING, flow_version_id=999, trigger_node_id="nope")
+            m.UrgeSession(entry=SessionEntry.CRAVING, config_version_id=999, swell_id="nope")
         )
         with pytest.raises(IntegrityError):
             session.flush()
@@ -56,7 +58,7 @@ def test_intensity_check_constraint(factory: sessionmaker[Session]) -> None:
     with factory() as session:
         v = _version(session)
         session.add(
-            m.UrgeSession(entry=SessionEntry.CRAVING, flow_version_id=v.id, intensity_start=11)
+            m.UrgeSession(entry=SessionEntry.CRAVING, config_version_id=v.id, intensity_start=11)
         )
         with pytest.raises(IntegrityError):
             session.flush()
@@ -70,7 +72,7 @@ def test_enum_check_constraint(factory: sessionmaker[Session], engine: Engine) -
     with engine.begin() as conn, pytest.raises(IntegrityError):
         conn.execute(
             text(
-                "INSERT INTO session (id, started_at, entry, flow_version_id, is_test) "
+                "INSERT INTO session (id, started_at, entry, config_version_id, is_test) "
                 "VALUES ('x', '2026-01-01', 'bogus', :v, 0)"
             ),
             {"v": vid},
@@ -80,7 +82,7 @@ def test_enum_check_constraint(factory: sessionmaker[Session], engine: Engine) -
 def test_datetimes_roundtrip_as_utc(factory: sessionmaker[Session]) -> None:
     with factory() as session:
         v = _version(session)
-        s = m.UrgeSession(entry=SessionEntry.OK_CHECKIN, flow_version_id=v.id)
+        s = m.UrgeSession(entry=SessionEntry.OK_CHECKIN, config_version_id=v.id)
         session.add(s)
         session.commit()
         sid = s.id
@@ -97,7 +99,9 @@ def test_naive_datetime_rejected(factory: sessionmaker[Session]) -> None:
         v = _version(session)
         session.add(
             m.UrgeSession(
-                entry=SessionEntry.OK_CHECKIN, flow_version_id=v.id, started_at=datetime(2026, 1, 1)
+                entry=SessionEntry.OK_CHECKIN,
+                config_version_id=v.id,
+                started_at=datetime(2026, 1, 1),
             )
         )
         with pytest.raises(Exception, match="naive datetime"):

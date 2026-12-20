@@ -2,11 +2,8 @@ from fastapi import APIRouter, status
 
 from crest.api.v1.deps import Sessions
 from crest.schemas.sessions import (
-    CreatedOut,
     EventIn,
     EventOut,
-    HaltIn,
-    NoteIn,
     OpenSessionOut,
     SessionOut,
     SessionStart,
@@ -39,23 +36,15 @@ def get_session(session_id: str, svc: Sessions) -> SessionOut:
 
 @router.patch("/sessions/{session_id}", response_model=SessionOut)
 def update_session(session_id: str, data: SessionUpdate, svc: Sessions) -> SessionOut:
-    """Set the trigger, re-rate intensity, and/or close with an outcome."""
+    """Choose the swell, rate intensity, and/or close with an outcome."""
     return svc.update(session_id, data)
 
 
 @router.post("/sessions/{session_id}/events", response_model=EventOut, status_code=CREATED)
 def add_event(session_id: str, data: EventIn, svc: Sessions) -> EventOut:
-    return svc.add_event(session_id, data)
-
-
-@router.post("/sessions/{session_id}/halt", response_model=CreatedOut, status_code=CREATED)
-def record_halt(session_id: str, data: HaltIn, svc: Sessions) -> CreatedOut:
-    return CreatedOut(id=svc.halt(session_id, data))
-
-
-@router.post("/sessions/{session_id}/notes", response_model=CreatedOut, status_code=CREATED)
-def add_note(session_id: str, data: NoteIn, svc: Sessions) -> CreatedOut:
-    return CreatedOut(id=svc.note(session_id, data))
+    ev = svc.add_event(session_id, data)
+    assert ev is not None  # only `once=True` can skip, and the API never asks for it
+    return ev
 
 
 @router.post("/sessions/{session_id}/slip", response_model=SessionOut, status_code=CREATED)

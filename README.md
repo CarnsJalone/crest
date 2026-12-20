@@ -8,12 +8,13 @@ Get over the crest of a craving, and track every wave. Design: [PLAN.md](PLAN.md
 |---|---|
 | M0 skeleton (settings, app factory, `/health` `/ready` `/metrics`, Dockerfile, lint/type/test) | done |
 | M1 data layer (SQLAlchemy models, Alembic baseline, SQLite pragmas) | done |
-| M2 flow (Pydantic model → `schema/flow.schema.json`, validator, sync, `crest` CLI, example flow) | done |
+| M2 config (Pydantic models → `schema/*.schema.json`, validator, sync, `crest` CLI, example config) | done; reshaped into swells / breaks / principles (below) |
 | M3 repositories, services + API v1 (`/api/v1`, OpenAPI at `/api/docs`) | done |
 | M4 design system + JinjaX components (gallery at `/dev/components`, dev only) | done |
-| M5–M9 (core UI, insights, editor, deploy, MCP) | not started |
+| M5 core UI (swell → breaks → principles → close-out, slip path, PWA, mobile test matrix) | built; validation pending |
+| M6–M9 (insights, editor, deploy, MCP) | not started |
 
-CI is not set up yet (planned with deploy, M8). Hosting, login and production flow storage are open
+CI is not set up yet (planned with deploy, M8). Hosting, login and production config storage are open
 decisions: [PLAN.md §10](PLAN.md).
 
 ## Local development
@@ -22,8 +23,8 @@ decisions: [PLAN.md §10](PLAN.md).
 cd src
 uv sync                               # needs uv; it fetches Python 3.12 itself. Never copy a .venv between machines
 cp .env.example .env                  # optional; defaults work
-# put your personal flow at config/flow.json (gitignored + dockerignored); else dev uses the example
-uv run crest validate config/flow.json
+# put your personal config in config/ (gitignored + dockerignored); else dev uses examples/config
+uv run crest validate config
 uv run python tools/tailwind.py build   # CSS (pinned Tailwind CLI, downloaded once to .tools/); `watch` while editing
 uv run uvicorn crest.main:create_app --factory --reload
 # http://127.0.0.1:8000/ready, /api/docs
@@ -35,15 +36,86 @@ Checks (all must pass before a milestone is done):
 uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest
 ```
 
-## The flow file
+## The config
 
-- `schema/flow.schema.json` is **generated** from `crest/flow/model.py`. After changing the model:
-  `uv run crest schema --write schema/flow.schema.json` (a test and the Docker build fail if stale).
-- `crest validate <file>` checks the schema plus cross-references (unique ids, refs resolve, no
-  cycles, depth ≤ 4, known rules and `{name}` placeholders), reporting every problem with a JSON pointer.
-- Startup syncs the flow into SQLite: upsert by id, archive (never delete) what disappeared, and store
-  structure per file version so history survives edits. An invalid flow stops the app from starting.
-- `ref` reuses any action or group in another place; put reusable steps in `shared_actions`.
+What guides the app is a folder of small YAML files, not one big file. Three kinds of thing:
+
+- a **swell** is what is making the wave rise ("bored and restless", "late and can't switch off");
+- a **break** is one thing that helps ("take a short walk", "splash cold water on your face");
+- a **principle** is an idea to keep in mind along the way ("urges pass").
+
+You see the swells; each swell offers some breaks; each break can carry principles. A break can be
+offered by several swells, and "I can't decide" (a random pick among a swell's breaks) is built into
+every swell, so it is never written in YAML.
+
+```
+config/                      # CREST_CONFIG_DIR (default: config/). Personal: never committed.
+  crest.yaml                 # who it is for + small global settings
+  swells/      10.bored.swell.yaml          20.late-night.swell.yaml
+  breaks/      10.short-walk.break.yaml     20.call-a-friend.break.yaml
+  principles/  10.urges-pass.principle.yaml
+```
+
+A complete, generic example lives in [src/examples/config/](src/examples/config). Copy it to
+`src/config/` and rewrite the words. If `config/` has no `crest.yaml`, dev and test fall back to the
+example; prod (`CREST_ENV=prod`) refuses to start instead.
+
+**Files.** `[N.]name.<kind>.yaml` inside the matching folder. The optional number sets display order
+(lowest first; unnumbered files come after, by name). The `id` *inside* the file is the real key;
+renaming a file changes nothing, but renaming an `id` makes a new item and starts its history over.
+Anything else in those folders is an error (dotfiles are ignored). Unknown keys and duplicate keys
+are errors too, so a typo fails loudly instead of vanishing.
+
+```yaml
+# crest.yaml
+profile: { name: Friend, timezone: UTC }   # timezone: IANA name; days and hours are bucketed in it
+greetings: ["Hello there. Come on in."]        # one is picked at random; {name} is replaced
+check_back_minutes: 15                      # how long a wave can sit open before "how did it go?"
+```
+
+```yaml
+# swells/10.bored.swell.yaml
+id: bored                   # lowercase-kebab, stable
+name: Bored and restless
+description: Nothing to do, and the urge is filling the gap.   # optional
+icon: cloud                 # optional Lucide id (see crest/web/icons.json); unknown falls back to a circle
+intensity: true             # optional, default true. false = no 1-10 rating for this swell
+breaks:                     # at least one, shown in this order
+  - id: short-walk
+```
+
+```yaml
+# breaks/10.short-walk.break.yaml
+id: short-walk
+name: Take a short walk
+description: Ten minutes outside. Leave your phone behind if you can.
+principles:                 # optional: shown on the break's page
+  - id: change-the-scene
+```
+
+```yaml
+# principles/30.change-the-scene.principle.yaml
+id: change-the-scene
+name: Change the scene
+description: A new place or a new rhythm interrupts the loop.
+scope: break                # break (default) = only with breaks that list it
+                            # global = also behind "Remember why" on every swell and break page
+```
+
+**Checking and tooling**
+
+- `uv run crest validate config` reports every problem at once, with file and field. Errors stop the
+  app from starting; warnings (an unused break, a `global` principle also listed on a break, a
+  filename that disagrees with its `id`) are only logged.
+- The files have JSON Schemas in `schema/{crest,swell,break,principle}.schema.json`, generated from
+  `crest/config/model.py` (`uv run crest schema --write schema`; a test and the Docker build fail
+  if stale). Each example file starts with a `# yaml-language-server: $schema=...` line so editors
+  that understand it (VS Code's YAML extension) give completion and inline errors.
+- Startup syncs the config into SQLite: upsert by `id`, **archive (never delete)** what disappeared,
+  and store the links between swells, breaks and principles per config version, so every past wave
+  still shows the setup it was ridden with. Changing nothing changes nothing (same content hash).
+- Over HTTP: `GET /api/v1/swells`, `/swells/{id}`, `/swells/{id}/random`, `/breaks/{id}`,
+  `/principles?scope=global`, and `POST /api/v1/config/validate` to check a config without saving it.
 
 ## Database changes
 
@@ -62,14 +134,15 @@ Migrations run automatically at startup (`crest migrate` runs them by hand).
 docker build -t crest:$(grep -m1 '^version' src/pyproject.toml | cut -d'"' -f2) src
 ```
 
-The build fails if the schema is stale or the example flow is invalid. The image never contains the
-personal flow: mount it read-only at `/config/flow.json` and a persistent volume at `/data`. In prod
-(`CREST_ENV=prod`, the image default) a missing or invalid flow stops startup.
+The build fails if a schema is stale or the example config is invalid. The image never contains the
+personal config: mount the folder read-only at `/config` and a persistent volume at `/data`. In prod
+(`CREST_ENV=prod`, the image default) a missing or invalid config stops startup.
 
 ## Privacy: what never goes in git
 
-The personal flow (`src/config/flow.json`) holds the user's name, the habit and personal lines. It is
-gitignored (root and `src/`) and dockerignored. Code, docs, examples and tests stay generic: write new
+The personal config (`src/config/`) holds the user's name, the habit and personal lines. It is
+gitignored (root and `src/`) and dockerignored. Only `src/config/` is ignored: `src/examples/config/`
+and the `crest/config/` package are ordinary tracked code. Code, docs, examples and tests stay generic: write new
 wording for examples rather than paraphrasing personal lines.
 
 Before every commit, stage everything, then run:
@@ -78,10 +151,11 @@ Before every commit, stage everything, then run:
 python3 scripts/privacy_check.py
 ```
 
-It reads the personal flow (and an optional, also-ignored `src/config/denylist.txt`, one term per line,
-for words the flow doesn't contain such as the habit, hostname or username) and fails if any **staged
-content** contains the name, timezone or its city, a capitalised name from the flow, a personal line,
-or a 4-word run from one (also across line breaks). It also fails if a
+It reads every file under `src/config/` (and an optional,
+also-ignored `src/config/denylist.txt`, one term per line, for words the config doesn't contain such
+as the habit, hostname or username) and fails if any **staged content** contains the name, timezone
+or its city, a capitalised name from the config, a personal value, or a 4-word run from one (also
+across line breaks). It also fails if a
 personal file is staged or a staged file has unstaged edits.
 `--all` audits every file in git instead of only what the next commit changes. It also warns if your
 git `user.name`/`user.email` contains personal text, because commit metadata is published too.

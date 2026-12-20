@@ -36,5 +36,5 @@ def service_worker() -> Response:
     return Response(
         body,
         media_type="text/javascript",
-        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"},
+        headers={"Cache-Control": "no-cache"},
     )

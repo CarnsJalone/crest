@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../../../schema/swell.schema.json
+id: late-night
+name: Late and can't switch off
+description: The house is quiet and your mind won't settle.
+icon: moon
+breaks:
+  - id: cold-water
+  - id: box-breathing
+  - id: hunger-check
+  - id: write-it-down

@@ -1,4 +1,4 @@
-"""Liveness / readiness. Readiness = migrations ran and a valid flow is synced."""
+"""Liveness / readiness. Readiness = migrations ran and a valid config is synced."""
 
 from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel

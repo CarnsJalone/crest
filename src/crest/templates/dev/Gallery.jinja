@@ -1,4 +1,4 @@
-{#def gates, demo_items, demo_reasons #}
+{#def demo_items, demo_principles #}
 {# Every component in its states. Check both themes, 320-480px wide, and keyboard focus. #}
 <Layout title="crest components">
   <header class="flex items-center justify-between gap-4">
@@ -19,26 +19,14 @@
     <Button disabled>Disabled</Button>
   </section>
 
-  <section class="flex flex-col gap-3" aria-labelledby="g-card"><h2 id="g-card" class="text-xl">OptionCard + GateBadge</h2>
+  <section class="flex flex-col gap-3" aria-labelledby="g-card"><h2 id="g-card" class="text-xl">OptionCard</h2>
     <OptionCard title="A strong urge just showed up" icon="activity" href="#g-card" />
-    <OptionCard title="An urge your interval rule already covers" icon="calendar-check" :gate="gates.closed" />
-    <OptionCard title="Running low: stressed, tired or restless, with a long title that wraps onto more lines" detail="Detail text sits under the title." icon="battery-low" :gate="gates.open" />
-    <GateBadge :status="gates.closed" />
+    <OptionCard title="Running low: stressed, tired or restless, with a long title that wraps onto more lines" detail="Detail text sits under the title." icon="battery-low" />
     <BackLink href="#g-card" />
   </section>
 
-  <section class="flex flex-col gap-3" aria-labelledby="g-input"><h2 id="g-input" class="text-xl">IntensityChips + ToggleChip</h2>
+  <section class="flex flex-col gap-3" aria-labelledby="g-input"><h2 id="g-input" class="text-xl">IntensityChips</h2>
     <IntensityChips :value="6" />
-    <div class="flex flex-wrap gap-2">
-      <ToggleChip name="hungry" label="Hungry" />
-      <ToggleChip name="angry" label="Angry" checked />
-      <ToggleChip name="lonely" label="Lonely" />
-      <ToggleChip name="tired" label="Tired" />
-    </div>
-  </section>
-
-  <section class="flex flex-col gap-3" aria-labelledby="g-timer"><h2 id="g-timer" class="text-xl">WaveTimer</h2>
-    <WaveTimer :seconds="20" />
   </section>
 
   <section class="flex flex-col gap-3" aria-labelledby="g-rand"><h2 id="g-rand" class="text-xl">Randomizer</h2>
@@ -55,12 +43,12 @@
   </section>
 
   <section class="flex flex-col gap-3" aria-labelledby="g-icons"><h2 id="g-icons" class="text-xl">Icon</h2>
-    <div class="flex flex-wrap gap-3 text-primary">{% for n in ["waves", "activity", "scan-heart", "wind", "droplet", "timer", "shuffle", "heart", "life-buoy", "not-an-icon"] %}<Icon :name="n" :label="n" />{% endfor %}</div>
+    <div class="flex flex-wrap gap-3 text-primary">{% for n in ["waves", "activity", "scan-heart", "wind", "droplet", "hourglass", "shuffle", "heart", "life-buoy", "not-an-icon"] %}<Icon :name="n" :label="n" />{% endfor %}</div>
   </section>
 
-  <section class="flex flex-col gap-3" aria-labelledby="g-form"><h2 id="g-form" class="text-xl">TextField + ReasonsDeck + SafetyFooter</h2>
+  <section class="flex flex-col gap-3" aria-labelledby="g-form"><h2 id="g-form" class="text-xl">TextField + PrinciplesDeck + SafetyFooter</h2>
     <TextField name="demo" label="One line about it" hint="Optional. Only you see this." />
-    <ReasonsDeck :reasons="demo_reasons" />
+    <PrinciplesDeck :principles="demo_principles" />
     <SafetyFooter />
   </section>
 

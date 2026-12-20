@@ -1,6 +1,6 @@
-# Personal flow and local state: never committed.
+# Personal config and local state: never committed.
 .env
-config/
+/config/
 *.local.json
 data/
 .venv/

@@ -2,16 +2,17 @@
 """Fail if anything staged for commit leaks personal data.
 
 The forbidden terms are read at run time from files that are never committed:
-  - src/config/flow.json      the profile name, timezone and its city; names of people and
-                              places (capitalised words that never appear in lowercase); every
-                              line (>= 12 chars); and every 4-word run, to catch verbatim and
-                              lightly trimmed copies, also when wrapped across lines
+  - src/config/**             your personal config (every .yaml/.yml/.json file in it): the
+                              profile name, timezone and its city; names of people and places
+                              (capitalised words that never appear in lowercase); every value
+                              (>= 12 chars); and every 4-word run, to catch verbatim and lightly
+                              trimmed copies, also when wrapped across lines
   - src/config/denylist.txt   optional, one term per line (e.g. the habit, the hostname, the
                               username); case-insensitive; '#' starts a comment
 So this script itself contains nothing personal.
 
 Names of 4+ letters also match inside identifiers (near_name, nearName). Generic wording that
-your flow happens to use (e.g. a 4-word run of a plain action) counts as personal too: reword it.
+your config happens to use (e.g. a 4-word run of a plain action) counts as personal too: reword it.
 
 It also fails if a personal file is staged, or if a staged file has unstaged edits (then the
 commit would not contain what you checked in the working tree), and it warns if your git
@@ -31,9 +32,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FLOW = ROOT / "src/config/flow.json"
+CONFIG = ROOT / "src/config"
 DENYLIST = ROOT / "src/config/denylist.txt"
-FORBIDDEN_PATH = re.compile(r"(^|/)(config/|data/)|(^|/)\.env$|\.db(-wal|-shm)?$|(^|/)flow\.json$")
+FORBIDDEN_PATH = re.compile(
+    r"^src/config/|^config/|(^|/)data/|(^|/)\.env$|\.db(-wal|-shm)?$"
+)
 WORD = re.compile(r"[^\W_]+")  # letters/digits only: apostrophes and _ split, so "name's" matches
 # Generic words that personal lines may capitalise but that reveal nothing (the HALT checklist).
 ALLOW = {"halt", "tired", "hungry", "lonely", "angry", "anxious"}
@@ -91,34 +94,61 @@ def name_like(s: str) -> set[str]:
     return out
 
 
+YAML_VALUE = re.compile(r"^\s*(?:-\s+)*(?:[A-Za-z0-9_$-]+:\s*)?(.*?)\s*$")
+
+
+def personal_strings() -> tuple[list[str], dict[str, str]]:
+    """Every value in the personal config (YAML read as plain text: no dependencies needed)."""
+    out: list[str] = []
+    profile: dict[str, str] = {}
+    files = sorted(CONFIG.rglob("*")) if CONFIG.exists() else []
+    for path in (p for p in files if p.suffix == ".json" and p.is_file()):
+        doc = json.loads(path.read_text())
+        out += [s for s in strings(doc) if not s.startswith(("./", "../"))]
+        if isinstance(doc, dict) and isinstance(doc.get("profile"), dict):
+            profile |= {k: str(v) for k, v in doc["profile"].items()}
+    for path in (p for p in files if p.suffix in {".yaml", ".yml"} and p.is_file()):
+        text = path.read_text()
+        for line in text.splitlines():
+            if line.lstrip().startswith("#"):
+                continue
+            value = YAML_VALUE.match(line)
+            s = value.group(1).strip("\"' ") if value else ""
+            if s and s not in {"|", ">", "-"}:
+                out.append(s)
+        if path.name == "crest.yaml":
+            for key in ("name", "timezone"):
+                m = re.search(rf"^\s+{key}:\s*(.+?)\s*$", text, re.M)
+                if m:
+                    profile[key] = m.group(1).strip("\"' ")
+    return out, profile
+
+
 def main() -> int:
     problems: list[str] = []
     terms: set[str] = set()
     grams: set[str] = set()
     names: set[str] = set()
 
-    if FLOW.exists():
-        flow = json.loads(FLOW.read_text())
-        profile = flow.get("profile", {})
+    personal, profile = personal_strings()
+    if personal:
         terms |= {str(v).lower() for v in profile.values() if v}
         tz = str(profile.get("timezone", ""))
         if "/" in tz:  # the city alone also reveals location
             terms.add(tz.rsplit("/", 1)[1].replace("_", " ").lower())
-        for s in strings(flow):
-            if s.startswith(("./", "../")):  # the $schema path is shared on purpose
-                continue
+        for s in personal:
             if len(s) >= 12:
                 terms.add(s.lower())
             grams |= shingles(s)
             names |= name_like(s)
         # A real name is always capitalised; a common word ("Then") also appears in lowercase.
-        lower_words = {w for s in strings(flow) for w in re.findall(r"\b[a-z]\w*", s)}
+        lower_words = {w for s in personal for w in re.findall(r"\b[a-z]\w*", s)}
         names -= lower_words
         terms |= names
         city = tz.rsplit("/", 1)[1].replace("_", " ").lower() if "/" in tz else ""
         names |= {n for n in (str(profile.get("name", "")).lower(), city) if n}
     else:
-        print(f"WARNING: {FLOW.relative_to(ROOT)} not found; only the denylist is checked")
+        print(f"WARNING: no personal config under {CONFIG.relative_to(ROOT)}; only the denylist is used")
     if DENYLIST.exists():
         for line in DENYLIST.read_text().splitlines():
             line = line.split("#", 1)[0].strip().lower()
@@ -128,7 +158,7 @@ def main() -> int:
                     names.add(line)
     else:
         print(
-            f"WARNING: {DENYLIST.relative_to(ROOT)} not found. Words the flow does not contain"
+            f"WARNING: {DENYLIST.relative_to(ROOT)} not found. Words the config does not contain"
             " (the habit, hostname, username, other names) are NOT checked. Create it."
         )
 
@@ -142,7 +172,7 @@ def main() -> int:
     unstaged = set(git("diff", "--name-only").splitlines())
 
     for path in staged:
-        if FORBIDDEN_PATH.search(path) and path != "src/examples/flow.example.json":
+        if FORBIDDEN_PATH.search(path):
             problems.append(f"{path}: personal/local file is staged")
             continue
         if path in unstaged:

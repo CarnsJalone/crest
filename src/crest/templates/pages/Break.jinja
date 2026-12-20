@@ -1,0 +1,25 @@
+{#def sid, chosen, principles, remember #}
+<Layout>
+  <BackLink :href="'/s/' ~ sid ~ '/w'" label="Try another" />
+  <h1 class="text-3xl">{{ chosen.name }}</h1>
+  {% if chosen.description %}<p class="text-lg">{{ chosen.description }}</p>{% endif %}
+  {% if principles %}
+  <section class="flex flex-col gap-3" aria-labelledby="keep-in-mind">
+    <h2 id="keep-in-mind" class="text-xl">Keep in mind</h2>
+    {% for p in principles %}
+    <div class="flex flex-col gap-1 rounded-2xl bg-sand p-4 text-on-sand">
+      <p class="font-serif text-lg">{{ p.name }}</p>
+      {% if p.description %}<p>{{ p.description }}</p>{% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% if remember %}
+  <Sheet id="why" title="Remember why"><PrinciplesDeck :principles="remember" :sid="sid" /></Sheet>
+  {% endif %}
+  <SafetyFooter :sid="sid" class="mt-auto" />
+  <BottomBar>
+    <Button :href="'/s/' ~ sid ~ '/close'" full icon="check">Done</Button>
+    {% if remember %}<Button variant="ghost" full icon="heart" onclick="document.getElementById('why').showModal()">Remember why</Button>{% endif %}
+  </BottomBar>
+</Layout>

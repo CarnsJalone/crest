@@ -155,14 +155,4 @@
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
     animation: none !important;
   }
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
-    animation: none !important;
-  }
-}
-
-@keyframes crest-wave {
-  to { transform: translateX(-50%); }
-}
-.wave-motion {
-  animation: crest-wave 6s linear infinite;
 }

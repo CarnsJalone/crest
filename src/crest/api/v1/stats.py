@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from crest.api.v1.deps import Stats
-from crest.schemas.stats import CrestOut, HaltOut, HeatmapOut, HourlyOut, RatesOut, SummaryOut
+from crest.schemas.stats import CrestOut, HeatmapOut, HourlyOut, RatesOut, SummaryOut
 
 router = APIRouter(prefix="/stats", tags=["stats"])
 
@@ -28,16 +28,11 @@ def crest(svc: Stats) -> CrestOut:
     return svc.crest()
 
 
-@router.get("/triggers", response_model=RatesOut)
-def triggers(svc: Stats) -> RatesOut:
-    return svc.triggers()
+@router.get("/swells", response_model=RatesOut)
+def swells(svc: Stats) -> RatesOut:
+    return svc.swells()
 
 
-@router.get("/actions", response_model=RatesOut)
-def actions(svc: Stats) -> RatesOut:
-    return svc.actions()
-
-
-@router.get("/halt", response_model=HaltOut)
-def halt(svc: Stats) -> HaltOut:
-    return svc.halt()
+@router.get("/breaks", response_model=RatesOut)
+def breaks(svc: Stats) -> RatesOut:
+    return svc.breaks()

@@ -1,27 +1,22 @@
-import copy
-import json
+import shutil
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from crest.config.sync import sync_config
+from crest.config.validator import validate_dir
 from crest.db import make_engine, make_session_factory, session_scope
-from crest.flow.sync import sync_flow
-from crest.flow.validator import validate_file
 from crest.migrate import upgrade_to_head
 from crest.settings import Settings
 
 SRC = Path(__file__).resolve().parent.parent
-EXAMPLE = SRC / "examples" / "flow.example.json"
-
-
-@pytest.fixture
-def example_data() -> dict[str, Any]:
-    return json.loads(EXAMPLE.read_text())
+EXAMPLE = SRC / "examples" / "config"
 
 
 @pytest.fixture
@@ -29,10 +24,37 @@ def settings(tmp_path: Path) -> Settings:
     return Settings(
         env="test",
         database_path=tmp_path / "crest.db",
-        flow_path=tmp_path / "flow.json",
-        flow_example_path=EXAMPLE,
+        config_dir=tmp_path / "no-config-here",  # missing: dev/test fall back to the example
+        config_example_dir=EXAMPLE,
         backup_dir=tmp_path / "backups",
     )
+
+
+@pytest.fixture
+def config_dir(tmp_path: Path) -> Path:
+    """A private, editable copy of the example config."""
+    dest = tmp_path / "cfg"
+    shutil.copytree(EXAMPLE, dest)
+    return dest
+
+
+def put(
+    root: Path, kind: str, item_id: str, data: dict[str, Any], prefix: int | None = None
+) -> Path:
+    """Write one item file (kind: swell | break | principle) into a config dir."""
+    folder = root / f"{kind}s"
+    folder.mkdir(exist_ok=True)
+    name = f"{prefix}." if prefix is not None else ""
+    path = folder / f"{name}{item_id}.{kind}.yaml"
+    path.write_text(yaml.safe_dump({"id": item_id, **data}, sort_keys=False))
+    return path
+
+
+def patch(path: Path, fn: Callable[[dict[str, Any]], Any]) -> None:
+    """Load a YAML file, mutate the dict, write it back."""
+    data = yaml.safe_load(path.read_text())
+    fn(data)
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
 
 
 @pytest.fixture
@@ -46,21 +68,6 @@ def engine(settings: Settings) -> Iterator[Engine]:
 def factory(engine: Engine) -> sessionmaker[Session]:
     upgrade_to_head(engine)
     return make_session_factory(engine)
-
-
-@pytest.fixture
-def write_flow(settings: Settings) -> Callable[[dict[str, Any]], Path]:
-    def _write(data: dict[str, Any]) -> Path:
-        settings.flow_path.write_text(json.dumps(data))
-        return settings.flow_path
-
-    return _write
-
-
-def mutate(data: dict[str, Any], fn: Callable[[dict[str, Any]], Any]) -> dict[str, Any]:
-    out = copy.deepcopy(data)
-    fn(out)
-    return out
 
 
 class FakeClock:
@@ -84,9 +91,9 @@ def clock() -> FakeClock:
 
 @pytest.fixture
 def db(factory: sessionmaker[Session]) -> Iterator[Session]:
-    """A session on a DB with the example flow synced."""
+    """A session on a DB with the example config synced."""
     with session_scope(factory) as s:
-        sync_flow(s, validate_file(EXAMPLE))
+        sync_config(s, validate_dir(EXAMPLE))
     s = factory()
     yield s
     s.close()

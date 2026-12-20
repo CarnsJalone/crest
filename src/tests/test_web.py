@@ -17,11 +17,9 @@ from tests.conftest import FakeClock
 WEB_TO_API = {
     "/checkin": "/api/v1/sessions",
     "/wave": "/api/v1/sessions",
-    "/s/{sid}/trigger": "/api/v1/sessions/{session_id}",
-    "/s/{sid}/halt": "/api/v1/sessions/{session_id}/halt",
-    "/s/{sid}/note": "/api/v1/sessions/{session_id}/notes",
+    "/s/{sid}/swell": "/api/v1/sessions/{session_id}",
     "/s/{sid}/rate": "/api/v1/sessions/{session_id}",
-    "/s/{sid}/mark": "/api/v1/counters/{counter}/marks",
+    "/s/{sid}/pick": "/api/v1/sessions/{session_id}/events",
     "/s/{sid}/close": "/api/v1/sessions/{session_id}",
     "/slip": "/api/v1/slips",
 }
@@ -39,6 +37,24 @@ def _sid(location: str) -> str:
     found = re.search(r"/s/([0-9a-f-]{36})", location)
     assert found, location
     return found.group(1)
+
+
+def text(web: TestClient, path: str) -> str:
+    r = web.get(path)
+    assert r.status_code == 200, (path, r.status_code, r.headers.get("location"))
+    return unescape(r.text)
+
+
+def where(r: Any) -> str:
+    assert r.status_code == 303, (r.status_code, r.text[:200])
+    return r.headers["location"]
+
+
+def start(web: TestClient, swell: str | None = "bored") -> str:
+    sid = _sid(where(web.post("/wave")))
+    if swell:
+        web.post(f"/s/{sid}/swell", data={"swell_id": swell})
+    return sid
 
 
 def _events(web: TestClient, sid: str) -> list[str]:
@@ -70,88 +86,165 @@ def test_every_web_write_has_an_api_equivalent(web: TestClient) -> None:
     assert set(WEB_TO_API.values()) <= api
 
 
-def test_checkin(web: TestClient) -> None:
-    home = web.get("/")
-    assert home.status_code == 200 and "friend" in home.text and "<title>crest</title>" in home.text
-    r = web.post("/checkin")
-    assert (r.status_code, r.headers["location"]) == (303, "/checked-in")
-    assert "Nice. Logged." in web.get("/checked-in").text
+def test_home_and_checkin(web: TestClient) -> None:
+    home = text(web, "/")
+    assert "I'm OK right now" in home and "Riding a wave" in home and "<title>crest</title>" in home
+    assert where(web.post("/checkin")) == "/checked-in"
+    assert "Nice. Logged." in text(web, "/checked-in")
 
 
 def test_full_craving_journey(web: TestClient, clock: FakeClock) -> None:
-    sid = _sid(web.post("/wave", data={"intensity": "7"}).headers["location"])
-    assert "What's stirring it up?" in web.get(f"/s/{sid}").text
+    sid = _sid(where(web.post("/wave")))
+    swells = text(web, f"/s/{sid}")
+    assert "What's stirring it up?" in swells and "Bored and restless" in swells
 
-    r = web.post(f"/s/{sid}/trigger", data={"node_id": "strong-urge"})
-    assert r.headers["location"] == f"/s/{sid}/n/strong-urge"
-    node = web.get(r.headers["location"]).text
-    assert "can't decide" in unescape(node)
-    assert f'href="/s/{sid}/a/halt-check?from=strong-urge"' in node
+    assert where(web.post(f"/s/{sid}/swell", data={"swell_id": "bored"})) == f"/s/{sid}/rate"
+    assert "How strong is it right now?" in text(web, f"/s/{sid}/rate")
+    assert where(web.post(f"/s/{sid}/rate", data={"intensity": "7"})) == f"/s/{sid}/w"
 
-    here = f"/s/{sid}/a/halt-check?from=strong-urge"
-    action = web.get(f"{here}&r=5").text
-    assert "Check in with HALT" in action and "Which of these fit right now?" in action
+    page = text(web, f"/s/{sid}/w")
+    assert "Bored and restless" in page and "I can't decide" in page and "Remember why" in page
+    assert f'href="/s/{sid}/b/short-walk"' in page and "Take a short walk" in page
 
-    r = web.post(f"/s/{sid}/halt", data={"back": here, "tired": "true"})
-    assert r.headers["location"] == f"{here}&saved=halt"
-    web.get(r.headers["location"])  # the redirect back must not log the action again
-    r = web.post(f"/s/{sid}/note", data={"back": here, "body": "long day", "node_id": "halt-check"})
-    assert r.status_code == 303
+    r = web.post(f"/s/{sid}/pick", data={"break_id": "short-walk", "candidates": "4"})
+    assert where(r) == f"/s/{sid}/b/short-walk"
+    brk = text(web, f"/s/{sid}/b/short-walk")
+    assert "Take a short walk" in brk and "Change the scene" in brk and "Keep in mind" in brk
+    text(web, f"/s/{sid}/b/short-walk")  # a reload must not log the view again
 
-    assert "How's the wave now?" in unescape(web.get(f"/s/{sid}/close").text)
+    assert "How's the wave now?" in text(web, f"/s/{sid}/close")
     clock.advance(minutes=12)
-    r = web.post(f"/s/{sid}/close", data={"intensity": "3"})
-    assert r.headers["location"] == f"/s/{sid}/ridden"
-    done = web.get(r.headers["location"]).text
+    assert where(web.post(f"/s/{sid}/close", data={"intensity": "3"})) == f"/s/{sid}/ridden"
+    done = text(web, f"/s/{sid}/ridden")
     assert "You rode it out." in done and "from 7 to 3" in done
     assert _events(web, sid) == [
+        "swell_chosen",
         "intensity_rated",
-        "node_viewed",
         "random_pick",
-        "action_chosen",
-        "halt_recorded",
-        "note_added",
+        "break_viewed",
         "intensity_rated",
     ]
-    # A closed session's pages send you home instead of logging more.
-    assert web.get(f"/s/{sid}/n/strong-urge").headers["location"] == "/"
+    for path in (f"/s/{sid}", f"/s/{sid}/w", f"/s/{sid}/b/short-walk", f"/s/{sid}/close"):
+        assert web.get(path).headers["location"] == "/"  # a finished wave sends you home
 
 
-def test_wave_without_rating_and_check_back(web: TestClient, clock: FakeClock) -> None:
-    sid = _sid(web.post("/wave").headers["location"])
-    assert "You're riding a wave." in unescape(web.get("/").text)
+def test_swell_with_intensity_off_skips_rating(web: TestClient) -> None:
+    sid = start(web, None)
+    r = web.post(f"/s/{sid}/swell", data={"swell_id": "caught-off-guard"})
+    assert where(r) == f"/s/{sid}/w"
+    assert web.get(f"/s/{sid}/rate").headers["location"] == f"/s/{sid}/w"
+    assert "Rate it again" not in text(web, f"/s/{sid}/close")
+    bad = web.post(f"/s/{sid}/close", data={"intensity": "3"})  # crafted request
+    assert bad.status_code == 422 and "intensity" not in bad.text
+    assert where(web.post(f"/s/{sid}/close")) == f"/s/{sid}/ridden"
+    assert "You rode it out." in text(web, f"/s/{sid}/ridden")
+
+
+def test_rating_is_optional(web: TestClient) -> None:
+    sid = start(web)
+    assert where(web.post(f"/s/{sid}/rate")) == f"/s/{sid}/w"
+    assert where(web.post(f"/s/{sid}/close")) == f"/s/{sid}/ridden"
+    assert "from" not in text(web, f"/s/{sid}/ridden").split("rode it out.")[1][:40]
+
+
+def test_pages_that_need_a_swell_send_you_back(web: TestClient) -> None:
+    sid = start(web, None)
+    for path in (f"/s/{sid}/w", f"/s/{sid}/b/short-walk"):
+        assert web.get(path).headers["location"] == f"/s/{sid}"
+    web.post(f"/s/{sid}/swell", data={"swell_id": "bored"})
+    # "cold-water" exists, but this swell does not offer it
+    assert web.get(f"/s/{sid}/b/cold-water").headers["location"] == f"/s/{sid}/w"
+    assert _events(web, sid) == ["swell_chosen"]
+    assert web.post(f"/s/{sid}/swell", data={"swell_id": "not-a-swell"}).status_code == 422
+
+
+def test_open_wave_changes_home_and_checks_back(web: TestClient, clock: FakeClock) -> None:
+    sid = start(web)
+    home = text(web, "/")
+    assert "You're riding a wave." in home and "I'm OK right now" not in home
+    assert home.count("I slipped") == 1  # the card's; no second one from the footer
+    assert f'href="/s/{sid}/w"' in home
     clock.advance(minutes=30)
-    assert "Earlier you were riding a wave." in web.get("/").text
-    assert web.post(f"/s/{sid}/close").headers["location"] == f"/s/{sid}/ridden"
+    assert "Earlier you were riding a wave." in text(web, "/")
+    assert where(web.post(f"/s/{sid}/close")) == f"/s/{sid}/ridden"
+    assert "I'm OK right now" in text(web, "/")
 
 
-def test_slip_from_anywhere_and_from_a_session(web: TestClient) -> None:
-    assert "Thank you for being honest." in web.get("/slip").text
-    r = web.post("/slip", data={"trigger_node_id": "low-battery", "next_time_note": "eat first"})
-    assert r.headers["location"] == "/slip/logged"
-    assert "Logged." in web.get("/slip/logged").text
-
-    sid = _sid(web.post("/wave").headers["location"])
-    assert f'name="sid" value="{sid}"' in web.get(f"/slip?sid={sid}").text
-    web.post("/slip", data={"sid": sid, "trigger_node_id": ""})
-    assert _events(web, sid) == ["slip_logged"]
-
-
-def test_back_is_never_an_open_redirect(web: TestClient) -> None:
-    sid = _sid(web.post("/wave").headers["location"])
-    r = web.post(f"/s/{sid}/note", data={"back": "https://evil.example/", "body": "x"})
-    assert r.headers["location"] == f"/s/{sid}?saved=note"
+def test_closing_twice_is_harmless(web: TestClient) -> None:
+    sid = start(web)
+    first = web.post(f"/s/{sid}/close")
+    again = web.post(f"/s/{sid}/close")  # double tap, or back + resubmit
+    assert where(first) == where(again) == f"/s/{sid}/ridden"
+    for write in ("swell", "rate", "pick"):
+        r = web.post(
+            f"/s/{sid}/{write}",
+            data={"swell_id": "bored", "break_id": "short-walk", "candidates": "2"},
+        )
+        assert where(r) == "/"
+    assert _events(web, sid) == ["swell_chosen"]
 
 
-def test_html_errors_are_pages(web: TestClient) -> None:
-    sid = _sid(web.post("/wave").headers["location"])
-    r = web.get(f"/s/{sid}/n/does-not-exist")
-    assert r.status_code == 404 and "That didn't work." in unescape(r.text)
-    bad = web.get(f"/s/{sid}/a/halt-check?from=%7B%7B")
+def test_ridden_only_for_ridden_waves(web: TestClient) -> None:
+    sid = start(web)
+    assert web.get(f"/s/{sid}/ridden").headers["location"] == "/"  # still open
+    web.post("/slip", data={"sid": sid})
+    assert web.get(f"/s/{sid}/ridden").headers["location"] == "/"  # slipped
+
+
+def test_slip_from_anywhere_and_from_a_wave(web: TestClient) -> None:
+    page = text(web, "/slip")
+    assert "Thank you for being honest." in page and 'name="sid"' not in page
+    r = web.post("/slip", data={"swell_id": "stressed", "next_time_note": "eat first"})
+    assert where(r) == "/slip/logged"
+    assert "Logged." in text(web, "/slip/logged")
+
+    sid = start(web)
+    assert f'name="sid" value="{sid}"' in text(web, f"/slip?sid={sid}")
+    assert where(web.post("/slip", data={"sid": sid, "swell_id": ""})) == "/slip/logged"
+    assert _events(web, sid)[-1] == "slip_logged"
+    # the wave is over now: the page stops offering it, and a resubmit is not an error
+    assert 'name="sid"' not in text(web, f"/slip?sid={sid}")
+    assert where(web.post("/slip", data={"sid": sid})) == "/slip/logged"
+    assert _events(web, sid).count("slip_logged") == 1
+
+
+def test_slip_after_a_ridden_wave_is_a_new_slip(web: TestClient) -> None:
+    sid = start(web)
+    web.post(f"/s/{sid}/close")
+    assert where(web.post("/slip", data={"sid": sid})) == "/slip/logged"
+    assert _events(web, sid) == ["swell_chosen"]  # nothing leaked into the ridden wave
+
+
+def test_error_pages_are_warm_and_html(web: TestClient) -> None:
+    r = web.get("/no/such/page")
+    assert r.status_code == 404 and r.headers["content-type"].startswith("text/html")
+    assert "couldn't find that page" in unescape(r.text)
+    assert web.get("/api/v1/nope").headers["content-type"].startswith("application/json")
+    assert web.get("/static/nope.css").headers["content-type"].startswith("application/json")
+    bad = web.get("/slip?sid=%7B%7B")
     assert bad.status_code == 422 and bad.headers["content-type"].startswith("text/html")
-    assert "{{" not in web.get(f"/s/{sid}/n/strong-urge").text  # no unrendered template code
-    assert "{{" not in web.get(f"/s/{sid}/a/wait-ten?from=strong-urge").text
-    assert web.get("/api/v1/flow/nodes/nope").headers["content-type"].startswith("application/json")
+    unknown = web.get("/s/00000000-0000-0000-0000-000000000000")
+    assert unknown.status_code == 404 and "00000000" not in unknown.text  # no internals shown
+    sid = start(web)
+    web.post(f"/s/{sid}/close")
+    r = web.post("/api/v1/sessions", json={"entry": "ok_checkin"})  # API errors stay JSON
+    assert r.status_code == 201
+    assert web.get(f"/api/v1/sessions/{sid}").json()["outcome"] == "rode_it_out"
+
+
+def test_no_unrendered_template_code(web: TestClient) -> None:
+    sid = start(web)
+    for path in (
+        "/",
+        "/checked-in",
+        f"/s/{sid}",
+        f"/s/{sid}/rate",
+        f"/s/{sid}/w",
+        f"/s/{sid}/b/short-walk",
+        f"/s/{sid}/close",
+        "/slip",
+    ):
+        assert "{{" not in text(web, path) and "{%" not in text(web, path), path
 
 
 def test_pwa_files(web: TestClient) -> None:
@@ -160,5 +253,21 @@ def test_pwa_files(web: TestClient) -> None:
     assert man.json()["display"] == "standalone" and man.json()["name"] == "crest"
     sw = web.get("/sw.js")
     assert sw.status_code == 200 and "__VERSION__" not in sw.text
+    assert "Service-Worker-Allowed" not in sw.headers
+    # only same-origin GETs under /static/ may ever be cached: never a page or the API
+    assert 'event.request.method !== "GET"' in sw.text and 'startsWith("/static/")' in sw.text
     for icon in man.json()["icons"]:
         assert web.get(icon["src"]).status_code == 200
+
+
+def test_static_version_tracks_content(web: TestClient) -> None:
+    from crest import web as w
+
+    first = w._version()
+    marker = w.STATIC / "js" / "_probe.js"
+    marker.write_text("1")
+    try:
+        assert w._version() != first
+    finally:
+        marker.unlink()
+    assert w._version() == first

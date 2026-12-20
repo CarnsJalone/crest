@@ -12,8 +12,8 @@ It is the only `CLAUDE.md` for this repo. It sets the broad architectural direct
 - **A change is "done" only after a separate agent validates it.** Your own checks are not enough.
 - **Keep every change source-controlled**, except personal data, which never enters git.
 - **Privacy:** committed files (code, docs, examples, tests, commit messages) never contain the user's
-  name, the specific habit, the production hostname/domain, or any line from the personal flow, not
-  even paraphrased. Those live only in `src/config/flow.json` (gitignored at the root and in `src/`,
+  name, the specific habit, the production hostname/domain, or any line from the personal config, not
+  even paraphrased. Those live only in `src/config/` (gitignored at the root and in `src/`,
   and dockerignored). Write example content from scratch. Run `python3 scripts/privacy_check.py` after staging, before every commit.
 - Never deploy anything without asking.
 
@@ -26,9 +26,12 @@ Status and commands: [README.md](README.md).
 ## Architecture direction
 - API-first: HTML routes, `/api/v1` and (later) MCP are thin adapters over one service layer in
   `src/crest/services/`. No HTTP calls from the app to itself; no business logic in routes or templates.
-- `flow.json` is the source of truth for triggers/actions/reasons: validated against the generated
-  `src/schema/flow.schema.json`, synced into SQLite at startup (upsert by slug, archive, never delete).
-  Regenerate the schema after changing `crest/flow/model.py`; a test fails on drift.
+- The config directory is the source of truth: `crest.yaml` plus one YAML file per **swell** (what
+  makes a wave rise), **break** (one thing that helps) and **principle** (an idea to keep in mind);
+  swell -> breaks -> principles. Validated by `crest/config/` against the generated
+  `src/schema/*.schema.json`, synced into SQLite at startup (upsert by id, archive, never delete;
+  links stored per config version). Regenerate schemas after changing `crest/config/model.py`; a
+  test fails on drift. Layout and fields: README "The config".
 - SQLite + SQLAlchemy 2 + Alembic. Migrations run at startup. One instance only.
 - Layers: `repositories/` (SQL, return None) → `services/` (logic; each write method is one
   commit; raise `services.errors`) → `api/v1` (thin routes; errors map to 404/409/422). Services
@@ -43,8 +46,8 @@ Status and commands: [README.md](README.md).
 ## Repo facts
 - Standalone repo since 2026-12-20. It was moved out of a monorepo whose Kubernetes deploy
   plan was dropped before anything was deployed. Hosting, login (the app has none) and production
-  flow storage are open (PLAN.md §10).
-- PLAN.md and PROMPT.md are local-only (gitignored by the user's choice); they exist in the working
-  copy but not on GitHub. Real name/email as commit author is fine; the privacy rule is about content.
+  config storage are open (PLAN.md §10).
+- PLAN.md, PROMPT.md and `.rnd/` (design briefs and implementation plans) are local-only
+  (gitignored by the user's choice); they exist in the working copy but not on GitHub. Real name/email as commit author is fine; the privacy rule is about content.
 - Tooling: uv (pinned Python 3.12) from `src/`. A copied `.venv` won't run on another machine;
   recreate it with `uv sync`.

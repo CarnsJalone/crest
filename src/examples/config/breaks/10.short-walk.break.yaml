@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../../schema/break.schema.json
+id: short-walk
+name: Take a short walk
+description: Ten minutes outside. Leave your phone behind if you can.
+icon: footprints
+principles:
+  - id: change-the-scene

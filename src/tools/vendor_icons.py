@@ -1,7 +1,7 @@
 """Vendor Lucide icons (ISC) into crest/web/icons.json: {name: inner SVG markup}.
 
 Usage: python tools/vendor_icons.py [extra-icon ...]
-Re-run after adding names to ICONS (or to pull icons a flow uses). Pinned version: no drift.
+Re-run after adding names to ICONS (or to pull icons the config uses). Pinned version: no drift.
 """
 
 import json

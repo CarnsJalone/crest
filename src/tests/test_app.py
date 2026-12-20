@@ -1,20 +1,18 @@
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
-from crest.bootstrap import FlowNotFound
-from crest.flow.validator import FlowValidationError
+from crest.bootstrap import ConfigNotFound
+from crest.config.validator import ConfigValidationError
 from crest.main import create_app
 from crest.settings import Settings
-from tests.conftest import mutate
+from tests.conftest import patch
 
 
 def test_health_and_ready_after_startup(settings: Settings) -> None:
     app = create_app(settings)
-    with TestClient(app) as client:  # runs the lifespan (migrate + sync example flow)
+    with TestClient(app) as client:  # runs the lifespan (migrate + sync example config)
         assert client.get("/health").json() == {"status": "ok"}
         assert client.get("/ready").json() == {"status": "ready"}
         assert client.get("/metrics").status_code == 200
@@ -27,15 +25,21 @@ def test_not_ready_before_startup(settings: Settings) -> None:
     assert r.status_code == 503
 
 
-def test_invalid_flow_refuses_to_start(
-    settings: Settings, write_flow: Callable[[dict[str, Any]], Path], example_data: dict[str, Any]
-) -> None:
-    write_flow(mutate(example_data, lambda d: d["nodes"][0]["children"].append({"ref": "nope"})))
-    with pytest.raises(FlowValidationError), TestClient(create_app(settings)):
+def test_invalid_config_refuses_to_start(settings: Settings, config_dir: Path) -> None:
+    patch(config_dir / "swells/10.bored.swell.yaml", lambda d: d["breaks"].append({"id": "nope"}))
+    bad = settings.model_copy(update={"config_dir": config_dir})
+    with pytest.raises(ConfigValidationError), TestClient(create_app(bad)):
         pass
 
 
 def test_prod_never_falls_back_to_example(settings: Settings) -> None:
     prod = settings.model_copy(update={"env": "prod"})
-    with pytest.raises(FlowNotFound), TestClient(create_app(prod)):
+    with pytest.raises(ConfigNotFound), TestClient(create_app(prod)):
         pass
+
+
+def test_personal_config_wins_over_the_example(settings: Settings, config_dir: Path) -> None:
+    patch(config_dir / "crest.yaml", lambda d: d["profile"].update(name="Taylor"))
+    mine = settings.model_copy(update={"config_dir": config_dir})
+    with TestClient(create_app(mine)) as client:
+        assert client.get("/api/v1/profile").json()["name"] == "Taylor"

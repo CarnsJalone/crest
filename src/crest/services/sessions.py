@@ -1,55 +1,31 @@
 """Sessions: check-ins, craving sessions and everything recorded inside them.
 
-Each write method is one unit of work and commits. Journal/note bodies are never logged.
+Each write method is one unit of work and commits. Free text (the slip note) is never logged.
 """
 
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from crest import models as m
 from crest.models.enums import EventTypeCode, SessionEntry, SessionOutcome
-from crest.repositories.flow import FlowRepo
+from crest.repositories.config import ConfigRepo
 from crest.repositories.tracking import TrackingRepo
 from crest.schemas.sessions import (
+    EVENT_RULES,
     EventIn,
     EventOut,
-    HaltIn,
-    NoteIn,
     OpenSessionOut,
     SessionOut,
     SessionStart,
     SessionUpdate,
     SlipIn,
 )
+from crest.services.config import ConfigService
 from crest.services.errors import Conflict, Invalid, NotFound, require
-from crest.services.flow import FlowService
-
-
-class _Timer(BaseModel, extra="forbid", strict=True):
-    seconds: int = Field(ge=1, le=7200)
-
-
-class _RandomPick(BaseModel, extra="forbid", strict=True):
-    candidates: int = Field(ge=1, le=500)
-
-
-class _ReasonViewed(BaseModel, extra="forbid", strict=True):
-    reason_id: str
-
-
-# Client-sent event types: payload model (None = no payload) and whether node_id is required.
-EVENT_RULES: dict[EventTypeCode, tuple[type[BaseModel] | None, bool]] = {
-    EventTypeCode.NODE_VIEWED: (None, True),
-    EventTypeCode.ACTION_CHOSEN: (None, True),
-    EventTypeCode.RANDOM_PICK: (_RandomPick, True),
-    EventTypeCode.TIMER_STARTED: (_Timer, True),
-    EventTypeCode.TIMER_COMPLETED: (_Timer, True),
-    EventTypeCode.REASON_VIEWED: (_ReasonViewed, False),
-}
 
 
 def event_out(ev: m.SessionEvent) -> EventOut:
@@ -58,7 +34,9 @@ def event_out(ev: m.SessionEvent) -> EventOut:
         session_id=ev.session_id,
         ts=ev.ts,
         type=ev.event_type.code,
-        node_id=ev.node_id,
+        swell_id=ev.swell_id,
+        break_id=ev.break_id,
+        principle_id=ev.principle_id,
         payload=ev.payload,
     )
 
@@ -66,8 +44,8 @@ def event_out(ev: m.SessionEvent) -> EventOut:
 class SessionService:
     def __init__(self, session: Session, now: Callable[[], datetime] = m.utcnow):
         self.s, self.now = session, now
-        self.repo, self.flow_repo = TrackingRepo(session), FlowRepo(session)
-        self.flow = FlowService(session, now)
+        self.repo, self.config_repo = TrackingRepo(session), ConfigRepo(session)
+        self.config = ConfigService(session, now)
 
     # ---- helpers -----------------------------------------------------------------------------
 
@@ -83,13 +61,9 @@ class SessionService:
             raise Conflict(f"session {session_id!r} is already closed ({sess.outcome})")
         return sess
 
-    def _node(self, node_id: str | None, field: str, version_id: int | None = None) -> None:
-        if node_id is not None and not self.flow.in_version(node_id, version_id):
-            raise Invalid(f"{field}: {node_id!r} is not in this flow")
-
-    def _trigger(self, node_id: str, version_id: int) -> None:
-        if node_id not in self.flow.top_level_ids(version_id):
-            raise Invalid(f"trigger_node_id: {node_id!r} is not a trigger")
+    def _swell(self, swell_id: str, version_id: int) -> None:
+        if not self.config.has_swell(swell_id, version_id):
+            raise Invalid(f"swell_id: {swell_id!r} is not a swell")
 
     def _close(self, sess: m.UrgeSession, outcome: SessionOutcome, now: datetime) -> None:
         # max(): a wall clock stepped backwards must not break CHECK(ended_at >= started_at).
@@ -114,7 +88,7 @@ class SessionService:
             started_at=now,
             entry=data.entry,
             intensity_start=data.intensity_start,
-            flow_version_id=require(self.flow_repo.current_version_id(), "flow"),
+            config_version_id=require(self.config_repo.current_version_id(), "config"),
             is_test=data.is_test,
         )
         if data.entry is SessionEntry.OK_CHECKIN:
@@ -139,7 +113,7 @@ class SessionService:
             return OpenSessionOut(session=None, check_back_due=False)
         sess = found[0]
         due_at = sess.started_at + timedelta(
-            minutes=require(self.flow_repo.profile(), "profile").check_back_minutes
+            minutes=require(self.config_repo.profile(), "profile").check_back_minutes
         )
         return OpenSessionOut(
             session=SessionOut.model_validate(sess), check_back_due=self.now() >= due_at
@@ -150,9 +124,19 @@ class SessionService:
         sess = self._open(session_id)
         if sess.entry is not SessionEntry.CRAVING:
             raise Invalid("only craving sessions can be updated")
-        if data.trigger_node_id is not None:
-            self._trigger(data.trigger_node_id, sess.flow_version_id)
-            sess.trigger_node_id = data.trigger_node_id
+        if data.swell_id is not None:
+            self._swell(data.swell_id, sess.config_version_id)
+            if data.swell_id != sess.swell_id:
+                sess.swell_id = data.swell_id
+                self.repo.add_event(
+                    sess.id, EventTypeCode.SWELL_CHOSEN, now, swell_id=data.swell_id
+                )
+        rated = data.intensity_start is not None or data.intensity_end is not None
+        if rated and sess.swell_id is not None and not self.config.swell_intensity(sess.swell_id):
+            raise Invalid("this swell does not use an intensity rating")
+        if data.intensity_start is not None:
+            sess.intensity_start = data.intensity_start
+            self._rated(sess, "start", data.intensity_start, now)
         if data.intensity_end is not None:
             sess.intensity_end = data.intensity_end
             self._rated(sess, "end", data.intensity_end, now)
@@ -163,12 +147,24 @@ class SessionService:
 
     # ---- inside a session --------------------------------------------------------------------
 
-    def add_event(self, session_id: str, data: EventIn) -> EventOut:
+    def add_event(self, session_id: str, data: EventIn, *, once: bool = False) -> EventOut | None:
+        """Record a client event. `once=True` skips it if it repeats the session's latest event
+        (a page reload or back/forward must not double-count); returns None in that case."""
         sess = self._open(session_id)
-        model, needs_node = EVENT_RULES[data.type]
-        if needs_node and data.node_id is None:
-            raise Invalid(f"{data.type} needs node_id")
-        self._node(data.node_id, "node_id")
+        model, needs = EVENT_RULES[data.type]
+        refs = {"break_id": data.break_id, "principle_id": data.principle_id}
+        for name, value in refs.items():
+            if (name == needs) != (value is not None):
+                raise Invalid(f"{data.type} {'needs' if name == needs else 'takes no'} {name}")
+        if data.break_id is not None:
+            if sess.swell_id is None:
+                raise Invalid("choose a swell first")
+            if not self.config.offers_break(sess.swell_id, data.break_id, sess.config_version_id):
+                raise Invalid(f"break_id: {data.break_id!r} is not offered by this swell")
+        if data.principle_id is not None:
+            principle = self.config_repo.principle(data.principle_id)
+            if principle is None or principle.archived_at is not None:
+                raise Invalid(f"unknown principle {data.principle_id!r}")
         payload: dict[str, Any] | None = None
         if model is None:
             if data.payload:
@@ -178,36 +174,24 @@ class SessionService:
                 payload = model.model_validate(data.payload or {}).model_dump()
             except ValidationError as e:
                 raise Invalid(f"payload: {e.errors()[0]['msg']}") from e
-            if data.type is EventTypeCode.REASON_VIEWED:
-                reason = self.flow_repo.reason(payload["reason_id"])
-                if reason is None or reason.archived_at is not None:
-                    raise Invalid(f"unknown reason {payload['reason_id']!r}")
-        ev = self.repo.add_event(sess.id, data.type, self.now(), data.node_id, payload)
-        self.s.commit()
-        return event_out(ev)
-
-    def halt(self, session_id: str, data: HaltIn) -> int:
-        now = self.now()
-        sess = self._open(session_id)
-        row = m.HaltCheck(session_id=sess.id, ts=now, **data.model_dump())
-        self.repo.add(row)
-        self.repo.flush()
-        self.repo.add_event(sess.id, EventTypeCode.HALT_RECORDED, now, payload={"halt_id": row.id})
-        self.s.commit()
-        return row.id
-
-    def note(self, session_id: str, data: NoteIn) -> int:
-        now = self.now()
-        sess = self._open(session_id)
-        self._node(data.node_id, "node_id")
-        row = m.JournalEntry(session_id=sess.id, node_id=data.node_id, ts=now, body=data.body)
-        self.repo.add(row)
-        self.repo.flush()
-        self.repo.add_event(
-            sess.id, EventTypeCode.NOTE_ADDED, now, data.node_id, payload={"journal_id": row.id}
+        last = self.repo.last_event(sess.id) if once else None
+        if last is not None and (last.event_type.code, last.break_id, last.principle_id) == (
+            data.type.value,
+            data.break_id,
+            data.principle_id,
+        ):
+            return None
+        ev = self.repo.add_event(
+            sess.id,
+            data.type,
+            self.now(),
+            swell_id=sess.swell_id if data.break_id else None,
+            break_id=data.break_id,
+            principle_id=data.principle_id,
+            payload=payload,
         )
         self.s.commit()
-        return row.id
+        return event_out(ev)
 
     def slip(self, session_id: str | None, data: SlipIn) -> SessionOut:
         """Log a slip on an open craving session, or (no id) on a new one: always reachable.
@@ -226,18 +210,19 @@ class SessionService:
             if sess.entry is not SessionEntry.CRAVING:
                 raise Invalid("a slip belongs to a craving session")
         version_id = (
-            sess.flow_version_id if sess else require(self.flow_repo.current_version_id(), "flow")
+            sess.config_version_id
+            if sess
+            else require(self.config_repo.current_version_id(), "config")
         )
-        if data.trigger_node_id is not None:
-            self._trigger(data.trigger_node_id, version_id)
-        self._node(data.skipped_step_node_id, "skipped_step_node_id", version_id)
+        if data.swell_id is not None:
+            self._swell(data.swell_id, version_id)
 
         if sess is None:
             sess = self._new(SessionStart(entry=SessionEntry.CRAVING), now)
-        if data.trigger_node_id is not None and sess.trigger_node_id is None:
-            sess.trigger_node_id = data.trigger_node_id
+        if data.swell_id is not None and sess.swell_id is None:
+            sess.swell_id = data.swell_id
         self.repo.add(m.Slip(session_id=sess.id, ts=now, **data.model_dump()))
-        self.repo.add_event(sess.id, EventTypeCode.SLIP_LOGGED, now, data.trigger_node_id)
+        self.repo.add_event(sess.id, EventTypeCode.SLIP_LOGGED, now, swell_id=data.swell_id)
         self._close(sess, SessionOutcome.SLIPPED, now)
         self.s.commit()
         return SessionOut.model_validate(sess)
