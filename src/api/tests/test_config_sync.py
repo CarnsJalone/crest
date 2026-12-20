@@ -3,11 +3,11 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from api.crest import models as m
-from api.crest.config.sync import sync_config
-from api.crest.config.validator import validate_dir
-from api.crest.models.enums import EventTypeCode, PrincipleScope
-from api.tests.conftest import patch
+from crest import models as m
+from crest.config.sync import sync_config
+from crest.config.validator import validate_dir
+from crest.models.enums import EventTypeCode, PrincipleScope
+from tests.conftest import patch
 
 
 def links(db: Session, version_id: int, swell: str) -> list[str]:
@@ -62,7 +62,7 @@ def test_removed_items_are_archived_then_revived(db: Session, config_dir: Path) 
     assert result.archived == {"swells": 1, "breaks": 1, "principles": 0}
     db.expire_all()
     assert db.get(m.Swell, "caught-off-guard").archived_at is not None  # type: ignore[union-attr]
-    from api.tests.conftest import EXAMPLE
+    from tests.conftest import EXAMPLE
 
     sync_config(db, validate_dir(EXAMPLE))
     db.expire_all()

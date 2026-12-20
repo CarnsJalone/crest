@@ -3,9 +3,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
 
-from api.crest.api.v1.deps import Sessions, Stats
-from api.crest.models.enums import SessionEntry
-from api.crest.schemas.sessions import (
+from crest.api.v1.deps import Sessions, Stats
+from crest.models.enums import SessionEntry
+from crest.schemas.sessions import (
     EventIn,
     EventOut,
     OpenSessionOut,
@@ -14,7 +14,7 @@ from api.crest.schemas.sessions import (
     SessionUpdate,
     SlipIn,
 )
-from api.crest.schemas.stats import HistoryOut
+from crest.schemas.stats import HistoryOut
 
 router = APIRouter(tags=["sessions"])
 CREATED = status.HTTP_201_CREATED

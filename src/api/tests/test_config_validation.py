@@ -4,14 +4,14 @@ from pathlib import Path
 import pytest
 import yaml
 
-from api.crest.config.model import KINDS, json_schema
-from api.crest.config.validator import (
+from crest.config.model import KINDS, json_schema
+from crest.config.validator import (
     ConfigValidationError,
     Severity,
     validate_dir,
     validate_payload,
 )
-from api.tests.conftest import EXAMPLE, SRC, patch, put
+from tests.conftest import EXAMPLE, SRC, patch, put
 
 
 def errors(root: Path) -> list[str]:

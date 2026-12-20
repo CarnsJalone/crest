@@ -6,8 +6,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from api.crest import models as m
-from api.crest.models.enums import EventTypeCode
+from crest import models as m
+from crest.models.enums import EventTypeCode
 
 
 class TrackingRepo:

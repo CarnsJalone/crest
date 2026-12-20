@@ -6,9 +6,9 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
-from api.crest.services.config import ConfigService
-from api.crest.services.sessions import SessionService
-from api.crest.services.stats import StatsService
+from crest.services.config import ConfigService
+from crest.services.sessions import SessionService
+from crest.services.stats import StatsService
 
 
 def get_db(request: Request) -> Iterator[Session]:

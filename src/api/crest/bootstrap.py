@@ -7,11 +7,11 @@ from pathlib import Path
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from api.crest.config.sync import SyncResult, sync_config
-from api.crest.config.validator import validate_dir
-from api.crest.db import session_scope
-from api.crest.migrate import upgrade_to_head
-from api.crest.settings import Settings
+from crest.config.sync import SyncResult, sync_config
+from crest.config.validator import validate_dir
+from crest.db import session_scope
+from crest.migrate import upgrade_to_head
+from crest.settings import Settings
 
 log = logging.getLogger("crest.bootstrap")
 

@@ -4,9 +4,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from api.crest.main import create_app
-from api.crest.settings import Settings
-from api.crest.web.spa import IMMUTABLE, REVALIDATE, SpaNotBuilt
+from crest.main import create_app
+from crest.settings import Settings
+from crest.web.spa import IMMUTABLE, REVALIDATE, SpaNotBuilt
 
 
 @pytest.fixture

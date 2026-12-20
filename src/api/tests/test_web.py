@@ -8,10 +8,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from api.crest import models as m
-from api.crest.main import create_app
-from api.crest.settings import Settings
-from api.tests.conftest import FakeClock
+from crest import models as m
+from crest.main import create_app
+from crest.settings import Settings
+from tests.conftest import FakeClock
 
 # Every write the web UI can make, and the API endpoint that does the same (API-first parity).
 WEB_TO_API = {
@@ -261,7 +261,7 @@ def test_pwa_files(web: TestClient) -> None:
 
 
 def test_static_version_tracks_content(web: TestClient) -> None:
-    from api.crest import web as w
+    from crest import web as w
 
     first = w._version()
     marker = w.STATIC / "js" / "_probe.js"

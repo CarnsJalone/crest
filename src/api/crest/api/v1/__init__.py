@@ -1,13 +1,12 @@
 """JSON API v1: thin routes over the service layer. Mounted at /api/v1."""
 
-from api.crest.api.v1 import sessions, stats
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from api.crest.api.v1 import config
-from api.crest.services.errors import ServiceError
+from crest.api.v1 import config, sessions, stats
+from crest.services.errors import ServiceError
 
 router = APIRouter(prefix="/api/v1")
 for module in (config, sessions, stats):
@@ -23,7 +22,7 @@ WARM_DEFAULT = "That step already happened or didn't fit. Let's start fresh."
 
 
 def _html_error(status: int) -> HTMLResponse:
-    from api.crest.web import render  # the HTML adapter gets a page, not JSON
+    from crest.web import render  # the HTML adapter gets a page, not JSON
 
     return HTMLResponse(
         render("pages.Error", message=WARM.get(status, WARM_DEFAULT)), status_code=status

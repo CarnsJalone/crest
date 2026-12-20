@@ -7,12 +7,12 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from api.crest import models as m
-from api.crest.config.model import KINDS, json_schema
-from api.crest.config.validator import Severity, validate_payload
-from api.crest.models.enums import PrincipleScope
-from api.crest.repositories.config import ConfigRepo
-from api.crest.schemas.config import (
+from crest import models as m
+from crest.config.model import KINDS, json_schema
+from crest.config.validator import Severity, validate_payload
+from crest.models.enums import PrincipleScope
+from crest.repositories.config import ConfigRepo
+from crest.schemas.config import (
     BreakDetail,
     BreakOut,
     GreetingOut,
@@ -25,7 +25,7 @@ from api.crest.schemas.config import (
     SwellsOut,
     ValidationOut,
 )
-from api.crest.services.errors import NotFound, require
+from crest.services.errors import NotFound, require
 
 
 def swell_out(s: m.Swell) -> SwellOut:

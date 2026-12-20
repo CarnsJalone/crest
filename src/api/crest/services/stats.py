@@ -9,11 +9,11 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
-from api.crest import models as m
-from api.crest.models.enums import SessionEntry, SessionOutcome
-from api.crest.repositories.config import ConfigRepo
-from api.crest.repositories.stats import StatsRepo
-from api.crest.schemas.stats import (
+from crest import models as m
+from crest.models.enums import SessionEntry, SessionOutcome
+from crest.repositories.config import ConfigRepo
+from crest.repositories.stats import StatsRepo
+from crest.schemas.stats import (
     Bucket,
     CrestOut,
     CrestPoint,
@@ -31,7 +31,7 @@ from api.crest.schemas.stats import (
     TrendBucket,
     TrendOut,
 )
-from api.crest.services.errors import Invalid, require
+from crest.services.errors import Invalid, require
 
 RODE, SLIPPED = SessionOutcome.RODE_IT_OUT, SessionOutcome.SLIPPED
 DEFAULT_DAYS = 90

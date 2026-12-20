@@ -3,10 +3,10 @@ import random
 import pytest
 from sqlalchemy.orm import Session
 
-from api.crest.models.enums import PrincipleScope
-from api.crest.services.config import ConfigService
-from api.crest.services.errors import NotFound
-from api.tests.conftest import FakeClock
+from crest.models.enums import PrincipleScope
+from crest.services.config import ConfigService
+from crest.services.errors import NotFound
+from tests.conftest import FakeClock
 
 
 def svc(db: Session, clock: FakeClock, seed: int = 1) -> ConfigService:

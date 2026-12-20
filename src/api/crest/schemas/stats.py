@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from api.crest.models.enums import SessionEntry, SessionOutcome
+from crest.models.enums import SessionEntry, SessionOutcome
 
 Bucket = Literal["day", "week", "month"]
 

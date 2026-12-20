@@ -13,10 +13,10 @@ from datetime import datetime
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from api.crest import models as m
-from api.crest.config.model import Break, Principle, Swell
-from api.crest.config.validator import ConfigBundle, LoadedConfig
-from api.crest.models.enums import ConfigSource, EventTypeCode, PrincipleScope
+from crest import models as m
+from crest.config.model import Break, Principle, Swell
+from crest.config.validator import ConfigBundle, LoadedConfig
+from crest.models.enums import ConfigSource, EventTypeCode, PrincipleScope
 
 
 @dataclass(frozen=True)

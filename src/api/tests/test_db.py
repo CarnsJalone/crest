@@ -7,9 +7,9 @@ from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from api.crest import models as m
-from api.crest.migrate import downgrade_to_base, upgrade_to_head
-from api.crest.models.enums import ConfigSource, SessionEntry
+from crest import models as m
+from crest.migrate import downgrade_to_base, upgrade_to_head
+from crest.models.enums import ConfigSource, SessionEntry
 
 
 def test_upgrade_downgrade_roundtrip(engine: Engine) -> None:

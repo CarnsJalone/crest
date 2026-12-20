@@ -3,8 +3,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from api.crest.models.enums import EventTypeCode, SessionEntry, SessionOutcome
-from api.crest.schemas.config import Orm
+from crest.models.enums import EventTypeCode, SessionEntry, SessionOutcome
+from crest.schemas.config import Orm
 
 Intensity = Annotated[int, Field(ge=1, le=10)]
 Slug = Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=64)]

@@ -14,8 +14,8 @@ from typing import Any
 import pytest
 import uvicorn
 
-from api.crest.main import create_app
-from api.crest.settings import Settings
+from crest.main import create_app
+from crest.settings import Settings
 
 sync_api = pytest.importorskip("playwright.sync_api")
 

@@ -10,9 +10,9 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from api.crest.config.loader import FOLDERS, load_dir
-from api.crest.config.loader import KINDS as ITEM_KINDS
-from api.crest.config.model import KINDS, Break, CrestFile, Principle, Swell
+from crest.config.loader import FOLDERS, load_dir
+from crest.config.loader import KINDS as ITEM_KINDS
+from crest.config.model import KINDS, Break, CrestFile, Principle, Swell
 
 
 class Severity(StrEnum):

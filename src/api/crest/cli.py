@@ -6,8 +6,8 @@ from typing import Annotated
 
 import typer
 
-from api.crest.config.model import KINDS, json_schema
-from api.crest.config.validator import ConfigValidationError, validate_dir
+from crest.config.model import KINDS, json_schema
+from crest.config.validator import ConfigValidationError, validate_dir
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 
@@ -50,8 +50,8 @@ def schema(
 
 
 def _openapi_text() -> str:
-    from api.crest.main import create_app
-    from api.crest.settings import get_settings
+    from crest.main import create_app
+    from crest.settings import get_settings
 
     return json.dumps(create_app(get_settings()).openapi(), indent=2, ensure_ascii=False) + "\n"
 
@@ -105,9 +105,9 @@ def validate(dirs: Annotated[list[Path], typer.Argument(help="config directory(i
 @app.command()
 def migrate() -> None:
     """Upgrade the database (CREST_DATABASE_PATH) to the latest schema."""
-    from api.crest.db import make_engine
-    from api.crest.migrate import upgrade_to_head
-    from api.crest.settings import get_settings
+    from crest.db import make_engine
+    from crest.migrate import upgrade_to_head
+    from crest.settings import get_settings
 
     upgrade_to_head(make_engine(get_settings()))
     typer.echo("database at head")
@@ -116,9 +116,9 @@ def migrate() -> None:
 @app.command()
 def sync() -> None:
     """Migrate, validate the configured config and sync it into the database (as startup does)."""
-    from api.crest.bootstrap import boot
-    from api.crest.db import make_engine, make_session_factory
-    from api.crest.settings import get_settings
+    from crest.bootstrap import boot
+    from crest.db import make_engine, make_session_factory
+    from crest.settings import get_settings
 
     settings = get_settings()
     engine = make_engine(settings)

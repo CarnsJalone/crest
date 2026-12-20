@@ -10,10 +10,10 @@ from typing import Annotated
 from fastapi import APIRouter, Form, Query
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from api.crest.api.v1.deps import Config, Sessions, Stats
-from api.crest.models.enums import EventTypeCode, PrincipleScope, SessionEntry, SessionOutcome
-from api.crest.schemas.sessions import EventIn, SessionOut, SessionStart, SessionUpdate, SlipIn
-from api.crest.web import render
+from crest.api.v1.deps import Config, Sessions, Stats
+from crest.models.enums import EventTypeCode, PrincipleScope, SessionEntry, SessionOutcome
+from crest.schemas.sessions import EventIn, SessionOut, SessionStart, SessionUpdate, SlipIn
+from crest.web import render
 
 router = APIRouter(include_in_schema=False)
 Resp = HTMLResponse | RedirectResponse

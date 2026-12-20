@@ -4,9 +4,9 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from api.crest.main import create_app
-from api.crest.settings import Settings
-from api.tests.conftest import FakeClock
+from crest.main import create_app
+from crest.settings import Settings
+from tests.conftest import FakeClock
 
 V1 = "/api/v1"
 EXPECTED_PATHS = {
@@ -169,7 +169,7 @@ def test_committed_openapi_spec_is_current() -> None:
 
     from typer.testing import CliRunner
 
-    from api.crest.cli import app
+    from crest.cli import app
 
     spec = Path(__file__).resolve().parents[2] / "client" / "openapi.json"
     result = CliRunner().invoke(app, ["openapi", "--check", str(spec)])

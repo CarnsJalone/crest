@@ -2,12 +2,12 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from api.crest import models as m
-from api.crest.models.enums import SessionEntry, SessionOutcome
-from api.crest.schemas.sessions import EventIn, SessionStart, SessionUpdate, SlipIn
-from api.crest.services.errors import Conflict, Invalid, NotFound
-from api.crest.services.sessions import SessionService
-from api.tests.conftest import FakeClock
+from crest import models as m
+from crest.models.enums import SessionEntry, SessionOutcome
+from crest.schemas.sessions import EventIn, SessionStart, SessionUpdate, SlipIn
+from crest.services.errors import Conflict, Invalid, NotFound
+from crest.services.sessions import SessionService
+from tests.conftest import FakeClock
 
 CRAVING = SessionStart(entry=SessionEntry.CRAVING)
 

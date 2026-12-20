@@ -4,11 +4,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-import api.crest as crest
-from api.crest.main import create_app
-from api.crest.settings import Settings
-from api.crest.web import STATIC, icon_svg
-from api.tools import check_budget
+import crest as crest
+from crest.main import create_app
+from crest.settings import Settings
+from crest.web import STATIC, icon_svg
+from tools import check_budget
 
 SRC = Path(__file__).resolve().parent.parent
 CSS = (STATIC / "src/app.css").read_text()  # legacy Jinja UI; removed in phase 5
@@ -115,7 +115,7 @@ def test_vendored_assets_match_recorded_hashes() -> None:
 
 
 def test_font_preload_matches_the_css_url() -> None:
-    from api.crest.web import static_url
+    from crest.web import static_url
 
     assert static_url("fonts/inter-latin-wght.woff2") == "/static/fonts/inter-latin-wght.woff2"
     assert "../fonts/inter-latin-wght.woff2" in CSS
@@ -131,9 +131,9 @@ def test_component_tags_never_interpolate_attrs() -> None:
 
 
 def test_example_config_icons_are_all_vendored() -> None:
-    from api.crest.config.validator import validate_dir
-    from api.crest.web import _icons
-    from api.tests.conftest import EXAMPLE
+    from crest.config.validator import validate_dir
+    from crest.web import _icons
+    from tests.conftest import EXAMPLE
 
     b = validate_dir(EXAMPLE).bundle
     used = {i.icon for i in (*b.swells, *b.breaks) if i.icon}

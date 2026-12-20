@@ -11,8 +11,8 @@ from datetime import datetime
 from sqlalchemy import Boolean, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from api.crest.models.base import Base, UTCDateTime, str_enum, utcnow
-from api.crest.models.enums import ConfigSource, PrincipleScope
+from crest.models.base import Base, UTCDateTime, str_enum, utcnow
+from crest.models.enums import ConfigSource, PrincipleScope
 
 SLUG = String(64)
 

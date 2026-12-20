@@ -10,7 +10,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-import api.crest.models.base
+import crest.models.base
 
 revision: str = "0d81e81fda17"
 down_revision: str | None = None
@@ -27,7 +27,7 @@ def upgrade() -> None:
         sa.Column("description", sa.Text(), nullable=True),
         sa.Column("icon", sa.String(length=64), nullable=True),
         sa.Column("position", sa.Integer(), nullable=False),
-        sa.Column("archived_at", api.crest.models.base.UTCDateTime(), nullable=True),
+        sa.Column("archived_at", crest.models.base.UTCDateTime(), nullable=True),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_brk")),
     )
     op.create_table(
@@ -46,8 +46,8 @@ def upgrade() -> None:
             ),
             nullable=False,
         ),
-        sa.Column("loaded_at", api.crest.models.base.UTCDateTime(), nullable=False),
-        sa.Column("activated_at", api.crest.models.base.UTCDateTime(), nullable=False),
+        sa.Column("loaded_at", crest.models.base.UTCDateTime(), nullable=False),
+        sa.Column("activated_at", crest.models.base.UTCDateTime(), nullable=False),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_config_version")),
         sa.UniqueConstraint("sha256", name=op.f("uq_config_version_sha256")),
     )
@@ -81,7 +81,7 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("position", sa.Integer(), nullable=False),
-        sa.Column("archived_at", api.crest.models.base.UTCDateTime(), nullable=True),
+        sa.Column("archived_at", crest.models.base.UTCDateTime(), nullable=True),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_principle")),
     )
     op.create_table(
@@ -100,7 +100,7 @@ def upgrade() -> None:
         sa.Column("icon", sa.String(length=64), nullable=True),
         sa.Column("intensity_enabled", sa.Boolean(), nullable=False),
         sa.Column("position", sa.Integer(), nullable=False),
-        sa.Column("archived_at", api.crest.models.base.UTCDateTime(), nullable=True),
+        sa.Column("archived_at", crest.models.base.UTCDateTime(), nullable=True),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_swell")),
     )
     op.create_table(
@@ -163,8 +163,8 @@ def upgrade() -> None:
     op.create_table(
         "session",
         sa.Column("id", sa.String(length=36), nullable=False),
-        sa.Column("started_at", api.crest.models.base.UTCDateTime(), nullable=False),
-        sa.Column("ended_at", api.crest.models.base.UTCDateTime(), nullable=True),
+        sa.Column("started_at", crest.models.base.UTCDateTime(), nullable=False),
+        sa.Column("ended_at", crest.models.base.UTCDateTime(), nullable=True),
         sa.Column(
             "entry",
             sa.Enum(
@@ -252,7 +252,7 @@ def upgrade() -> None:
         "session_event",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("session_id", sa.String(length=36), nullable=False),
-        sa.Column("ts", api.crest.models.base.UTCDateTime(), nullable=False),
+        sa.Column("ts", crest.models.base.UTCDateTime(), nullable=False),
         sa.Column("event_type_id", sa.Integer(), nullable=False),
         sa.Column("swell_id", sa.String(length=64), nullable=True),
         sa.Column("break_id", sa.String(length=64), nullable=True),
@@ -290,7 +290,7 @@ def upgrade() -> None:
     op.create_table(
         "slip",
         sa.Column("session_id", sa.String(length=36), nullable=False),
-        sa.Column("ts", api.crest.models.base.UTCDateTime(), nullable=False),
+        sa.Column("ts", crest.models.base.UTCDateTime(), nullable=False),
         sa.Column("swell_id", sa.String(length=64), nullable=True),
         sa.Column("next_time_note", sa.Text(), nullable=True),
         sa.ForeignKeyConstraint(

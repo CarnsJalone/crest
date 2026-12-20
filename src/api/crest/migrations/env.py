@@ -3,10 +3,10 @@
 from alembic import context
 from sqlalchemy import Connection
 
-import api.crest.models  # noqa: F401  (registers every table on Base.metadata)
-from api.crest.db import make_engine
-from api.crest.models.base import Base
-from api.crest.settings import get_settings
+import crest.models  # noqa: F401  (registers every table on Base.metadata)
+from crest.db import make_engine
+from crest.models.base import Base
+from crest.settings import get_settings
 
 target_metadata = Base.metadata
 

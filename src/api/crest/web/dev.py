@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 
-from api.crest.web import render
+from crest.web import render
 
 router = APIRouter(prefix="/dev", include_in_schema=False)
 

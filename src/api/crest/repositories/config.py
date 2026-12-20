@@ -3,8 +3,8 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from api.crest import models as m
-from api.crest.models.enums import PrincipleScope
+from crest import models as m
+from crest.models.enums import PrincipleScope
 
 
 class ConfigRepo:

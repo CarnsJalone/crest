@@ -9,11 +9,11 @@ import yaml
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from api.crest.config.sync import sync_config
-from api.crest.config.validator import validate_dir
-from api.crest.db import make_engine, make_session_factory, session_scope
-from api.crest.migrate import upgrade_to_head
-from api.crest.settings import Settings
+from crest.config.sync import sync_config
+from crest.config.validator import validate_dir
+from crest.db import make_engine, make_session_factory, session_scope
+from crest.migrate import upgrade_to_head
+from crest.settings import Settings
 
 SRC = Path(__file__).resolve().parent.parent
 EXAMPLE = SRC / "examples" / "config"

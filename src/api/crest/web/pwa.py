@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse, Response
 
-from api.crest.web import STATIC, _version
+from crest.web import STATIC, _version
 
 router = APIRouter(include_in_schema=False)
 

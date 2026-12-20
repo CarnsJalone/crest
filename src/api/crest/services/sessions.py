@@ -10,11 +10,11 @@ from typing import Any
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
-from api.crest import models as m
-from api.crest.models.enums import EventTypeCode, SessionEntry, SessionOutcome
-from api.crest.repositories.config import ConfigRepo
-from api.crest.repositories.tracking import TrackingRepo
-from api.crest.schemas.sessions import (
+from crest import models as m
+from crest.models.enums import EventTypeCode, SessionEntry, SessionOutcome
+from crest.repositories.config import ConfigRepo
+from crest.repositories.tracking import TrackingRepo
+from crest.schemas.sessions import (
     EVENT_RULES,
     EventIn,
     EventOut,
@@ -24,8 +24,8 @@ from api.crest.schemas.sessions import (
     SessionUpdate,
     SlipIn,
 )
-from api.crest.services.config import ConfigService
-from api.crest.services.errors import Invalid, NotFound, SessionClosed, require
+from crest.services.config import ConfigService
+from crest.services.errors import Invalid, NotFound, SessionClosed, require
 
 
 def event_out(ev: m.SessionEvent) -> EventOut:

@@ -5,8 +5,8 @@ from datetime import datetime
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from api.crest import models as m
-from api.crest.models.enums import EventTypeCode, SessionEntry
+from crest import models as m
+from crest.models.enums import EventTypeCode, SessionEntry
 
 
 class StatsRepo:

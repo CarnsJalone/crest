@@ -9,20 +9,18 @@ import random
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from api.crest.api import health
-from api.crest.web import STATIC, pages, pwa
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import make_asgi_app
 
-from api.crest.api import v1
-from api.crest.bootstrap import ConfigNotFound, boot
-from api.crest.config.validator import ConfigValidationError
-from api.crest.db import make_engine, make_session_factory
-from api.crest.models.base import utcnow
-from api.crest.settings import Settings, get_settings
-from api.crest.web import spa
-from api.crest.web import dev as web_dev
+from crest.api import health, v1
+from crest.bootstrap import ConfigNotFound, boot
+from crest.config.validator import ConfigValidationError
+from crest.db import make_engine, make_session_factory
+from crest.models.base import utcnow
+from crest.settings import Settings, get_settings
+from crest.web import STATIC, pages, pwa, spa
+from crest.web import dev as web_dev
 
 log = logging.getLogger("crest")
 

@@ -3,8 +3,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from api.crest.api.v1.deps import Stats
-from api.crest.schemas.stats import (
+from crest.api.v1.deps import Stats
+from crest.schemas.stats import (
     Bucket,
     CrestOut,
     HeatmapOut,
@@ -14,7 +14,7 @@ from api.crest.schemas.stats import (
     SummaryOut,
     TrendOut,
 )
-from api.crest.services.stats import DateRange
+from crest.services.stats import DateRange
 
 router = APIRouter(prefix="/stats", tags=["stats"])
 

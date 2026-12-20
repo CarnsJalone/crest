@@ -3,11 +3,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from api.crest.bootstrap import ConfigNotFound
-from api.crest.config.validator import ConfigValidationError
-from api.crest.main import create_app
-from api.crest.settings import Settings
-from api.tests.conftest import patch
+from crest.bootstrap import ConfigNotFound
+from crest.config.validator import ConfigValidationError
+from crest.main import create_app
+from crest.settings import Settings
+from tests.conftest import patch
 
 
 def test_health_and_ready_after_startup(settings: Settings) -> None:

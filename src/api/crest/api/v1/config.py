@@ -2,9 +2,9 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Body, Query
 
-from api.crest.api.v1.deps import Config
-from api.crest.models.enums import PrincipleScope
-from api.crest.schemas.config import (
+from crest.api.v1.deps import Config
+from crest.models.enums import PrincipleScope
+from crest.schemas.config import (
     BreakDetail,
     GreetingOut,
     PrincipleOut,

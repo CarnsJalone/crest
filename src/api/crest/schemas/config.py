@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict
 
-from api.crest.models.enums import PrincipleScope
+from crest.models.enums import PrincipleScope
 
 
 class Orm(BaseModel):

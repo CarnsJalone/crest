@@ -3,12 +3,12 @@ from datetime import date
 import pytest
 from sqlalchemy.orm import Session
 
-from api.crest.models.enums import SessionEntry, SessionOutcome
-from api.crest.schemas.sessions import EventIn, SessionStart, SessionUpdate, SlipIn
-from api.crest.services.errors import Invalid
-from api.crest.services.sessions import SessionService
-from api.crest.services.stats import StatsService
-from api.tests.conftest import FakeClock
+from crest.models.enums import SessionEntry, SessionOutcome
+from crest.schemas.sessions import EventIn, SessionStart, SessionUpdate, SlipIn
+from crest.services.errors import Invalid
+from crest.services.sessions import SessionService
+from crest.services.stats import StatsService
+from tests.conftest import FakeClock
 
 CRAVING = SessionEntry.CRAVING
 

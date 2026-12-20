@@ -15,8 +15,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from api.crest.models.base import Base, UTCDateTime, str_enum, utcnow
-from api.crest.models.enums import SessionEntry, SessionOutcome
+from crest.models.base import Base, UTCDateTime, str_enum, utcnow
+from crest.models.enums import SessionEntry, SessionOutcome
 
 INTENSITY_CHECK = "BETWEEN 1 AND 10"
 
