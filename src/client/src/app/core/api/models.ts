@@ -1,0 +1,50 @@
+import type { components } from './schema';
+
+/** Friendly names for the generated OpenAPI types; the single place the schema is aliased. */
+type S = components['schemas'];
+
+export type Profile = S['ProfileOut'];
+export type Greeting = S['GreetingOut'];
+export type Swell = S['SwellOut'];
+export type SwellList = S['SwellsOut'];
+export type SwellDetail = S['SwellDetail'];
+export type Break = S['BreakOut'];
+export type BreakDetail = S['BreakDetail'];
+export type RandomPick = S['RandomPick'];
+export type Principle = S['PrincipleOut'];
+export type PrincipleScope = S['PrincipleScope'];
+
+export type Session = S['SessionOut'];
+export type OpenSession = S['OpenSessionOut'];
+export type SessionStart = S['SessionStart'];
+export type SessionUpdate = S['SessionUpdate'];
+export type SessionEvent = S['EventOut'];
+export type NewEvent = S['EventIn'];
+export type Slip = S['SlipIn'];
+
+export type Summary = S['SummaryOut'];
+export type RangeCounts = S['RangeCounts'];
+export type Trend = S['TrendOut'];
+export type TrendBucket = S['TrendBucket'];
+export type Outcomes = S['OutcomesOut'];
+export type Heatmap = S['HeatmapOut'];
+export type Hourly = S['HourlyOut'];
+export type Crest = S['CrestOut'];
+export type Rates = S['RatesOut'];
+export type ItemRate = S['ItemRate'];
+export type History = S['HistoryOut'];
+export type HistoryItem = S['HistoryItem'];
+
+export type Bucket = Trend['bucket'];
+
+/** Common stats query: inclusive ISO dates (`yyyy-mm-dd`); omitted = last 90 days. */
+export interface DateRangeQuery {
+  from?: string;
+  to?: string;
+}
+
+export interface HistoryQuery extends DateRangeQuery {
+  kind?: 'craving' | 'ok_checkin';
+  cursor?: string;
+  limit?: number;
+}

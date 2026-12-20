@@ -1,0 +1,46 @@
+/* Design tokens. tests/test_design.py checks contrast between these pairs in both themes. */
+/* tokens:light */
+:root {
+  --bg: #f4f9fa;
+  --surface: #ffffff;
+  --raised: #e8f2f4;
+  --ink: #0f2a35;
+  --muted: #4a6572;
+  --line: #cfdfe5;
+  --line-strong: #728f9b; /* control boundaries: 3:1 (WCAG 1.4.11) */
+  --primary: #0e7490;
+  --on-primary: #ffffff;
+  --primary-soft: #dcf0f4;
+  --on-primary-soft: #0b5468;
+  --sand: #f6e6c8;
+  --on-sand: #5a4112;
+  --coral: #b4533f;
+  --on-coral: #ffffff;
+  --coral-soft: #fbe6e0;
+  --on-coral-soft: #8a3a2b;
+  --focus: #0e7490;
+  color-scheme: light;
+}
+/* tokens:dark */
+[data-theme='dark'] {
+  --bg: #0b1a26;
+  --surface: #112434;
+  --raised: #173047;
+  --ink: #e6f1f5;
+  --muted: #9db6c2;
+  --line: #2a4760;
+  --line-strong: #64869b;
+  --primary: #5ed3e6;
+  --on-primary: #062530;
+  --primary-soft: #123a4a;
+  --on-primary-soft: #b9ecf4;
+  --sand: #e9c98b;
+  --on-sand: #2e2208;
+  --coral: #f0927e;
+  --on-coral: #2b0e08;
+  --coral-soft: #3a1f1c;
+  --on-coral-soft: #f6b9ab;
+  --focus: #5ed3e6;
+  color-scheme: dark;
+}
+/* /tokens */

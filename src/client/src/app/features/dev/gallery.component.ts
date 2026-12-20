@@ -1,0 +1,132 @@
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import type { Principle } from '../../core/api/models';
+import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
+import { BottomBarComponent } from '../../shared/ui/bottom-bar/bottom-bar.component';
+import { ButtonComponent } from '../../shared/ui/button/button.component';
+import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
+import { IconComponent } from '../../shared/ui/icon/icon.component';
+import { IntensityChipsComponent } from '../../shared/ui/intensity-chips/intensity-chips.component';
+import { OptionCardComponent } from '../../shared/ui/option-card/option-card.component';
+import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
+import { PrinciplesDeckComponent } from '../../shared/ui/principles-deck/principles-deck.component';
+import { RandomizerComponent } from '../../shared/ui/randomizer/randomizer.component';
+import { SheetComponent } from '../../shared/ui/sheet/sheet.component';
+import { StatComponent } from '../../shared/ui/stat/stat.component';
+import { TextFieldComponent } from '../../shared/ui/text-field/text-field.component';
+import { ThemeToggleComponent } from '../../shared/ui/theme-toggle/theme-toggle.component';
+import { TypedTextComponent } from '../../shared/ui/typed-text/typed-text.component';
+
+const PRINCIPLES: Principle[] = [
+  {
+    id: 'urges-pass',
+    name: 'Urges pass',
+    description: 'Every wave rises, crests and falls.',
+    scope: 'global',
+  },
+  { id: 'kind', name: 'Be kind to yourself', description: null, scope: 'global' },
+];
+
+/**
+ * Dev-only gallery of every shared/ui component. gallery.component.spec.ts fails if a component
+ * under shared/ui is missing from this template.
+ */
+@Component({
+  selector: 'crest-gallery',
+  imports: [
+    BackLinkComponent,
+    BottomBarComponent,
+    ButtonComponent,
+    EmptyStateComponent,
+    IconComponent,
+    IntensityChipsComponent,
+    OptionCardComponent,
+    PageTitleComponent,
+    PrinciplesDeckComponent,
+    RandomizerComponent,
+    SheetComponent,
+    StatComponent,
+    TextFieldComponent,
+    ThemeToggleComponent,
+    TypedTextComponent,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <crest-page-title>Component gallery</crest-page-title>
+    <p class="text-muted">Dev only. Toggle the theme to check both.</p>
+
+    <section class="flex flex-col gap-3">
+      <h2 class="text-xl">Button, icon, theme toggle</h2>
+      <div class="flex flex-wrap items-center gap-3">
+        <button crest-button>Primary</button>
+        <button crest-button variant="secondary" icon="shuffle">Secondary</button>
+        <button crest-button variant="ghost">Ghost</button>
+        <button crest-button variant="slip" icon="life-buoy">I slipped</button>
+        <button crest-button disabled>Disabled</button>
+        <crest-icon name="waves" label="Waves" />
+        <crest-icon name="unknown-name" />
+        <crest-theme-toggle />
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-3">
+      <h2 class="text-xl">Option card, back link</h2>
+      <crest-back-link to="/" label="Back home" />
+      <button
+        crest-option-card
+        heading="Bored and restless"
+        detail="Nothing to do, and the urge fills the gap."
+        icon="hourglass"
+      ></button>
+      <button
+        crest-option-card
+        heading="A very long title that has to wrap onto several lines instead of being cut off at the edge"
+      ></button>
+    </section>
+
+    <section class="flex flex-col gap-3">
+      <h2 class="text-xl">Stat, empty state</h2>
+      <crest-stat [value]="12" label="waves ridden" />
+      <crest-stat [value]="3" label="this week" tone="plain" />
+      <crest-empty-state />
+    </section>
+
+    <section class="flex flex-col gap-3">
+      <h2 class="text-xl">Intensity chips, text field</h2>
+      <crest-intensity-chips [(value)]="intensity" />
+      <p class="text-muted">Chosen: {{ intensity() ?? 'nothing' }}</p>
+      <crest-text-field
+        label="What might help next time?"
+        hint="Only you see this."
+        [(value)]="note"
+      />
+    </section>
+
+    <section class="flex flex-col gap-3">
+      <h2 class="text-xl">Typed text, randomizer</h2>
+      <p class="font-serif text-2xl"><crest-typed-text text="Settle in for a moment." /></p>
+      <crest-randomizer [items]="items" />
+    </section>
+
+    <section class="flex flex-col gap-3">
+      <h2 class="text-xl">Sheet, principles deck</h2>
+      <button crest-button variant="secondary" (click)="why.open()">Remember why</button>
+      <crest-sheet heading="Remember why" #why>
+        <crest-principles-deck [principles]="principles" />
+      </crest-sheet>
+    </section>
+
+    <crest-bottom-bar>
+      <button crest-button [full]="true">Bottom bar action</button>
+    </crest-bottom-bar>
+  `,
+})
+export class GalleryComponent {
+  protected readonly intensity = signal<number | null>(null);
+  protected readonly note = signal('');
+  protected readonly principles = PRINCIPLES;
+  protected readonly items = [
+    { id: 'walk', title: 'Take a short walk' },
+    { id: 'water', title: 'Drink cold water' },
+    { id: 'call', title: 'Call a friend' },
+  ];
+}

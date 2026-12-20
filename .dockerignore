@@ -1,0 +1,38 @@
+# Build context is the repo root. Never bake secrets, personal config or local state into the image.
+# NOTE: `COPY` ignores .gitignore; only this file keeps things out.
+**/.env
+**/.env.*
+/config/
+/src/config/
+/src/api/config/
+**/*.local.json
+/src/api/data/
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/.venv/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/.ruff_cache/
+
+# Local-only docs and plans.
+/.rnd/
+/PLAN.md
+/PROMPT.md
+
+# Rebuilt inside the image; never ship a stale local copy.
+**/node_modules/
+/src/client/.angular/
+/src/client/dist/
+/src/api/crest/spa/
+/src/api/crest/static/dist/
+/src/api/.tools/
+
+# Dev-only.
+.git/
+.vscode/
+/src/api/tests/
+/Dockerfile
+/.dockerignore
+**/.gitignore

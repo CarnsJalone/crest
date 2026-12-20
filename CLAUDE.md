@@ -13,7 +13,7 @@ It is the only `CLAUDE.md` for this repo. It sets the broad architectural direct
 - **Keep every change source-controlled**, except personal data, which never enters git.
 - **Privacy:** committed files (code, docs, examples, tests, commit messages) never contain the user's
   name, the specific habit, the production hostname/domain, or any line from the personal config, not
-  even paraphrased. Those live only in `src/config/` (gitignored at the root and in `src/`,
+  even paraphrased. Those live only in `src/api/config/` (gitignored at the root and in `src/api/`,
   and dockerignored). Write example content from scratch. Run `python3 scripts/privacy_check.py` after staging, before every commit.
 - Never deploy anything without asking.
 
@@ -24,23 +24,24 @@ requirement. Design: [PLAN.md](PLAN.md). Brief: [PROMPT.md](PROMPT.md) (wins on 
 Status and commands: [README.md](README.md).
 
 ## Architecture direction
-- API-first: HTML routes, `/api/v1` and (later) MCP are thin adapters over one service layer in
-  `src/crest/services/`. No HTTP calls from the app to itself; no business logic in routes or templates.
+- API-first: `/api/v1` and (later) MCP are thin adapters over one service layer in
+  `src/api/crest/services/`. No HTTP calls from the app to itself; no business logic in routes.
 - The config directory is the source of truth: `crest.yaml` plus one YAML file per **swell** (what
   makes a wave rise), **break** (one thing that helps) and **principle** (an idea to keep in mind);
   swell -> breaks -> principles. Validated by `crest/config/` against the generated
-  `src/schema/*.schema.json`, synced into SQLite at startup (upsert by id, archive, never delete;
+  `src/api/schema/*.schema.json`, synced into SQLite at startup (upsert by id, archive, never delete;
   links stored per config version). Regenerate schemas after changing `crest/config/model.py`; a
   test fails on drift. Layout and fields: README "The config".
 - SQLite + SQLAlchemy 2 + Alembic. Migrations run at startup. One instance only.
 - Layers: `repositories/` (SQL, return None) → `services/` (logic; each write method is one
   commit; raise `services.errors`) → `api/v1` (thin routes; errors map to 404/409/422). Services
   take `now`/`rng`; the app keeps them on `app.state` so tests can swap them.
-- UI: JinjaX components in `src/crest/components/` (pages in `templates/`). Pass Python values as
-  `:attr="expr"`; on component tags write Alpine bindings as `x-bind:x` / `@click`. Style only with
-  the semantic token utilities (`bg-surface`, `text-ink`, ...); tokens live in
-  `static/src/app.css` and `tests/test_design.py` enforces contrast. Every component appears in the
-  `/dev/components` gallery (a test checks). CSS+JS first load stays under 100 KB gz (`tools/check_budget.py`).
+- UI: an Angular SPA in `src/client/` (decided 2026-12-20; replaces JinjaX/htmx/Alpine during M6, spec
+  `.rnd/04`). It talks only to `/api/v1`, using types generated from OpenAPI (`crest openapi` → `src/client/openapi.json` → `npm run api:types`; both are drift-checked). Signals, standalone,
+  OnPush, zoneless; feature stores and presentational `shared/ui` components; Chart.js only in the lazy
+  reports chunk. The prod build is served by FastAPI from `src/api/crest/spa/`, so there is one image. Style only with
+  the semantic token utilities (`bg-surface`, `text-ink`, ...); `tests/test_design.py` enforces contrast.
+  Every UI component appears in the dev gallery. The initial CSS+JS stays under 100 KB gz (`src/api/tools/check_budget.py`).
 - Build in milestone order (PLAN.md §9) and stop after each milestone with a short demo note.
 
 ## Repo facts
@@ -48,6 +49,7 @@ Status and commands: [README.md](README.md).
   plan was dropped before anything was deployed. Hosting, login (the app has none) and production
   config storage are open (PLAN.md §10).
 - PLAN.md, PROMPT.md and `.rnd/` (design briefs and implementation plans) are local-only
-  (gitignored by the user's choice); they exist in the working copy but not on GitHub. Real name/email as commit author is fine; the privacy rule is about content.
-- Tooling: uv (pinned Python 3.12) from `src/`. A copied `.venv` won't run on another machine;
-  recreate it with `uv sync`.
+  (gitignored by the user's choice); they exist in the working copy but not on GitHub. `.rnd/NN.*.md` are numbered; the highest-numbered plan is the current spec. Real name/email as commit author is fine; the privacy rule is about content.
+- Tooling: uv (pinned Python 3.12) from `src/api/`; Node 22+ and npm from `src/client/`. A copied `.venv` or
+  `node_modules` won't run on another machine; recreate with `uv sync` / `npm ci`. The Dockerfile is at
+  the repo root and builds from the root (it compiles the Angular app first).

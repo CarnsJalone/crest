@@ -1,0 +1,83 @@
+from datetime import date
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Response, status
+
+from api.crest.api.v1.deps import Sessions, Stats
+from api.crest.models.enums import SessionEntry
+from api.crest.schemas.sessions import (
+    EventIn,
+    EventOut,
+    OpenSessionOut,
+    SessionOut,
+    SessionStart,
+    SessionUpdate,
+    SlipIn,
+)
+from api.crest.schemas.stats import HistoryOut
+
+router = APIRouter(tags=["sessions"])
+CREATED = status.HTTP_201_CREATED
+
+
+@router.post("/sessions", response_model=SessionOut, status_code=CREATED)
+def start_session(data: SessionStart, svc: Sessions) -> SessionOut:
+    """Start a check-in (closed at once, outcome `ok`) or a craving session.
+
+    Any other open real session is marked `abandoned`.
+    """
+    return svc.start(data)
+
+
+@router.get("/sessions", response_model=HistoryOut)
+def list_sessions(
+    svc: Stats,
+    from_: Annotated[date | None, Query(alias="from")] = None,
+    to: date | None = None,
+    kind: SessionEntry | None = None,
+    cursor: Annotated[str | None, Query(max_length=100)] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> HistoryOut:
+    """History, newest first. Pass the previous `next_cursor` as `cursor` for the next page."""
+    return svc.history(start=from_, end=to, kind=kind, cursor=cursor, limit=limit)
+
+
+@router.get("/sessions/open", response_model=OpenSessionOut)
+def get_open_session(svc: Sessions) -> OpenSessionOut:
+    return svc.open()
+
+
+@router.get("/sessions/{session_id}", response_model=SessionOut)
+def get_session(session_id: str, svc: Sessions) -> SessionOut:
+    return svc.get(session_id)
+
+
+@router.patch("/sessions/{session_id}", response_model=SessionOut)
+def update_session(session_id: str, data: SessionUpdate, svc: Sessions) -> SessionOut:
+    """Choose the swell, rate intensity, and/or close with an outcome."""
+    return svc.update(session_id, data)
+
+
+@router.post(
+    "/sessions/{session_id}/events",
+    response_model=EventOut | None,
+    status_code=CREATED,
+    responses={200: {"description": "Skipped a repeat (`once`): the body is null"}},
+)
+def add_event(session_id: str, data: EventIn, svc: Sessions, response: Response) -> EventOut | None:
+    """Record an event: 201 with the event, or 200 with `null` when `once` skipped a repeat."""
+    ev = svc.add_event(session_id, data)
+    if ev is None:
+        response.status_code = status.HTTP_200_OK
+    return ev
+
+
+@router.post("/sessions/{session_id}/slip", response_model=SessionOut, status_code=CREATED)
+def log_slip(session_id: str, data: SlipIn, svc: Sessions) -> SessionOut:
+    return svc.slip(session_id, data)
+
+
+@router.post("/slips", response_model=SessionOut, status_code=CREATED)
+def log_slip_without_session(data: SlipIn, svc: Sessions) -> SessionOut:
+    """Log "I slipped" from anywhere: on the open craving session, or on a new one."""
+    return svc.slip(None, data)

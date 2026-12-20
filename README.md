@@ -12,7 +12,8 @@ Get over the crest of a craving, and track every wave. Design: [PLAN.md](PLAN.md
 | M3 repositories, services + API v1 (`/api/v1`, OpenAPI at `/api/docs`) | done |
 | M4 design system + JinjaX components (gallery at `/dev/components`, dev only) | done |
 | M5 core UI (swell → breaks → principles → close-out, slip path, PWA, mobile test matrix) | built; validation pending |
-| M6–M9 (insights, editor, deploy, MCP) | not started |
+| M6 Angular SPA replaces the Jinja UI, plus reports (spec `.rnd/04`) | phase 1 API done; phase 2 scaffold built (`src/client/`, served by FastAPI); flow, reports and Jinja removal to come |
+| M7–M9 (editor, deploy, MCP) | not started |
 
 CI is not set up yet (planned with deploy, M8). Hosting, login and production config storage are open
 decisions: [PLAN.md §10](PLAN.md).
@@ -20,15 +21,31 @@ decisions: [PLAN.md §10](PLAN.md).
 ## Local development
 
 ```bash
-cd src
+cd src/api
 uv sync                               # needs uv; it fetches Python 3.12 itself. Never copy a .venv between machines
 cp .env.example .env                  # optional; defaults work
 # put your personal config in config/ (gitignored + dockerignored); else dev uses examples/config
 uv run crest validate config
-uv run python tools/tailwind.py build   # CSS (pinned Tailwind CLI, downloaded once to .tools/); `watch` while editing
+uv run python tools/tailwind.py build   # legacy Jinja UI CSS (goes away with it)
 uv run uvicorn crest.main:create_app --factory --reload
 # http://127.0.0.1:8000/ready, /api/docs
 ```
+
+The web app is an Angular SPA in `src/client/` (Node 22+, `.nvmrc`). It only talks to `/api/v1`.
+
+```bash
+cd src/client   # from the repo root
+npm ci
+npm start            # ng serve on :4200, proxies /api to the API on :8000
+npm run build        # production build -> src/api/crest/spa (FastAPI serves it; one deployable)
+npm run lint && npm test
+# After changing an API route or schema:
+(cd ../api && uv run crest openapi --write ../client/openapi.json) && npm run api:types
+```
+
+`crest openapi --check ../client/openapi.json` (and a test) fails if the committed spec is stale;
+`npm run api:check` fails if the generated TypeScript types are stale. First-load budget (gzipped
+CSS+JS of the build): `uv run python tools/check_budget.py`.
 
 Checks (all must pass before a milestone is done):
 
@@ -56,8 +73,8 @@ config/                      # CREST_CONFIG_DIR (default: config/). Personal: ne
   principles/  10.urges-pass.principle.yaml
 ```
 
-A complete, generic example lives in [src/examples/config/](src/examples/config). Copy it to
-`src/config/` and rewrite the words. If `config/` has no `crest.yaml`, dev and test fall back to the
+A complete, generic example lives in [src/api/examples/config/](src/api/examples/config). Copy it to
+`src/api/config/` and rewrite the words. If `config/` has no `crest.yaml`, dev and test fall back to the
 example; prod (`CREST_ENV=prod`) refuses to start instead.
 
 **Files.** `[N.]name.<kind>.yaml` inside the matching folder. The optional number sets display order
@@ -131,17 +148,18 @@ Migrations run automatically at startup (`crest migrate` runs them by hand).
 ## Image
 
 ```bash
-docker build -t crest:$(grep -m1 '^version' src/pyproject.toml | cut -d'"' -f2) src
+docker build -t crest:$(grep -m1 '^version' src/api/pyproject.toml | cut -d'"' -f2) .   # context = repo root
 ```
 
-The build fails if a schema is stale or the example config is invalid. The image never contains the
+The build compiles the Angular app first. It fails if the API types, a schema or the example config
+is stale or invalid, or the first-load budget is exceeded. The image never contains the
 personal config: mount the folder read-only at `/config` and a persistent volume at `/data`. In prod
 (`CREST_ENV=prod`, the image default) a missing or invalid config stops startup.
 
 ## Privacy: what never goes in git
 
-The personal config (`src/config/`) holds the user's name, the habit and personal lines. It is
-gitignored (root and `src/`) and dockerignored. Only `src/config/` is ignored: `src/examples/config/`
+The personal config (`src/api/config/`) holds the user's name, the habit and personal lines. It is
+gitignored (root and `src/api/`) and dockerignored. Only `src/api/config/` is ignored: `src/api/examples/config/`
 and the `crest/config/` package are ordinary tracked code. Code, docs, examples and tests stay generic: write new
 wording for examples rather than paraphrasing personal lines.
 
@@ -151,8 +169,8 @@ Before every commit, stage everything, then run:
 python3 scripts/privacy_check.py
 ```
 
-It reads every file under `src/config/` (and an optional,
-also-ignored `src/config/denylist.txt`, one term per line, for words the config doesn't contain such
+It reads every file under `src/api/config/` (and an optional,
+also-ignored `src/api/config/denylist.txt`, one term per line, for words the config doesn't contain such
 as the habit, hostname or username) and fails if any **staged content** contains the name, timezone
 or its city, a capitalised name from the config, a personal value, or a 4-word run from one (also
 across line breaks). It also fails if a

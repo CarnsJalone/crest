@@ -1,0 +1,4 @@
+openapi.json
+src/app/core/api/schema.d.ts
+.angular
+node_modules

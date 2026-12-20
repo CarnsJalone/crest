@@ -1,6 +1,6 @@
 # Personal data is NEVER committed: the personal config (names, habit, your own lines), local
-# databases, env files. src/.gitignore repeats these; this root copy catches files placed elsewhere.
-/src/config/
+# databases, env files. src/api/.gitignore repeats these; this root copy catches files placed elsewhere.
+/src/api/config/
 /config/
 *.local.json
 .env
@@ -8,6 +8,11 @@ data/
 *.db
 *.db-wal
 *.db-shm
+
+# Built web app (client/ writes it; the image rebuilds it)
+/src/api/crest/spa/
+/src/client/node_modules/
+/src/client/.angular/
 
 # Tooling state
 .venv/

@@ -1,0 +1,34 @@
+/** The API's single error body: a message for logs, a stable `code` for branching. */
+export type ApiErrorCode =
+  | 'not_found'
+  | 'session_closed'
+  | 'invalid'
+  | 'conflict'
+  | 'method_not_allowed'
+  | 'error'
+  | 'network';
+
+const WARM: Record<ApiErrorCode, string> = {
+  not_found: "We couldn't find that.",
+  method_not_allowed: "That isn't something this page can do.",
+  session_closed: "That step already happened. Let's pick up from here.",
+  conflict: "That step already happened or didn't fit. Let's start fresh.",
+  invalid: "That step already happened or didn't fit. Let's start fresh.",
+  error: 'Something went wrong on our side. Please try again.',
+  network: "We couldn't reach the app. Check your connection and try again.",
+};
+
+/** What the UI sees instead of an HttpErrorResponse. `message` is always safe to display. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: ApiErrorCode,
+  ) {
+    super(WARM[code]);
+    this.name = 'ApiError';
+  }
+
+  is(...codes: ApiErrorCode[]): boolean {
+    return codes.includes(this.code);
+  }
+}

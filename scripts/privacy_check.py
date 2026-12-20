@@ -2,12 +2,12 @@
 """Fail if anything staged for commit leaks personal data.
 
 The forbidden terms are read at run time from files that are never committed:
-  - src/config/**             your personal config (every .yaml/.yml/.json file in it): the
+  - src/api/config/**           your personal config (every .yaml/.yml/.json file in it): the
                               profile name, timezone and its city; names of people and places
                               (capitalised words that never appear in lowercase); every value
                               (>= 12 chars); and every 4-word run, to catch verbatim and lightly
                               trimmed copies, also when wrapped across lines
-  - src/config/denylist.txt   optional, one term per line (e.g. the habit, the hostname, the
+  - src/api/config/denylist.txt   optional, one term per line (e.g. the habit, the hostname, the
                               username); case-insensitive; '#' starts a comment
 So this script itself contains nothing personal.
 
@@ -32,10 +32,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CONFIG = ROOT / "src/config"
-DENYLIST = ROOT / "src/config/denylist.txt"
+CONFIG = ROOT / "src/api/config"
+DENYLIST = ROOT / "src/api/config/denylist.txt"
 FORBIDDEN_PATH = re.compile(
-    r"^src/config/|^config/|(^|/)data/|(^|/)\.env$|\.db(-wal|-shm)?$"
+    r"^src/api/config/|^src/config/|^config/|(^|/)data/|(^|/)\.env$|\.db(-wal|-shm)?$"
 )
 WORD = re.compile(r"[^\W_]+")  # letters/digits only: apostrophes and _ split, so "name's" matches
 # Generic words that personal lines may capitalise but that reveal nothing (the HALT checklist).
