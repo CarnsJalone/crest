@@ -80,7 +80,7 @@ def test_checkin(web: TestClient) -> None:
 
 def test_full_craving_journey(web: TestClient, clock: FakeClock) -> None:
     sid = _sid(web.post("/wave", data={"intensity": "7"}).headers["location"])
-    assert "What's going on?" in web.get(f"/s/{sid}").text
+    assert "What's stirring it up?" in web.get(f"/s/{sid}").text
 
     r = web.post(f"/s/{sid}/trigger", data={"node_id": "strong-urge"})
     assert r.headers["location"] == f"/s/{sid}/n/strong-urge"

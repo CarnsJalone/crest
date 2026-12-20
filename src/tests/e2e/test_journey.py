@@ -144,7 +144,7 @@ def test_journey(browser: Any, base_url: str, shots: Path, device: str, theme: s
     _check(page, shots, tag, "2-wave")
     page.get_by_role("button", name="Continue").click()
 
-    expect(page.get_by_role("heading", name="What's going on?")).to_be_visible()
+    expect(page.get_by_role("heading", name="What's stirring it up?")).to_be_visible()
     _check(page, shots, tag, "3-triggers")
     page.get_by_role("button", name="A strong urge just showed up").click()
 
