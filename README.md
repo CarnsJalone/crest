@@ -9,7 +9,7 @@ Get over the crest of a craving, and track every wave. Design: [PLAN.md](PLAN.md
 | M0 skeleton (settings, app factory, `/health` `/ready` `/metrics`, Dockerfile, lint/type/test) | done |
 | M1 data layer (SQLAlchemy models, Alembic baseline, SQLite pragmas) | done |
 | M2 flow (Pydantic model → `schema/flow.schema.json`, validator, sync, `crest` CLI, example flow) | done |
-| M3 repositories, services + API v1 | next |
+| M3 repositories, services + API v1 (`/api/v1`, OpenAPI at `/api/docs`) | done |
 | M4–M9 (components, core UI, insights, editor, deploy, MCP) | not started |
 
 CI is not set up yet (planned with deploy, M8). Hosting, login and production flow storage are open

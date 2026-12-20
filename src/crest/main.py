@@ -5,16 +5,18 @@ build their own app with their own settings.
 """
 
 import logging
+import random
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from prometheus_client import make_asgi_app
 
-from crest.api import health
+from crest.api import health, v1
 from crest.bootstrap import FlowNotFound, boot
 from crest.db import make_engine, make_session_factory
 from crest.flow.validator import FlowValidationError
+from crest.models.base import utcnow
 from crest.settings import Settings, get_settings
 
 log = logging.getLogger("crest")
@@ -56,7 +58,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.session_factory = factory
     app.state.ready = False
+    app.state.clock = utcnow  # tests swap these for deterministic time / random picks
+    app.state.rng = random.Random()
 
     app.include_router(health.router)
+    v1.install(app)
     app.mount("/metrics", make_asgi_app())
     return app

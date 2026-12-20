@@ -30,6 +30,9 @@ Status and commands: [README.md](README.md).
   `src/schema/flow.schema.json`, synced into SQLite at startup (upsert by slug, archive, never delete).
   Regenerate the schema after changing `crest/flow/model.py`; a test fails on drift.
 - SQLite + SQLAlchemy 2 + Alembic. Migrations run at startup. One instance only.
+- Layers: `repositories/` (SQL, return None) → `services/` (logic; each write method is one
+  commit; raise `services.errors`) → `api/v1` (thin routes; errors map to 404/409/422). Services
+  take `now`/`rng`; the app keeps them on `app.state` so tests can swap them.
 - Build in milestone order (PLAN.md §9) and stop after each milestone with a short demo note.
 
 ## Repo facts
