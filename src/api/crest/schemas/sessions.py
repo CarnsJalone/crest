@@ -3,7 +3,14 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from crest.models.enums import BreakResult, BreakType, EventTypeCode, SessionEntry, SessionOutcome
+from crest.models.enums import (
+    BreakResult,
+    BreakType,
+    CheckBackReason,
+    EventTypeCode,
+    SessionEntry,
+    SessionOutcome,
+)
 from crest.schemas.config import Orm
 
 Intensity = Annotated[int, Field(ge=1, le=10)]
@@ -93,3 +100,21 @@ EVENT_RULES: dict[EventTypeCode, tuple[type[BaseModel] | None, str]] = {
     EventTypeCode.RANDOM_PICK: (_RandomPick, "break_id"),
     EventTypeCode.PRINCIPLE_VIEWED: (None, "principle_id"),
 }
+
+
+MAX_SNOOZES = 3
+
+
+class CheckBackOut(BaseModel):
+    id: str
+    session_id: str
+    reason: CheckBackReason
+    break_id: str | None
+    due_at: datetime
+    snoozes: int
+    can_snooze: bool
+    url: str  # where answering it happens, inside the app
+
+
+class SnoozeIn(BaseModel):
+    minutes: Literal[3, 5, 10] = 5

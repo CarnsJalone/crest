@@ -1,12 +1,5 @@
-import { inject, isDevMode } from '@angular/core';
-import { Router } from '@angular/router';
-import type { RedirectFunction, Routes } from '@angular/router';
-
-/** Redirect an old URL, keeping its query string (a string `redirectTo` drops it). */
-const moved =
-  (to: (params: Record<string, string>) => string): RedirectFunction =>
-  ({ params, queryParams }) =>
-    inject(Router).createUrlTree([to(params)], { queryParams });
+import { isDevMode } from '@angular/core';
+import type { Routes } from '@angular/router';
 
 const dev: Routes = isDevMode()
   ? [
@@ -41,12 +34,9 @@ export const routes: Routes = [
           import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),
       },
       // Shape moved under Settings; keep old links and bookmarks working.
-      { path: 'shape', pathMatch: 'full', redirectTo: moved(() => '/settings/shape') },
-      { path: 'shape/map', redirectTo: moved(() => '/settings/shape/map') },
-      {
-        path: 'shape/:kind/:id',
-        redirectTo: moved((p) => `/settings/shape/${p['kind']}/${p['id']}`),
-      },
+      { path: 'shape', pathMatch: 'full', redirectTo: '/settings/shape' },
+      { path: 'shape/map', redirectTo: '/settings/shape/map' },
+      { path: 'shape/:kind/:id', redirectTo: '/settings/shape/:kind/:id' },
       ...dev,
     ],
   },

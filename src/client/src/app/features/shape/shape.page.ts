@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { ApiClient } from '../../core/api/api-client';
+import { ShapeApi } from './shape-api';
 import type { ShapeItem, ShapeKind } from '../../core/api/models';
 import { PAGE_WIDE } from '../../shared/page';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
@@ -244,7 +244,7 @@ const SECTIONS: readonly Section[] = [
 })
 export class ShapePage {
   protected readonly store = inject(ShapeStore);
-  private readonly api = inject(ApiClient);
+  private readonly api = inject(ShapeApi);
   protected readonly overview = this.store.overview;
   protected readonly sections = SECTIONS;
   protected readonly split = splitStep;

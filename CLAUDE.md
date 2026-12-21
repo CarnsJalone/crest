@@ -48,7 +48,10 @@ Status and commands: [README.md](README.md).
   OnPush, zoneless; feature stores and presentational `shared/ui` components; Chart.js only in the lazy
   reports chunk. The prod build is served by FastAPI from `src/api/crest/spa/`, so there is one image. Style only with
   the semantic token utilities (`bg-surface`, `text-ink`, ...); `tests/test_design.py` enforces contrast.
-  Every UI component appears in the dev gallery. The initial CSS+JS stays under 100 KB gz (`src/api/tools/check_budget.py`; ~98 KB now, so watch main-bundle growth). Route-level stores read route params from the guard, not at construction. e2e (`src/api/tests/e2e`) needs `npm run build` first.
+  Every UI component appears in the dev gallery. The initial CSS+JS stays under 100 KB gz (`src/api/tools/check_budget.py`; it is effectively full now, so new features load as lazy chunks, e.g. the check-back prompt mounts itself after first paint). Route-level stores read route params from the guard, not at construction. e2e (`src/api/tests/e2e`) needs `npm run build` first.
+- Break types are a strategy: `crest/breaks/` on the API, `features/wave/breaks/` in the app (one
+  view per `BreakType`). Check-backs ("how did it go?") are server-owned rows; every channel that
+  asks reads them. Spec: `.rnd/07`.
 - Build in milestone order (PLAN.md §9) and stop after each milestone with a short demo note.
 
 ## Repo facts

@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from crest import models as m
-from crest.models.enums import EventTypeCode
+from crest.models.enums import CheckBackReason, CheckBackStatus, EventTypeCode
 
 
 class TrackingRepo:
@@ -68,3 +68,39 @@ class TrackingRepo:
 
     def slip(self, session_id: str) -> m.Slip | None:
         return self.s.get(m.Slip, session_id)
+
+    # ---- check-backs ---------------------------------------------------------------------------
+
+    def get_check_back(self, check_back_id: str) -> m.CheckBack | None:
+        return self.s.get(m.CheckBack, check_back_id)
+
+    def pending_check_backs(
+        self, *, session_id: str | None = None, reason: CheckBackReason | None = None
+    ) -> list[m.CheckBack]:
+        """Pending ones on open, real sessions, soonest first."""
+        q = (
+            select(m.CheckBack)
+            .join(m.UrgeSession, m.UrgeSession.id == m.CheckBack.session_id)
+            .where(
+                m.CheckBack.status == CheckBackStatus.PENDING,
+                m.UrgeSession.outcome.is_(None),
+                m.UrgeSession.is_test.is_(False),
+            )
+            .order_by(m.CheckBack.due_at, m.CheckBack.created_at)
+        )
+        if session_id is not None:
+            q = q.where(m.CheckBack.session_id == session_id)
+        if reason is not None:
+            q = q.where(m.CheckBack.reason == reason)
+        return list(self.s.scalars(q))
+
+    def open_check_backs(self, session_id: str) -> list[m.CheckBack]:
+        """Every unresolved one on a session (pending or already dispatched)."""
+        return list(
+            self.s.scalars(
+                select(m.CheckBack).where(
+                    m.CheckBack.session_id == session_id,
+                    m.CheckBack.status.in_([CheckBackStatus.PENDING, CheckBackStatus.DISPATCHED]),
+                )
+            )
+        )

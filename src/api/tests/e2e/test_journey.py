@@ -739,3 +739,36 @@ def test_a_timed_break_counts_down_and_asks_how_it_went(
     page.get_by_role("button", name="I'm back").click()
     expect(page.get_by_role("heading", name="How's the wave now?")).to_be_visible()
     ctx.close()
+
+
+@pytest.mark.e2e
+def test_a_wave_left_open_asks_how_it_went_wherever_you_are(
+    browser: Any, base_url: str, shots: Path
+) -> None:
+    ctx = _context(browser, "desktop-1366", "light")
+    page = ctx.new_page()
+    expect = sync_api.expect
+    api = f"{base_url}/api/v1"
+    sid = ctx.request.post(f"{api}/sessions", data={"entry": "craving"}).json()["id"]
+    ctx.request.patch(f"{api}/sessions/{sid}", data={"swell_id": "bored"})
+
+    page.clock.install()  # time is ours: the check-back is due in 20 minutes
+    page.goto(f"{base_url}/reports")
+    asked: list[str] = []
+    page.on("response", lambda r: asked.append(r.url) if r.url.endswith("/pending") else None)
+    for _ in range(40):  # the prompt mounts itself shortly after the first paint
+        if asked:
+            break
+        page.clock.run_for(500)
+        page.wait_for_timeout(100)
+    assert asked, "the check-back prompt never loaded"
+    expect(page.get_by_role("region", name="How's the water?")).to_have_count(0)
+
+    page.clock.fast_forward(21 * 60 * 1000)
+    card = page.get_by_role("region", name="How's the water?")
+    expect(card).to_be_visible()
+    _check(page, shots, "check-back", "1-card")
+
+    card.get_by_role("button", name="I rode it out").click()
+    expect(page.get_by_role("heading", name="You rode it out.")).to_be_visible()
+    ctx.close()

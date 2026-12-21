@@ -4,2318 +4,2499 @@
  */
 
 export interface paths {
-  '/health': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health */
+        get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Health */
-    get: operations['health_health_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/ready': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ready */
+        get: operations["ready_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Ready */
-    get: operations['ready_ready_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/profile': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profile */
+        get: operations["profile_api_v1_profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Profile */
-    get: operations['profile_api_v1_profile_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/greeting': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/greeting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Greeting */
+        get: operations["greeting_api_v1_greeting_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Greeting */
-    get: operations['greeting_api_v1_greeting_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/swells': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/swells": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Swells */
+        get: operations["swells_api_v1_swells_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Swells */
-    get: operations['swells_api_v1_swells_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/swells/{swell_id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/swells/{swell_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Swell
+         * @description A swell and the breaks it offers, in order.
+         */
+        get: operations["swell_api_v1_swells__swell_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * Swell
-     * @description A swell and the breaks it offers, in order.
-     */
-    get: operations['swell_api_v1_swells__swell_id__get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/swells/{swell_id}/random': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/swells/{swell_id}/random": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Random Break
+         * @description "I can't decide": one of the swell's breaks, picked at random.
+         */
+        get: operations["random_break_api_v1_swells__swell_id__random_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * Random Break
-     * @description "I can't decide": one of the swell's breaks, picked at random.
-     */
-    get: operations['random_break_api_v1_swells__swell_id__random_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/breaks/{break_id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/breaks/{break_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Break */
+        get: operations["break__api_v1_breaks__break_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Break */
-    get: operations['break__api_v1_breaks__break_id__get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/principles': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/principles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Principles */
+        get: operations["principles_api_v1_principles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Principles */
-    get: operations['principles_api_v1_principles_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/config/schema/{kind}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/config/schema/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Schema
+         * @description JSON Schema for crest | swell | break | principle files.
+         */
+        get: operations["schema_api_v1_config_schema__kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * Schema
-     * @description JSON Schema for crest | swell | break | principle files.
-     */
-    get: operations['schema_api_v1_config_schema__kind__get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/config/validate': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/config/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate
+         * @description Validate `{crest, swells[], breaks[], principles[]}` without saving anything.
+         */
+        post: operations["validate_api_v1_config_validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * Validate
-     * @description Validate `{crest, swells[], breaks[], principles[]}` without saving anything.
-     */
-    post: operations['validate_api_v1_config_validate_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/sessions': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sessions
+         * @description History, newest first. Pass the previous `next_cursor` as `cursor` for the next page.
+         */
+        get: operations["list_sessions_api_v1_sessions_get"];
+        put?: never;
+        /**
+         * Start Session
+         * @description Start a check-in (closed at once, outcome `ok`) or a craving session.
+         *
+         *     Any other open real session is marked `abandoned`.
+         */
+        post: operations["start_session_api_v1_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * List Sessions
-     * @description History, newest first. Pass the previous `next_cursor` as `cursor` for the next page.
-     */
-    get: operations['list_sessions_api_v1_sessions_get'];
-    put?: never;
-    /**
-     * Start Session
-     * @description Start a check-in (closed at once, outcome `ok`) or a craving session.
-     *
-     *     Any other open real session is marked `abandoned`.
-     */
-    post: operations['start_session_api_v1_sessions_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/sessions/open': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/sessions/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Open Session */
+        get: operations["get_open_session_api_v1_sessions_open_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Get Open Session */
-    get: operations['get_open_session_api_v1_sessions_open_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/sessions/{session_id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session */
+        get: operations["get_session_api_v1_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Session
+         * @description Choose the swell, rate intensity, and/or close with an outcome.
+         */
+        patch: operations["update_session_api_v1_sessions__session_id__patch"];
+        trace?: never;
     };
-    /** Get Session */
-    get: operations['get_session_api_v1_sessions__session_id__get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    /**
-     * Update Session
-     * @description Choose the swell, rate intensity, and/or close with an outcome.
-     */
-    patch: operations['update_session_api_v1_sessions__session_id__patch'];
-    trace?: never;
-  };
-  '/api/v1/sessions/{session_id}/events': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/sessions/{session_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Event
+         * @description Record an event: 201 with the event, or 200 with `null` when `once` skipped a repeat.
+         */
+        post: operations["add_event_api_v1_sessions__session_id__events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * Add Event
-     * @description Record an event: 201 with the event, or 200 with `null` when `once` skipped a repeat.
-     */
-    post: operations['add_event_api_v1_sessions__session_id__events_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/sessions/{session_id}/breaks/{break_id}/start': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/sessions/{session_id}/breaks/{break_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Break
+         * @description Begin a break on a craving session. A timed break says when it ends (`ends_at`).
+         */
+        post: operations["start_break_api_v1_sessions__session_id__breaks__break_id__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * Start Break
-     * @description Begin a break on a craving session. A timed break says when it ends (`ends_at`).
-     */
-    post: operations['start_break_api_v1_sessions__session_id__breaks__break_id__start_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/sessions/{session_id}/breaks/{break_id}/finish': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/sessions/{session_id}/breaks/{break_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Break
+         * @description Record how a break ended: `done`, `skipped` or `stopped`.
+         */
+        post: operations["finish_break_api_v1_sessions__session_id__breaks__break_id__finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * Finish Break
-     * @description Record how a break ended: `done`, `skipped` or `stopped`.
-     */
-    post: operations['finish_break_api_v1_sessions__session_id__breaks__break_id__finish_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/sessions/{session_id}/slip': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/sessions/{session_id}/slip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log Slip */
+        post: operations["log_slip_api_v1_sessions__session_id__slip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /** Log Slip */
-    post: operations['log_slip_api_v1_sessions__session_id__slip_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/slips': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/slips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log Slip Without Session
+         * @description Log "I slipped" from anywhere: on the open craving session, or on a new one.
+         */
+        post: operations["log_slip_without_session_api_v1_slips_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * Log Slip Without Session
-     * @description Log "I slipped" from anywhere: on the open craving session, or on a new one.
-     */
-    post: operations['log_slip_without_session_api_v1_slips_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/shape': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/check-backs/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pending Check Backs
+         * @description Moments waiting to ask "how did it go?" on the open wave, soonest first.
+         */
+        get: operations["pending_check_backs_api_v1_check_backs_pending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * Overview
-     * @description Everything, with where it came from. Items from the config files are read-only.
-     */
-    get: operations['overview_api_v1_shape_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/shape/preview': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/check-backs/{check_back_id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Back Seen
+         * @description The app showed it; nothing else needs to send it. Safe to call twice.
+         */
+        post: operations["check_back_seen_api_v1_check_backs__check_back_id__seen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * Preview
-     * @description The YAML an unsaved item would become, plus its problems. Saves nothing.
-     */
-    post: operations['preview_api_v1_shape_preview_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/shape/export': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/check-backs/{check_back_id}/snooze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Snooze Check Back
+         * @description Ask again in 3, 5 or 10 minutes (at most three snoozes per wave).
+         */
+        post: operations["snooze_check_back_api_v1_check_backs__check_back_id__snooze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * Export
-     * @description All files plus step-by-step directions for putting them in place.
-     */
-    get: operations['export_api_v1_shape_export_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/shape/export.zip': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/shape": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description Everything, with where it came from. Items from the config files are read-only.
+         */
+        get: operations["overview_api_v1_shape_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Export Zip */
-    get: operations['export_zip_api_v1_shape_export_zip_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/shape/{kind}/order': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/shape/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview
+         * @description The YAML an unsaved item would become, plus its problems. Saves nothing.
+         */
+        post: operations["preview_api_v1_shape_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /** Reorder */
-    post: operations['reorder_api_v1_shape__kind__order_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/shape/{kind}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/shape/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export
+         * @description All files plus step-by-step directions for putting them in place.
+         */
+        get: operations["export_api_v1_shape_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /** Create */
-    post: operations['create_api_v1_shape__kind__post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/shape/{kind}/{item_id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/shape/export.zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Zip */
+        get: operations["export_zip_api_v1_shape_export_zip_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    /** Update */
-    put: operations['update_api_v1_shape__kind___item_id__put'];
-    post?: never;
-    /** Delete */
-    delete: operations['delete_api_v1_shape__kind___item_id__delete'];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/stats/summary': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/shape/{kind}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reorder */
+        post: operations["reorder_api_v1_shape__kind__order_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * Summary
-     * @description All-time totals, plus `range` counts for the requested dates.
-     */
-    get: operations['summary_api_v1_stats_summary_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/stats/trend': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/shape/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create */
+        post: operations["create_api_v1_shape__kind__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Trend */
-    get: operations['trend_api_v1_stats_trend_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/stats/outcomes': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/shape/{kind}/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update */
+        put: operations["update_api_v1_shape__kind___item_id__put"];
+        post?: never;
+        /** Delete */
+        delete: operations["delete_api_v1_shape__kind___item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Outcomes */
-    get: operations['outcomes_api_v1_stats_outcomes_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/stats/heatmap': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/stats/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Summary
+         * @description All-time totals, plus `range` counts for the requested dates.
+         */
+        get: operations["summary_api_v1_stats_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Heatmap */
-    get: operations['heatmap_api_v1_stats_heatmap_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/stats/hourly': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/stats/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trend */
+        get: operations["trend_api_v1_stats_trend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Hourly */
-    get: operations['hourly_api_v1_stats_hourly_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/stats/crest': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/stats/outcomes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Outcomes */
+        get: operations["outcomes_api_v1_stats_outcomes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Crest */
-    get: operations['crest_api_v1_stats_crest_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/stats/swells': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/stats/heatmap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Heatmap */
+        get: operations["heatmap_api_v1_stats_heatmap_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Swells */
-    get: operations['swells_api_v1_stats_swells_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/stats/breaks': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/stats/hourly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hourly */
+        get: operations["hourly_api_v1_stats_hourly_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Breaks */
-    get: operations['breaks_api_v1_stats_breaks_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
+    "/api/v1/stats/crest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Crest */
+        get: operations["crest_api_v1_stats_crest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/swells": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Swells */
+        get: operations["swells_api_v1_stats_swells_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/breaks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Breaks */
+        get: operations["breaks_api_v1_stats_breaks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-  schemas: {
-    /** BreakDetail */
-    BreakDetail: {
-      chosen: components['schemas']['BreakOut'];
-      /** Principles */
-      principles: components['schemas']['PrincipleOut'][];
+    schemas: {
+        /** BreakDetail */
+        BreakDetail: {
+            chosen: components["schemas"]["BreakOut"];
+            /** Principles */
+            principles: components["schemas"]["PrincipleOut"][];
+        };
+        /** BreakFinishIn */
+        BreakFinishIn: {
+            result: components["schemas"]["BreakResult"];
+        };
+        /** BreakOut */
+        BreakOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Icon */
+            icon?: string | null;
+            type: components["schemas"]["BreakType"];
+            /** Steps */
+            steps: components["schemas"]["StepOut"][];
+            /** Minutes */
+            minutes?: number | null;
+        };
+        /**
+         * BreakResult
+         * @enum {string}
+         */
+        BreakResult: "done" | "skipped" | "stopped";
+        /** BreakStartOut */
+        BreakStartOut: {
+            /** Break Id */
+            break_id: string;
+            type: components["schemas"]["BreakType"];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Ends At */
+            ends_at: string | null;
+        };
+        /**
+         * BreakType
+         * @description How a break is done. Each type has one strategy on the API and one view in the app.
+         * @enum {string}
+         */
+        BreakType: "guided-instructions" | "game" | "background-task";
+        /** CheckBackOut */
+        CheckBackOut: {
+            /** Id */
+            id: string;
+            /** Session Id */
+            session_id: string;
+            reason: components["schemas"]["CheckBackReason"];
+            /** Break Id */
+            break_id: string | null;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /** Snoozes */
+            snoozes: number;
+            /** Can Snooze */
+            can_snooze: boolean;
+            /** Url */
+            url: string;
+        };
+        /**
+         * CheckBackReason
+         * @enum {string}
+         */
+        CheckBackReason: "break_timer" | "wave_open";
+        /** CrestOut */
+        CrestOut: {
+            /** N */
+            n: number;
+            /** Avg Start */
+            avg_start: number | null;
+            /** Avg End */
+            avg_end: number | null;
+            /**
+             * Bucket
+             * @enum {string}
+             */
+            bucket: "day" | "week" | "month";
+            /** Series */
+            series: components["schemas"]["CrestPoint"][];
+        };
+        /** CrestPoint */
+        CrestPoint: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** N */
+            n: number;
+            /** Avg Start */
+            avg_start: number | null;
+            /** Avg End */
+            avg_end: number | null;
+        };
+        /** DayCount */
+        DayCount: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Cravings */
+            cravings: number;
+            /** Ridden */
+            ridden: number;
+        };
+        /** EventIn */
+        EventIn: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "break_viewed" | "random_pick" | "principle_viewed";
+            /** Break Id */
+            break_id?: string | null;
+            /** Principle Id */
+            principle_id?: string | null;
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Once
+             * @default false
+             */
+            once?: boolean;
+        };
+        /** EventOut */
+        EventOut: {
+            /** Id */
+            id: number;
+            /** Session Id */
+            session_id: string;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /** Type */
+            type: string;
+            /** Swell Id */
+            swell_id: string | null;
+            /** Break Id */
+            break_id: string | null;
+            /** Principle Id */
+            principle_id: string | null;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** ExportFile */
+        ExportFile: {
+            /** Path */
+            path: string;
+            /** Yaml */
+            yaml: string;
+        };
+        /** ExportOut */
+        ExportOut: {
+            /**
+             * Status
+             * @default success
+             * @constant
+             */
+            status?: "success";
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "files" | "app";
+            /** Files */
+            files: components["schemas"]["ExportFile"][];
+            /** Zip Url */
+            zip_url: string;
+            /** Directions */
+            directions: string[];
+        };
+        /** GreetingOut */
+        GreetingOut: {
+            /** Text */
+            text: string;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HealthOut */
+        HealthOut: {
+            /** Status */
+            status: string;
+        };
+        /** HeatmapOut */
+        HeatmapOut: {
+            /** Days */
+            days: components["schemas"]["DayCount"][];
+        };
+        /** HistoryItem */
+        HistoryItem: {
+            /** Id */
+            id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            kind: components["schemas"]["SessionEntry"];
+            swell: components["schemas"]["IdName"] | null;
+            outcome: components["schemas"]["SessionOutcome"] | null;
+            /** Intensity Start */
+            intensity_start: number | null;
+            /** Intensity End */
+            intensity_end: number | null;
+            /** Breaks */
+            breaks: components["schemas"]["IdName"][];
+        };
+        /** HistoryOut */
+        HistoryOut: {
+            /** Items */
+            items: components["schemas"]["HistoryItem"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** HourlyOut */
+        HourlyOut: {
+            /** Counts */
+            counts: number[][];
+        };
+        /** IdName */
+        IdName: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** IssueOut */
+        IssueOut: {
+            /** Where */
+            where: string;
+            /** Message */
+            message: string;
+        };
+        /** ItemRate */
+        ItemRate: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
+            /** Rode It Out */
+            rode_it_out: number;
+            /** Rate */
+            rate: number | null;
+        };
+        /** OpenSessionOut */
+        OpenSessionOut: {
+            session: components["schemas"]["SessionOut"] | null;
+            /** Check Back Due */
+            check_back_due: boolean;
+        };
+        /** OrderIn */
+        OrderIn: {
+            /** Ids */
+            ids: string[];
+        };
+        /** OutcomesOut */
+        OutcomesOut: {
+            /** Rode It Out */
+            rode_it_out: number;
+            /** Slipped */
+            slipped: number;
+            /** Abandoned */
+            abandoned: number;
+            /** Open */
+            open: number;
+        };
+        /** PreviewIn */
+        PreviewIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "crest" | "swell" | "break" | "principle";
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+        };
+        /** PreviewOut */
+        PreviewOut: {
+            /** Path */
+            path: string;
+            /** Yaml */
+            yaml: string;
+            /** Issues */
+            issues: components["schemas"]["ShapeIssue"][];
+        };
+        /** PrincipleOut */
+        PrincipleOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            scope: components["schemas"]["PrincipleScope"];
+        };
+        /**
+         * PrincipleScope
+         * @enum {string}
+         */
+        PrincipleScope: "break" | "global";
+        /** ProfileOut */
+        ProfileOut: {
+            /** Name */
+            name: string;
+            /** Timezone */
+            timezone: string;
+            /** Check Back Minutes */
+            check_back_minutes: number;
+        };
+        /** RandomPick */
+        RandomPick: {
+            chosen: components["schemas"]["BreakOut"];
+            /** Candidates */
+            candidates: number;
+        };
+        /** RangeCounts */
+        RangeCounts: {
+            /** Cravings */
+            cravings: number;
+            /** Ridden */
+            ridden: number;
+            /** Slipped */
+            slipped: number;
+            /** Checkins */
+            checkins: number;
+        };
+        /** RatesOut */
+        RatesOut: {
+            /** Items */
+            items: components["schemas"]["ItemRate"][];
+        };
+        /**
+         * SessionEntry
+         * @enum {string}
+         */
+        SessionEntry: "ok_checkin" | "craving";
+        /** SessionOut */
+        SessionOut: {
+            /** Id */
+            id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            entry: components["schemas"]["SessionEntry"];
+            /** Intensity Start */
+            intensity_start: number | null;
+            /** Intensity End */
+            intensity_end: number | null;
+            outcome: components["schemas"]["SessionOutcome"] | null;
+            /** Swell Id */
+            swell_id: string | null;
+            /** Config Version Id */
+            config_version_id: number;
+            /** Is Test */
+            is_test: boolean;
+        };
+        /**
+         * SessionOutcome
+         * @enum {string}
+         */
+        SessionOutcome: "ok" | "rode_it_out" | "slipped" | "abandoned";
+        /** SessionStart */
+        SessionStart: {
+            entry: components["schemas"]["SessionEntry"];
+            /** Intensity Start */
+            intensity_start?: number | null;
+            /**
+             * Is Test
+             * @default false
+             */
+            is_test?: boolean;
+        };
+        /** SessionUpdate */
+        SessionUpdate: {
+            /** Swell Id */
+            swell_id?: string | null;
+            /** Intensity Start */
+            intensity_start?: number | null;
+            /** Intensity End */
+            intensity_end?: number | null;
+            /** Outcome */
+            outcome?: "rode_it_out" | null;
+        };
+        /** ShapeIssue */
+        ShapeIssue: {
+            /**
+             * Item
+             * @description `<kind>:<id>` of the item the problem is in
+             */
+            item: string;
+            /**
+             * Field
+             * @description JSON pointer inside the item, or empty for the whole item
+             */
+            field: string;
+            /** Message */
+            message: string;
+            /**
+             * Severity
+             * @default error
+             * @enum {string}
+             */
+            severity?: "error" | "warning";
+        };
+        /** ShapeItem */
+        ShapeItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "crest" | "swell" | "break" | "principle";
+            /** Id */
+            id: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "file" | "app";
+            /** Position */
+            position: number;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+        };
+        /** ShapeItems */
+        ShapeItems: {
+            crest: components["schemas"]["ShapeItem"];
+            /** Swells */
+            swells: components["schemas"]["ShapeItem"][];
+            /** Breaks */
+            breaks: components["schemas"]["ShapeItem"][];
+            /** Principles */
+            principles: components["schemas"]["ShapeItem"][];
+        };
+        /** ShapeOverview */
+        ShapeOverview: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "files" | "app";
+            /** Writable */
+            writable: boolean;
+            /** Config Dir */
+            config_dir: string;
+            /** Using Examples */
+            using_examples: boolean;
+            items: components["schemas"]["ShapeItems"];
+            /** Issues */
+            issues: components["schemas"]["ShapeIssue"][];
+        };
+        /** SlipIn */
+        SlipIn: {
+            /** Swell Id */
+            swell_id?: string | null;
+            /** Next Time Note */
+            next_time_note?: string | null;
+        };
+        /** SnoozeIn */
+        SnoozeIn: {
+            /**
+             * Minutes
+             * @default 5
+             * @enum {integer}
+             */
+            minutes?: 3 | 5 | 10;
+        };
+        /** StepOut */
+        StepOut: {
+            /** Text */
+            text: string;
+            /** Seconds */
+            seconds?: number | null;
+        };
+        /** SummaryOut */
+        SummaryOut: {
+            /** Waves Ridden Total */
+            waves_ridden_total: number;
+            /** Waves Ridden Week */
+            waves_ridden_week: number;
+            /** Cravings Total */
+            cravings_total: number;
+            /** Checkins Total */
+            checkins_total: number;
+            /** Slips Total */
+            slips_total: number;
+            /** Avg Intensity Drop */
+            avg_intensity_drop: number | null;
+            /** Last Slip At */
+            last_slip_at: string | null;
+            /** Days Since Last Slip */
+            days_since_last_slip: number | null;
+            range: components["schemas"]["RangeCounts"];
+        };
+        /** SwellDetail */
+        SwellDetail: {
+            swell: components["schemas"]["SwellOut"];
+            /** Breaks */
+            breaks: components["schemas"]["BreakOut"][];
+        };
+        /** SwellOut */
+        SwellOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Icon */
+            icon?: string | null;
+            /** Intensity */
+            intensity: boolean;
+        };
+        /** SwellsOut */
+        SwellsOut: {
+            /** Config Version Id */
+            config_version_id: number;
+            /** Swells */
+            swells: components["schemas"]["SwellOut"][];
+        };
+        /** TrendBucket */
+        TrendBucket: {
+            /** Cravings */
+            cravings: number;
+            /** Ridden */
+            ridden: number;
+            /** Slipped */
+            slipped: number;
+            /** Checkins */
+            checkins: number;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+        };
+        /** TrendOut */
+        TrendOut: {
+            /**
+             * Bucket
+             * @enum {string}
+             */
+            bucket: "day" | "week" | "month";
+            /** Buckets */
+            buckets: components["schemas"]["TrendBucket"][];
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
+        };
+        /** ValidationOut */
+        ValidationOut: {
+            /** Valid */
+            valid: boolean;
+            /** Errors */
+            errors: components["schemas"]["IssueOut"][];
+            /** Warnings */
+            warnings: components["schemas"]["IssueOut"][];
+        };
     };
-    /** BreakFinishIn */
-    BreakFinishIn: {
-      result: components['schemas']['BreakResult'];
-    };
-    /** BreakOut */
-    BreakOut: {
-      /** Id */
-      id: string;
-      /** Name */
-      name: string;
-      /** Description */
-      description?: string | null;
-      /** Icon */
-      icon?: string | null;
-      type: components['schemas']['BreakType'];
-      /** Steps */
-      steps: components['schemas']['StepOut'][];
-      /** Minutes */
-      minutes?: number | null;
-    };
-    /**
-     * BreakResult
-     * @enum {string}
-     */
-    BreakResult: 'done' | 'skipped' | 'stopped';
-    /** BreakStartOut */
-    BreakStartOut: {
-      /** Break Id */
-      break_id: string;
-      type: components['schemas']['BreakType'];
-      /**
-       * Started At
-       * Format: date-time
-       */
-      started_at: string;
-      /** Ends At */
-      ends_at: string | null;
-    };
-    /**
-     * BreakType
-     * @description How a break is done. Each type has one strategy on the API and one view in the app.
-     * @enum {string}
-     */
-    BreakType: 'guided-instructions' | 'game' | 'background-task';
-    /** CrestOut */
-    CrestOut: {
-      /** N */
-      n: number;
-      /** Avg Start */
-      avg_start: number | null;
-      /** Avg End */
-      avg_end: number | null;
-      /**
-       * Bucket
-       * @enum {string}
-       */
-      bucket: 'day' | 'week' | 'month';
-      /** Series */
-      series: components['schemas']['CrestPoint'][];
-    };
-    /** CrestPoint */
-    CrestPoint: {
-      /**
-       * Start
-       * Format: date
-       */
-      start: string;
-      /** N */
-      n: number;
-      /** Avg Start */
-      avg_start: number | null;
-      /** Avg End */
-      avg_end: number | null;
-    };
-    /** DayCount */
-    DayCount: {
-      /**
-       * Date
-       * Format: date
-       */
-      date: string;
-      /** Cravings */
-      cravings: number;
-      /** Ridden */
-      ridden: number;
-    };
-    /** EventIn */
-    EventIn: {
-      /**
-       * Type
-       * @enum {string}
-       */
-      type: 'break_viewed' | 'random_pick' | 'principle_viewed';
-      /** Break Id */
-      break_id?: string | null;
-      /** Principle Id */
-      principle_id?: string | null;
-      /** Payload */
-      payload?: {
-        [key: string]: unknown;
-      } | null;
-      /**
-       * Once
-       * @default false
-       */
-      once?: boolean;
-    };
-    /** EventOut */
-    EventOut: {
-      /** Id */
-      id: number;
-      /** Session Id */
-      session_id: string;
-      /**
-       * Ts
-       * Format: date-time
-       */
-      ts: string;
-      /** Type */
-      type: string;
-      /** Swell Id */
-      swell_id: string | null;
-      /** Break Id */
-      break_id: string | null;
-      /** Principle Id */
-      principle_id: string | null;
-      /** Payload */
-      payload: {
-        [key: string]: unknown;
-      } | null;
-    };
-    /** ExportFile */
-    ExportFile: {
-      /** Path */
-      path: string;
-      /** Yaml */
-      yaml: string;
-    };
-    /** ExportOut */
-    ExportOut: {
-      /**
-       * Status
-       * @default success
-       * @constant
-       */
-      status?: 'success';
-      /**
-       * Mode
-       * @enum {string}
-       */
-      mode: 'files' | 'app';
-      /** Files */
-      files: components['schemas']['ExportFile'][];
-      /** Zip Url */
-      zip_url: string;
-      /** Directions */
-      directions: string[];
-    };
-    /** GreetingOut */
-    GreetingOut: {
-      /** Text */
-      text: string;
-    };
-    /** HTTPValidationError */
-    HTTPValidationError: {
-      /** Detail */
-      detail?: components['schemas']['ValidationError'][];
-    };
-    /** HealthOut */
-    HealthOut: {
-      /** Status */
-      status: string;
-    };
-    /** HeatmapOut */
-    HeatmapOut: {
-      /** Days */
-      days: components['schemas']['DayCount'][];
-    };
-    /** HistoryItem */
-    HistoryItem: {
-      /** Id */
-      id: string;
-      /**
-       * Started At
-       * Format: date-time
-       */
-      started_at: string;
-      kind: components['schemas']['SessionEntry'];
-      swell: components['schemas']['IdName'] | null;
-      outcome: components['schemas']['SessionOutcome'] | null;
-      /** Intensity Start */
-      intensity_start: number | null;
-      /** Intensity End */
-      intensity_end: number | null;
-      /** Breaks */
-      breaks: components['schemas']['IdName'][];
-    };
-    /** HistoryOut */
-    HistoryOut: {
-      /** Items */
-      items: components['schemas']['HistoryItem'][];
-      /** Next Cursor */
-      next_cursor: string | null;
-    };
-    /** HourlyOut */
-    HourlyOut: {
-      /** Counts */
-      counts: number[][];
-    };
-    /** IdName */
-    IdName: {
-      /** Id */
-      id: string;
-      /** Name */
-      name: string;
-    };
-    /** IssueOut */
-    IssueOut: {
-      /** Where */
-      where: string;
-      /** Message */
-      message: string;
-    };
-    /** ItemRate */
-    ItemRate: {
-      /** Id */
-      id: string;
-      /** Name */
-      name: string;
-      /** Count */
-      count: number;
-      /** Rode It Out */
-      rode_it_out: number;
-      /** Rate */
-      rate: number | null;
-    };
-    /** OpenSessionOut */
-    OpenSessionOut: {
-      session: components['schemas']['SessionOut'] | null;
-      /** Check Back Due */
-      check_back_due: boolean;
-    };
-    /** OrderIn */
-    OrderIn: {
-      /** Ids */
-      ids: string[];
-    };
-    /** OutcomesOut */
-    OutcomesOut: {
-      /** Rode It Out */
-      rode_it_out: number;
-      /** Slipped */
-      slipped: number;
-      /** Abandoned */
-      abandoned: number;
-      /** Open */
-      open: number;
-    };
-    /** PreviewIn */
-    PreviewIn: {
-      /**
-       * Kind
-       * @enum {string}
-       */
-      kind: 'crest' | 'swell' | 'break' | 'principle';
-      /** Data */
-      data: {
-        [key: string]: unknown;
-      };
-    };
-    /** PreviewOut */
-    PreviewOut: {
-      /** Path */
-      path: string;
-      /** Yaml */
-      yaml: string;
-      /** Issues */
-      issues: components['schemas']['ShapeIssue'][];
-    };
-    /** PrincipleOut */
-    PrincipleOut: {
-      /** Id */
-      id: string;
-      /** Name */
-      name: string;
-      /** Description */
-      description?: string | null;
-      scope: components['schemas']['PrincipleScope'];
-    };
-    /**
-     * PrincipleScope
-     * @enum {string}
-     */
-    PrincipleScope: 'break' | 'global';
-    /** ProfileOut */
-    ProfileOut: {
-      /** Name */
-      name: string;
-      /** Timezone */
-      timezone: string;
-      /** Check Back Minutes */
-      check_back_minutes: number;
-    };
-    /** RandomPick */
-    RandomPick: {
-      chosen: components['schemas']['BreakOut'];
-      /** Candidates */
-      candidates: number;
-    };
-    /** RangeCounts */
-    RangeCounts: {
-      /** Cravings */
-      cravings: number;
-      /** Ridden */
-      ridden: number;
-      /** Slipped */
-      slipped: number;
-      /** Checkins */
-      checkins: number;
-    };
-    /** RatesOut */
-    RatesOut: {
-      /** Items */
-      items: components['schemas']['ItemRate'][];
-    };
-    /**
-     * SessionEntry
-     * @enum {string}
-     */
-    SessionEntry: 'ok_checkin' | 'craving';
-    /** SessionOut */
-    SessionOut: {
-      /** Id */
-      id: string;
-      /**
-       * Started At
-       * Format: date-time
-       */
-      started_at: string;
-      /** Ended At */
-      ended_at: string | null;
-      entry: components['schemas']['SessionEntry'];
-      /** Intensity Start */
-      intensity_start: number | null;
-      /** Intensity End */
-      intensity_end: number | null;
-      outcome: components['schemas']['SessionOutcome'] | null;
-      /** Swell Id */
-      swell_id: string | null;
-      /** Config Version Id */
-      config_version_id: number;
-      /** Is Test */
-      is_test: boolean;
-    };
-    /**
-     * SessionOutcome
-     * @enum {string}
-     */
-    SessionOutcome: 'ok' | 'rode_it_out' | 'slipped' | 'abandoned';
-    /** SessionStart */
-    SessionStart: {
-      entry: components['schemas']['SessionEntry'];
-      /** Intensity Start */
-      intensity_start?: number | null;
-      /**
-       * Is Test
-       * @default false
-       */
-      is_test?: boolean;
-    };
-    /** SessionUpdate */
-    SessionUpdate: {
-      /** Swell Id */
-      swell_id?: string | null;
-      /** Intensity Start */
-      intensity_start?: number | null;
-      /** Intensity End */
-      intensity_end?: number | null;
-      /** Outcome */
-      outcome?: 'rode_it_out' | null;
-    };
-    /** ShapeIssue */
-    ShapeIssue: {
-      /**
-       * Item
-       * @description `<kind>:<id>` of the item the problem is in
-       */
-      item: string;
-      /**
-       * Field
-       * @description JSON pointer inside the item, or empty for the whole item
-       */
-      field: string;
-      /** Message */
-      message: string;
-      /**
-       * Severity
-       * @default error
-       * @enum {string}
-       */
-      severity?: 'error' | 'warning';
-    };
-    /** ShapeItem */
-    ShapeItem: {
-      /**
-       * Kind
-       * @enum {string}
-       */
-      kind: 'crest' | 'swell' | 'break' | 'principle';
-      /** Id */
-      id: string;
-      /**
-       * Origin
-       * @enum {string}
-       */
-      origin: 'file' | 'app';
-      /** Position */
-      position: number;
-      /** Data */
-      data: {
-        [key: string]: unknown;
-      };
-    };
-    /** ShapeItems */
-    ShapeItems: {
-      crest: components['schemas']['ShapeItem'];
-      /** Swells */
-      swells: components['schemas']['ShapeItem'][];
-      /** Breaks */
-      breaks: components['schemas']['ShapeItem'][];
-      /** Principles */
-      principles: components['schemas']['ShapeItem'][];
-    };
-    /** ShapeOverview */
-    ShapeOverview: {
-      /**
-       * Mode
-       * @enum {string}
-       */
-      mode: 'files' | 'app';
-      /** Writable */
-      writable: boolean;
-      /** Config Dir */
-      config_dir: string;
-      /** Using Examples */
-      using_examples: boolean;
-      items: components['schemas']['ShapeItems'];
-      /** Issues */
-      issues: components['schemas']['ShapeIssue'][];
-    };
-    /** SlipIn */
-    SlipIn: {
-      /** Swell Id */
-      swell_id?: string | null;
-      /** Next Time Note */
-      next_time_note?: string | null;
-    };
-    /** StepOut */
-    StepOut: {
-      /** Text */
-      text: string;
-      /** Seconds */
-      seconds?: number | null;
-    };
-    /** SummaryOut */
-    SummaryOut: {
-      /** Waves Ridden Total */
-      waves_ridden_total: number;
-      /** Waves Ridden Week */
-      waves_ridden_week: number;
-      /** Cravings Total */
-      cravings_total: number;
-      /** Checkins Total */
-      checkins_total: number;
-      /** Slips Total */
-      slips_total: number;
-      /** Avg Intensity Drop */
-      avg_intensity_drop: number | null;
-      /** Last Slip At */
-      last_slip_at: string | null;
-      /** Days Since Last Slip */
-      days_since_last_slip: number | null;
-      range: components['schemas']['RangeCounts'];
-    };
-    /** SwellDetail */
-    SwellDetail: {
-      swell: components['schemas']['SwellOut'];
-      /** Breaks */
-      breaks: components['schemas']['BreakOut'][];
-    };
-    /** SwellOut */
-    SwellOut: {
-      /** Id */
-      id: string;
-      /** Name */
-      name: string;
-      /** Description */
-      description?: string | null;
-      /** Icon */
-      icon?: string | null;
-      /** Intensity */
-      intensity: boolean;
-    };
-    /** SwellsOut */
-    SwellsOut: {
-      /** Config Version Id */
-      config_version_id: number;
-      /** Swells */
-      swells: components['schemas']['SwellOut'][];
-    };
-    /** TrendBucket */
-    TrendBucket: {
-      /** Cravings */
-      cravings: number;
-      /** Ridden */
-      ridden: number;
-      /** Slipped */
-      slipped: number;
-      /** Checkins */
-      checkins: number;
-      /**
-       * Start
-       * Format: date
-       */
-      start: string;
-    };
-    /** TrendOut */
-    TrendOut: {
-      /**
-       * Bucket
-       * @enum {string}
-       */
-      bucket: 'day' | 'week' | 'month';
-      /** Buckets */
-      buckets: components['schemas']['TrendBucket'][];
-    };
-    /** ValidationError */
-    ValidationError: {
-      /** Location */
-      loc: (string | number)[];
-      /** Message */
-      msg: string;
-      /** Error Type */
-      type: string;
-      /** Input */
-      input?: unknown;
-      /** Context */
-      ctx?: Record<string, never>;
-    };
-    /** ValidationOut */
-    ValidationOut: {
-      /** Valid */
-      valid: boolean;
-      /** Errors */
-      errors: components['schemas']['IssueOut'][];
-      /** Warnings */
-      warnings: components['schemas']['IssueOut'][];
-    };
-  };
-  responses: never;
-  parameters: never;
-  requestBodies: never;
-  headers: never;
-  pathItems: never;
+    responses: never;
+    parameters: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
-  health_health_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HealthOut'];
-        };
-      };
-    };
-  };
-  ready_ready_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HealthOut'];
-        };
-      };
-    };
-  };
-  profile_api_v1_profile_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ProfileOut'];
-        };
-      };
-    };
-  };
-  greeting_api_v1_greeting_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['GreetingOut'];
-        };
-      };
-    };
-  };
-  swells_api_v1_swells_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SwellsOut'];
-        };
-      };
-    };
-  };
-  swell_api_v1_swells__swell_id__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        swell_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SwellDetail'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  random_break_api_v1_swells__swell_id__random_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        swell_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['RandomPick'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  break__api_v1_breaks__break_id__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        break_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['BreakDetail'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  principles_api_v1_principles_get: {
-    parameters: {
-      query?: {
-        scope?: components['schemas']['PrincipleScope'] | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['PrincipleOut'][];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  schema_api_v1_config_schema__kind__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        kind: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  validate_api_v1_config_validate_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': unknown;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ValidationOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  list_sessions_api_v1_sessions_get: {
-    parameters: {
-      query?: {
-        from?: string | null;
-        to?: string | null;
-        kind?: components['schemas']['SessionEntry'] | null;
-        cursor?: string | null;
-        limit?: number;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HistoryOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  start_session_api_v1_sessions_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['SessionStart'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SessionOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  get_open_session_api_v1_sessions_open_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpenSessionOut'];
-        };
-      };
-    };
-  };
-  get_session_api_v1_sessions__session_id__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        session_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SessionOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  update_session_api_v1_sessions__session_id__patch: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        session_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['SessionUpdate'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SessionOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  add_event_api_v1_sessions__session_id__events_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        session_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['EventIn'];
-      };
-    };
-    responses: {
-      /** @description Skipped a repeat (`once`): the body is null */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['EventOut'] | null;
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  start_break_api_v1_sessions__session_id__breaks__break_id__start_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        session_id: string;
-        break_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['BreakStartOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  finish_break_api_v1_sessions__session_id__breaks__break_id__finish_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        session_id: string;
-        break_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['BreakFinishIn'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  log_slip_api_v1_sessions__session_id__slip_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        session_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['SlipIn'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SessionOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  log_slip_without_session_api_v1_slips_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['SlipIn'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SessionOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  overview_api_v1_shape_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ShapeOverview'];
-        };
-      };
-    };
-  };
-  preview_api_v1_shape_preview_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['PreviewIn'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['PreviewOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  export_api_v1_shape_export_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ExportOut'];
-        };
-      };
-    };
-  };
-  export_zip_api_v1_shape_export_zip_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': unknown;
-        };
-      };
-    };
-  };
-  reorder_api_v1_shape__kind__order_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        kind: 'swell' | 'break' | 'principle';
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['OrderIn'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  create_api_v1_shape__kind__post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        kind: 'swell' | 'break' | 'principle';
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': {
-          [key: string]: unknown;
-        };
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ShapeItem'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  update_api_v1_shape__kind___item_id__put: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        kind: 'crest' | 'swell' | 'break' | 'principle';
-        item_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': {
-          [key: string]: unknown;
-        };
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ShapeItem'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  delete_api_v1_shape__kind___item_id__delete: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        kind: 'swell' | 'break' | 'principle';
-        item_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  summary_api_v1_stats_summary_get: {
-    parameters: {
-      query?: {
-        from?: string | null;
-        to?: string | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SummaryOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  trend_api_v1_stats_trend_get: {
-    parameters: {
-      query?: {
-        bucket?: 'day' | 'week' | 'month';
-        from?: string | null;
-        to?: string | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['TrendOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  outcomes_api_v1_stats_outcomes_get: {
-    parameters: {
-      query?: {
-        from?: string | null;
-        to?: string | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OutcomesOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  heatmap_api_v1_stats_heatmap_get: {
-    parameters: {
-      query?: {
-        from?: string | null;
-        to?: string | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HeatmapOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  hourly_api_v1_stats_hourly_get: {
-    parameters: {
-      query?: {
-        from?: string | null;
-        to?: string | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HourlyOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  crest_api_v1_stats_crest_get: {
-    parameters: {
-      query?: {
-        bucket?: 'day' | 'week' | 'month';
-        from?: string | null;
-        to?: string | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['CrestOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  swells_api_v1_stats_swells_get: {
-    parameters: {
-      query?: {
-        from?: string | null;
-        to?: string | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['RatesOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  breaks_api_v1_stats_breaks_get: {
-    parameters: {
-      query?: {
-        from?: string | null;
-        to?: string | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['RatesOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
+    health_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthOut"];
+                };
+            };
+        };
+    };
+    ready_ready_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthOut"];
+                };
+            };
+        };
+    };
+    profile_api_v1_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+        };
+    };
+    greeting_api_v1_greeting_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GreetingOut"];
+                };
+            };
+        };
+    };
+    swells_api_v1_swells_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwellsOut"];
+                };
+            };
+        };
+    };
+    swell_api_v1_swells__swell_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                swell_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwellDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    random_break_api_v1_swells__swell_id__random_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                swell_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RandomPick"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    break__api_v1_breaks__break_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                break_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    principles_api_v1_principles_get: {
+        parameters: {
+            query?: {
+                scope?: components["schemas"]["PrincipleScope"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrincipleOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    schema_api_v1_config_schema__kind__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    validate_api_v1_config_validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sessions_api_v1_sessions_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                kind?: components["schemas"]["SessionEntry"] | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_session_api_v1_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_open_session_api_v1_sessions_open_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenSessionOut"];
+                };
+            };
+        };
+    };
+    get_session_api_v1_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_session_api_v1_sessions__session_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_event_api_v1_sessions__session_id__events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventIn"];
+            };
+        };
+        responses: {
+            /** @description Skipped a repeat (`once`): the body is null */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_break_api_v1_sessions__session_id__breaks__break_id__start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                break_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakStartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_break_api_v1_sessions__session_id__breaks__break_id__finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                break_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BreakFinishIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_slip_api_v1_sessions__session_id__slip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlipIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_slip_without_session_api_v1_slips_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlipIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pending_check_backs_api_v1_check_backs_pending_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckBackOut"][];
+                };
+            };
+        };
+    };
+    check_back_seen_api_v1_check_backs__check_back_id__seen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_back_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckBackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    snooze_check_back_api_v1_check_backs__check_back_id__snooze_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_back_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SnoozeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckBackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_v1_shape_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShapeOverview"];
+                };
+            };
+        };
+    };
+    preview_api_v1_shape_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_api_v1_shape_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+        };
+    };
+    export_zip_api_v1_shape_export_zip_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    reorder_api_v1_shape__kind__order_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "swell" | "break" | "principle";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_api_v1_shape__kind__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "swell" | "break" | "principle";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShapeItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_api_v1_shape__kind___item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "crest" | "swell" | "break" | "principle";
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShapeItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_api_v1_shape__kind___item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "swell" | "break" | "principle";
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_api_v1_stats_summary_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trend_api_v1_stats_trend_get: {
+        parameters: {
+            query?: {
+                bucket?: "day" | "week" | "month";
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrendOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    outcomes_api_v1_stats_outcomes_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutcomesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    heatmap_api_v1_stats_heatmap_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeatmapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hourly_api_v1_stats_hourly_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HourlyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    crest_api_v1_stats_crest_get: {
+        parameters: {
+            query?: {
+                bucket?: "day" | "week" | "month";
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    swells_api_v1_stats_swells_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    breaks_api_v1_stats_breaks_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
 }

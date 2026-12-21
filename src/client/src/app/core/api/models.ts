@@ -14,6 +14,7 @@ export type BreakType = S['BreakType'];
 export type BreakResult = S['BreakResult'];
 export type BreakStep = S['StepOut'];
 export type BreakStart = S['BreakStartOut'];
+export type CheckBack = S['CheckBackOut'];
 export type RandomPick = S['RandomPick'];
 export type Principle = S['PrincipleOut'];
 export type PrincipleScope = S['PrincipleScope'];

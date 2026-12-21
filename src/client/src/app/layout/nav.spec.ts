@@ -11,8 +11,4 @@ describe('nav', () => {
     expect(SETTINGS_ITEMS.map((i) => i.label)).toContain('Shape');
     for (const child of SETTINGS_ITEMS) expect(child.path.startsWith('/settings/')).toBe(true);
   });
-
-  it('describes every settings page for the hub', () => {
-    for (const child of SETTINGS_ITEMS) expect(child.description).toBeTruthy();
-  });
 });

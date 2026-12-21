@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import {
+  ApplicationRef,
+  ChangeDetectionStrategy,
+  Component,
+  EnvironmentInjector,
+  inject,
+} from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 @Component({
@@ -11,4 +17,15 @@ import { RouterOutlet } from '@angular/router';
       >Skip to content</a
     ><router-outlet />`,
 })
-export class App {}
+export class App {
+  constructor() {
+    // The check-back prompt is its own lazy chunk, loaded just after the first paint: the first
+    // load has a size budget, and nothing here is needed to ride a wave.
+    const app = inject(ApplicationRef);
+    const injector = inject(EnvironmentInjector);
+    setTimeout(
+      () => void import('./check-back/mount').then((m) => m.mountCheckBack(app, injector)),
+      1500,
+    );
+  }
+}

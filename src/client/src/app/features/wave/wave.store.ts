@@ -3,6 +3,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
+import { BreakApi } from './breaks/break-api';
 import type {
   BreakResult,
   BreakStart,
@@ -24,6 +25,7 @@ type Intent = 'close' | 'other';
 @Injectable()
 export class WaveStore {
   private readonly api = inject(ApiClient);
+  private readonly breakApi = inject(BreakApi);
   private readonly router = inject(Router);
 
   constructor() {
@@ -102,7 +104,7 @@ export class WaveStore {
   /** Begin a break. A timed one comes back with when it ends; `null` if it could not start. */
   async startBreak(breakId: string): Promise<BreakStart | null> {
     const started = await this.act('other', () =>
-      firstValueFrom(this.api.startBreak(this.sid, breakId)),
+      firstValueFrom(this.breakApi.start(this.sid, breakId)),
     );
     return started ?? null;
   }
@@ -110,7 +112,7 @@ export class WaveStore {
   /** Record how a break ended, then ask how the wave is now. Recording never blocks the way on. */
   async leaveBreak(breakId: string, result: BreakResult): Promise<void> {
     try {
-      await firstValueFrom(this.api.finishBreak(this.sid, breakId, result));
+      await firstValueFrom(this.breakApi.finish(this.sid, breakId, result));
     } catch {
       // Analytics must never get in the way of someone riding a wave.
     }

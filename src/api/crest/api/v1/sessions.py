@@ -8,6 +8,7 @@ from crest.models.enums import SessionEntry
 from crest.schemas.sessions import (
     BreakFinishIn,
     BreakStartOut,
+    CheckBackOut,
     EventIn,
     EventOut,
     OpenSessionOut,
@@ -15,6 +16,7 @@ from crest.schemas.sessions import (
     SessionStart,
     SessionUpdate,
     SlipIn,
+    SnoozeIn,
 )
 from crest.schemas.stats import HistoryOut
 
@@ -102,3 +104,21 @@ def log_slip(session_id: str, data: SlipIn, svc: Sessions) -> SessionOut:
 def log_slip_without_session(data: SlipIn, svc: Sessions) -> SessionOut:
     """Log "I slipped" from anywhere: on the open craving session, or on a new one."""
     return svc.slip(None, data)
+
+
+@router.get("/check-backs/pending", response_model=list[CheckBackOut])
+def pending_check_backs(svc: Sessions) -> list[CheckBackOut]:
+    """Moments waiting to ask "how did it go?" on the open wave, soonest first."""
+    return svc.check_backs()
+
+
+@router.post("/check-backs/{check_back_id}/seen", response_model=CheckBackOut)
+def check_back_seen(check_back_id: str, svc: Sessions) -> CheckBackOut:
+    """The app showed it; nothing else needs to send it. Safe to call twice."""
+    return svc.check_back_seen(check_back_id)
+
+
+@router.post("/check-backs/{check_back_id}/snooze", response_model=CheckBackOut)
+def snooze_check_back(check_back_id: str, data: SnoozeIn, svc: Sessions) -> CheckBackOut:
+    """Ask again in 3, 5 or 10 minutes (at most three snoozes per wave)."""
+    return svc.snooze_check_back(check_back_id, data)

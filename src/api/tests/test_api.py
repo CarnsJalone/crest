@@ -27,6 +27,9 @@ EXPECTED_PATHS = {
     "/sessions/{session_id}/breaks/{break_id}/finish",
     "/sessions/{session_id}/slip",
     "/slips",
+    "/check-backs/pending",
+    "/check-backs/{check_back_id}/seen",
+    "/check-backs/{check_back_id}/snooze",
     *(
         f"/stats/{s}"
         for s in ("summary", "heatmap", "hourly", "crest", "swells", "breaks", "trend", "outcomes")

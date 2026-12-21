@@ -22,6 +22,18 @@ class BreakResult(StrEnum):
     STOPPED = "stopped"
 
 
+class CheckBackReason(StrEnum):
+    BREAK_TIMER = "break_timer"  # a timed break ended: how did it go?
+    WAVE_OPEN = "wave_open"  # a wave has sat open for the check-back time
+
+
+class CheckBackStatus(StrEnum):
+    PENDING = "pending"
+    DISPATCHED = "dispatched"  # claimed for delivery outside the app
+    RESOLVED = "resolved"  # answered, snoozed, or the wave closed
+    CANCELLED = "cancelled"  # superseded (a break was started again)
+
+
 class SessionEntry(StrEnum):
     OK_CHECKIN = "ok_checkin"  # "I'm OK right now"
     CRAVING = "craving"  # "Riding a wave"

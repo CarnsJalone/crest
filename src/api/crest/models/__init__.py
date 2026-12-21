@@ -12,12 +12,13 @@ from crest.models.config import (
     Swell,
     SwellBreak,
 )
-from crest.models.tracking import EventType, SessionEvent, Slip, UrgeSession
+from crest.models.tracking import CheckBack, EventType, SessionEvent, Slip, UrgeSession
 
 __all__ = [
     "Base",
     "Break",
     "BreakPrinciple",
+    "CheckBack",
     "ConfigItem",
     "ConfigVersion",
     "EventType",

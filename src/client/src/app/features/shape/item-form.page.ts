@@ -12,7 +12,7 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { of, switchMap, timer } from 'rxjs';
-import { ApiClient } from '../../core/api/api-client';
+import { ShapeApi } from './shape-api';
 import type { ShapeIssue, ShapeKind } from '../../core/api/models';
 import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
 import { PAGE } from '../../shared/page';
@@ -314,7 +314,7 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
 })
 export class ItemFormPage {
   protected readonly store = inject(ShapeStore);
-  private readonly api = inject(ApiClient);
+  private readonly api = inject(ShapeApi);
   private readonly router = inject(Router);
 
   /** From the route: `/settings/shape/:kind/new` or `/settings/shape/:kind/:id`. */

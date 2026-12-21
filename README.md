@@ -14,7 +14,8 @@ Get over the crest of a craving, and track every wave. Design: [PLAN.md](PLAN.md
 | M5 core UI (swell → breaks → principles → close-out, slip path, PWA, mobile test matrix) | rebuilt in Angular (M6) |
 | M6 Angular SPA replaces the Jinja UI, plus reports (spec `.rnd/04`) | built (API, flow, reports, Jinja removed); real-phone pass by the user pending |
 | M7 Shape: make swells, breaks and principles in the app, preview the YAML, download it (spec `.rnd/06`) | built; validation pending |
-| M8–M9 (deploy, MCP) | not started |
+| M8 Settings menu, break types, check-backs (spec `.rnd/07`, phases 1–3; integrations and Web Push are next) | built; validation pending |
+| M9–M10 (deploy, MCP) | not started |
 
 CI is not set up yet (planned with deploy, M8). Hosting, login and production config storage are open
 decisions: [PLAN.md §10](PLAN.md).
@@ -153,7 +154,8 @@ scope: break                # break (default) = only with breaks that list it
   still shows the setup it was ridden with. Changing nothing changes nothing (same content hash).
 - Over HTTP: `GET /api/v1/swells`, `/swells/{id}`, `/swells/{id}/random`, `/breaks/{id}`,
   `/principles?scope=global`, `POST /api/v1/sessions/{id}/breaks/{break}/start` and `.../finish`
-  (a timed break answers with `ends_at`), and `POST /api/v1/config/validate` to check a config without saving it.
+  (a timed break answers with `ends_at`), `GET /api/v1/check-backs/pending` (plus `/{id}/seen` and
+  `/{id}/snooze`), and `POST /api/v1/config/validate` to check a config without saving it.
 
 ### Shape: editing in the app
 

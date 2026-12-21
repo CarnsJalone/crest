@@ -910,6 +910,128 @@
         }
       }
     },
+    "/api/v1/check-backs/pending": {
+      "get": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Pending Check Backs",
+        "description": "Moments waiting to ask \"how did it go?\" on the open wave, soonest first.",
+        "operationId": "pending_check_backs_api_v1_check_backs_pending_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CheckBackOut"
+                  },
+                  "type": "array",
+                  "title": "Response Pending Check Backs Api V1 Check Backs Pending Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/check-backs/{check_back_id}/seen": {
+      "post": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Check Back Seen",
+        "description": "The app showed it; nothing else needs to send it. Safe to call twice.",
+        "operationId": "check_back_seen_api_v1_check_backs__check_back_id__seen_post",
+        "parameters": [
+          {
+            "name": "check_back_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Check Back Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckBackOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/check-backs/{check_back_id}/snooze": {
+      "post": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Snooze Check Back",
+        "description": "Ask again in 3, 5 or 10 minutes (at most three snoozes per wave).",
+        "operationId": "snooze_check_back_api_v1_check_backs__check_back_id__snooze_post",
+        "parameters": [
+          {
+            "name": "check_back_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Check Back Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnoozeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckBackOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/shape": {
       "get": {
         "tags": [
@@ -1959,6 +2081,69 @@
         ],
         "title": "BreakType",
         "description": "How a break is done. Each type has one strategy on the API and one view in the app."
+      },
+      "CheckBackOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/CheckBackReason"
+          },
+          "break_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Break Id"
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Due At"
+          },
+          "snoozes": {
+            "type": "integer",
+            "title": "Snoozes"
+          },
+          "can_snooze": {
+            "type": "boolean",
+            "title": "Can Snooze"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "session_id",
+          "reason",
+          "break_id",
+          "due_at",
+          "snoozes",
+          "can_snooze",
+          "url"
+        ],
+        "title": "CheckBackOut"
+      },
+      "CheckBackReason": {
+        "type": "string",
+        "enum": [
+          "break_timer",
+          "wave_open"
+        ],
+        "title": "CheckBackReason"
       },
       "CrestOut": {
         "properties": {
@@ -3169,6 +3354,22 @@
         },
         "type": "object",
         "title": "SlipIn"
+      },
+      "SnoozeIn": {
+        "properties": {
+          "minutes": {
+            "type": "integer",
+            "enum": [
+              3,
+              5,
+              10
+            ],
+            "title": "Minutes",
+            "default": 5
+          }
+        },
+        "type": "object",
+        "title": "SnoozeIn"
       },
       "StepOut": {
         "properties": {

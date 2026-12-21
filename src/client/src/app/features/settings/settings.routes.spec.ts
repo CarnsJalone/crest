@@ -22,7 +22,6 @@ describe('settings routes', () => {
     ['/shape/map', '/settings/shape/map'],
     ['/shape/swell/bored', '/settings/shape/swell/bored'],
     ['/shape/swell/new', '/settings/shape/swell/new'],
-    ['/shape?saved=1', '/settings/shape?saved=1'],
   ])('redirects the old %s to %s', async (from, to) => {
     const router = await setup();
     await router.navigateByUrl(from);

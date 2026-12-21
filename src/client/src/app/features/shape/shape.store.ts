@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
-import { ApiClient } from '../../core/api/api-client';
+import { ShapeApi } from './shape-api';
 import type { ShapeIssue, ShapeItem, ShapeKind } from '../../core/api/models';
 import { ApiError } from '../../core/http/api-error';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
@@ -18,7 +18,7 @@ const LISTS = { swell: 'swells', break: 'breaks', principle: 'principles' } as c
  */
 @Injectable()
 export class ShapeStore {
-  private readonly api = inject(ApiClient);
+  private readonly api = inject(ShapeApi);
 
   constructor() {
     registerIcons({ ...CHOICE_ICONS, ...SHAPE_ICONS });

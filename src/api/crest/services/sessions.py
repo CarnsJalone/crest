@@ -12,13 +12,22 @@ from sqlalchemy.orm import Session
 
 from crest import models as m
 from crest.breaks import REGISTRY, BreakContext
-from crest.models.enums import BreakResult, EventTypeCode, SessionEntry, SessionOutcome
+from crest.models.enums import (
+    BreakResult,
+    CheckBackReason,
+    CheckBackStatus,
+    EventTypeCode,
+    SessionEntry,
+    SessionOutcome,
+)
 from crest.repositories.config import ConfigRepo
 from crest.repositories.tracking import TrackingRepo
 from crest.schemas.sessions import (
     EVENT_RULES,
+    MAX_SNOOZES,
     BreakFinishIn,
     BreakStartOut,
+    CheckBackOut,
     EventIn,
     EventOut,
     OpenSessionOut,
@@ -26,9 +35,10 @@ from crest.schemas.sessions import (
     SessionStart,
     SessionUpdate,
     SlipIn,
+    SnoozeIn,
 )
 from crest.services.config import ConfigService
-from crest.services.errors import Invalid, NotFound, SessionClosed, require
+from crest.services.errors import Conflict, Invalid, NotFound, SessionClosed, require
 
 
 def event_out(ev: m.SessionEvent) -> EventOut:
@@ -71,6 +81,8 @@ class SessionService:
     def _close(self, sess: m.UrgeSession, outcome: SessionOutcome, now: datetime) -> None:
         # max(): a wall clock stepped backwards must not break CHECK(ended_at >= started_at).
         sess.outcome, sess.ended_at = outcome, max(now, sess.started_at)
+        for cb in self.repo.open_check_backs(sess.id):  # nothing left to ask about
+            cb.status, cb.resolved_at = CheckBackStatus.RESOLVED, now
 
     def _rated(self, sess: m.UrgeSession, phase: str, value: int, now: datetime) -> None:
         self.repo.add_event(
@@ -100,7 +112,33 @@ class SessionService:
         self.repo.flush()
         if data.intensity_start is not None:
             self._rated(sess, "start", data.intensity_start, now)
+        if data.entry is SessionEntry.CRAVING and not data.is_test:
+            # If this wave is still open after the check-back time, someone should ask about it.
+            minutes = require(self.config_repo.profile(), "profile").check_back_minutes
+            self._ask_later(sess, CheckBackReason.WAVE_OPEN, now + timedelta(minutes=minutes), now)
         return sess
+
+    def _ask_later(
+        self,
+        sess: m.UrgeSession,
+        reason: CheckBackReason,
+        due_at: datetime,
+        now: datetime,
+        *,
+        break_id: str | None = None,
+        snoozes: int = 0,
+    ) -> m.CheckBack:
+        cb = m.CheckBack(
+            session_id=sess.id,
+            reason=reason,
+            break_id=break_id,
+            due_at=due_at,
+            created_at=now,
+            status=CheckBackStatus.PENDING,
+            snoozes=snoozes,
+        )
+        self.repo.add(cb)
+        return cb
 
     def start(self, data: SessionStart) -> SessionOut:
         sess = self._new(data, self.now())
@@ -115,12 +153,9 @@ class SessionService:
         if not found:
             return OpenSessionOut(session=None, check_back_due=False)
         sess = found[0]
-        due_at = sess.started_at + timedelta(
-            minutes=require(self.config_repo.profile(), "profile").check_back_minutes
-        )
-        return OpenSessionOut(
-            session=SessionOut.model_validate(sess), check_back_due=self.now() >= due_at
-        )
+        now = self.now()
+        due = any(cb.due_at <= now for cb in self.repo.pending_check_backs(session_id=sess.id))
+        return OpenSessionOut(session=SessionOut.model_validate(sess), check_back_due=due)
 
     def update(self, session_id: str, data: SessionUpdate) -> SessionOut:
         now = self.now()
@@ -218,6 +253,15 @@ class SessionService:
             break_id=brk.id,
             payload={"ends_at": started.ends_at.isoformat()} if started.ends_at else None,
         )
+        if started.ends_at is not None:
+            # Starting the same timed break again replaces its earlier timer.
+            for old in self.repo.pending_check_backs(
+                session_id=sess.id, reason=CheckBackReason.BREAK_TIMER
+            ):
+                old.status, old.resolved_at = CheckBackStatus.CANCELLED, now
+            self._ask_later(
+                sess, CheckBackReason.BREAK_TIMER, started.ends_at, now, break_id=brk.id
+            )
         self.s.commit()
         return BreakStartOut(
             break_id=brk.id, type=brk.type, started_at=now, ends_at=started.ends_at
@@ -236,6 +280,60 @@ class SessionService:
             payload={"result": BreakResult(data.result).value},
         )
         self.s.commit()
+
+    # ---- check-backs -------------------------------------------------------------------------
+
+    @staticmethod
+    def _check_back_out(cb: m.CheckBack) -> CheckBackOut:
+        return CheckBackOut(
+            id=cb.id,
+            session_id=cb.session_id,
+            reason=cb.reason,
+            break_id=cb.break_id,
+            due_at=cb.due_at,
+            snoozes=cb.snoozes,
+            can_snooze=cb.snoozes < MAX_SNOOZES,
+            url=f"/s/{cb.session_id}/close",
+        )
+
+    def check_backs(self) -> list[CheckBackOut]:
+        """What is waiting to be asked about, soonest first (due or not yet)."""
+        return [self._check_back_out(cb) for cb in self.repo.pending_check_backs()]
+
+    def _check_back(self, check_back_id: str) -> m.CheckBack:
+        cb = self.repo.get_check_back(check_back_id)
+        if cb is None:
+            raise NotFound(f"check-back {check_back_id!r} not found")
+        return cb
+
+    def check_back_seen(self, check_back_id: str) -> CheckBackOut:
+        """The app showed it, so there is no need to send it anywhere else. Safe to repeat."""
+        cb = self._check_back(check_back_id)
+        if cb.seen_at is None:
+            cb.seen_at = self.now()
+            self.s.commit()
+        return self._check_back_out(cb)
+
+    def snooze_check_back(self, check_back_id: str, data: SnoozeIn) -> CheckBackOut:
+        """Ask again later. This one is done; a new one is made (at most three times a wave)."""
+        now = self.now()
+        cb = self._check_back(check_back_id)
+        if cb.status is not CheckBackStatus.PENDING:
+            raise Conflict("this check-back was already answered")
+        if cb.snoozes >= MAX_SNOOZES:
+            raise Invalid("that is the last snooze for this wave")
+        sess = self._open(cb.session_id)
+        cb.status, cb.resolved_at = CheckBackStatus.RESOLVED, now
+        fresh = self._ask_later(
+            sess,
+            cb.reason,
+            now + timedelta(minutes=data.minutes),
+            now,
+            break_id=cb.break_id,
+            snoozes=cb.snoozes + 1,
+        )
+        self.s.commit()
+        return self._check_back_out(fresh)
 
     def slip(self, session_id: str | None, data: SlipIn) -> SessionOut:
         """Log a slip on an open craving session, or (no id) on a new one: always reachable.
