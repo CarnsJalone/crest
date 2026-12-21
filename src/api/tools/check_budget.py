@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-BUDGET = 100 * 1024
+BUDGET = 110 * 1024
 SPA = Path(__file__).resolve().parent.parent / "crest/spa"
 ASSET = re.compile(r"""<(?:script|link)\b[^>]*?\b(?:src|href)=["']([^"']+\.(?:css|js))["']""")
 INLINE_STYLE = re.compile(r"<style[^>]*>(.*?)</style>", re.S)

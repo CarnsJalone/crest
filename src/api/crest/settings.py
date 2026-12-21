@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     # link back to the right page. Without it, notifications carry no link.
     public_url: str | None = None
 
+    # Browser push. The subject is a `mailto:` address or an https URL the push services can
+    # reach you at (Apple refuses a bad one). Push stays off until it is set. The key pair is made
+    # on first use and kept in the database; set the private key (PEM) only to bring your own.
+    vapid_subject: str | None = None
+    vapid_private_key: str | None = None
+
     # Where nightly `VACUUM INTO` copies go, and how many to keep.
     backup_dir: Path = Path("data/backups")
     backup_keep: int = Field(default=14, ge=1)

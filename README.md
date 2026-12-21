@@ -14,7 +14,7 @@ Get over the crest of a craving, and track every wave. Design: [PLAN.md](PLAN.md
 | M5 core UI (swell → breaks → principles → close-out, slip path, PWA, mobile test matrix) | rebuilt in Angular (M6) |
 | M6 Angular SPA replaces the Jinja UI, plus reports (spec `.rnd/04`) | built (API, flow, reports, Jinja removed); real-phone pass by the user pending |
 | M7 Shape: make swells, breaks and principles in the app, preview the YAML, download it (spec `.rnd/06`) | built; validation pending |
-| M8 Settings menu, break types, check-backs (spec `.rnd/07`, phases 1–4; Web Push is next) | built; validation pending |
+| M8 Settings menu, break types, check-backs (spec `.rnd/07`, phases 1–5) | built; validation pending |
 | M9–M10 (deploy, MCP) | not started |
 
 CI is not set up yet (planned with deploy, M8). Hosting, login and production config storage are open
@@ -170,6 +170,20 @@ service never stops the others. Secrets are never returned by the API (shown as 
 that back keeps the saved value). API: `GET /api/v1/integrations/catalog`, `GET/POST /integrations`,
 `GET/PATCH/DELETE /integrations/{id}`, `POST /integrations/{id}/test`. Set `CREST_SCHEDULER_ENABLED=false`
 to turn the worker off.
+
+### Browser notifications (Web Push)
+
+On the same page, **This browser** turns on notifications that arrive even when crest is closed.
+Set `CREST_VAPID_SUBJECT` (a `mailto:` address or an https URL the push services can reach; Apple
+refuses a bad one) and push is available; until then the card says so. The server makes its signing
+key pair on first use and keeps it in the database (`CREST_VAPID_PRIVATE_KEY` brings your own). It
+needs HTTPS (or `localhost`) and the production build, because it registers the Angular service
+worker, which also caches the app shell. Each push is the same neutral line, always shown as a
+notification. Delivery: Android always; iPhone and iPad only for a Home Screen app (iOS 16.4+);
+Windows, Mac and Linux while the browser is running. A browser the push service reports gone (404,
+410), or that fails five times in a row, is forgotten; the page re-subscribes on the next visit.
+API: `GET /api/v1/push/config`, `GET/POST /push/subscriptions`, `DELETE /push/subscriptions/{id}`,
+`POST /push/subscriptions/{id}/test`.
 
 ### Shape: editing in the app
 

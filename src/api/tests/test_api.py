@@ -34,6 +34,10 @@ EXPECTED_PATHS = {
     "/integrations/catalog",
     "/integrations/{integration_id}",
     "/integrations/{integration_id}/test",
+    "/push/config",
+    "/push/subscriptions",
+    "/push/subscriptions/{sub_id}",
+    "/push/subscriptions/{sub_id}/test",
     *(
         f"/stats/{s}"
         for s in ("summary", "heatmap", "hourly", "crest", "swells", "breaks", "trend", "outcomes")

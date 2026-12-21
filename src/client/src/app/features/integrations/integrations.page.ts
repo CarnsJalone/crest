@@ -8,6 +8,7 @@ import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component
 import { ButtonComponent } from '../../shared/ui/button/button.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
 import { SwitchComponent } from '../../shared/ui/switch/switch.component';
+import { BrowserPushCard } from './browser-push.card';
 import { IntegrationsApi } from './integrations-api';
 
 /** Settings › Integrations: where "How's the water?" can be sent when the app is closed. */
@@ -16,6 +17,7 @@ import { IntegrationsApi } from './integrations-api';
   imports: [
     AlertComponent,
     BackLinkComponent,
+    BrowserPushCard,
     ButtonComponent,
     PageTitleComponent,
     RouterLink,
@@ -33,6 +35,7 @@ import { IntegrationsApi } from './integrations-api';
       <crest-alert message="Couldn't load your services. Try again in a moment." />
     }
     <h2 class="text-lg font-semibold">Notifications</h2>
+    <crest-browser-push-card />
     @if (loaded() && !items().length) {
       <p class="rounded-2xl border border-dashed border-line-strong bg-raised p-4 text-muted">
         Nothing connected yet. Notifications will show up inside crest, and nowhere else.

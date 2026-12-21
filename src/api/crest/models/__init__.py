@@ -13,6 +13,7 @@ from crest.models.config import (
     SwellBreak,
 )
 from crest.models.integrations import Integration, NotificationDelivery
+from crest.models.push import PushSubscription, VapidKey
 from crest.models.tracking import CheckBack, EventType, SessionEvent, Slip, UrgeSession
 
 __all__ = [
@@ -28,10 +29,12 @@ __all__ = [
     "NotificationDelivery",
     "Principle",
     "Profile",
+    "PushSubscription",
     "SessionEvent",
     "Slip",
     "Swell",
     "SwellBreak",
     "UrgeSession",
+    "VapidKey",
     "utcnow",
 ]

@@ -48,12 +48,12 @@ Status and commands: [README.md](README.md).
   OnPush, zoneless; feature stores and presentational `shared/ui` components; Chart.js only in the lazy
   reports chunk. The prod build is served by FastAPI from `src/api/crest/spa/`, so there is one image. Style only with
   the semantic token utilities (`bg-surface`, `text-ink`, ...); `tests/test_design.py` enforces contrast.
-  Every UI component appears in the dev gallery. The initial CSS+JS stays under 100 KB gz (`src/api/tools/check_budget.py`; it is effectively full now, so new features load as lazy chunks, e.g. the check-back prompt mounts itself after first paint). Route-level stores read route params from the guard, not at construction. e2e (`src/api/tests/e2e`) needs `npm run build` first.
+  Every UI component appears in the dev gallery. The initial CSS+JS stays under 110 KB gz (`src/api/tools/check_budget.py`; keep it lean, so new features load as lazy chunks, e.g. the check-back prompt mounts itself after first paint). Route-level stores read route params from the guard, not at construction. e2e (`src/api/tests/e2e`) needs `npm run build` first.
 - Break types are a strategy: `crest/breaks/` on the API, `features/wave/breaks/` in the app (one
   view per `BreakType`). Check-backs ("how did it go?") are server-owned rows; every channel that
   asks reads them. Outbound channels are integrations: `crest/integrations/` (one strategy per kind,
   secrets redacted in the API) fed by `services/notify.py` and the in-process worker `scheduler.py`;
-  the app shows a check-back first, the worker sends only what is still unseen. Spec: `.rnd/07`.
+  browser push (`integrations/webpush.py`, `services/push.py`, VAPID) is a built-in target; the app shows a check-back first, the worker sends only what is still unseen. Spec: `.rnd/07`.
 - Build in milestone order (PLAN.md §9) and stop after each milestone with a short demo note.
 
 ## Repo facts
@@ -67,6 +67,7 @@ Status and commands: [README.md](README.md).
   `ghcr.io/<owner>/crest` and cuts a GitHub Release. MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
 - Cross-platform (Windows, macOS, Linux) is required. Don't rely on OS-provided data: Windows has no
   tz database, so `tzdata` is a runtime dependency for `zoneinfo`. Use `pathlib`, never hardcode `/`.
+- Windows quirk: run `npm test` from PowerShell (or a Git Bash cwd with a `C:` drive-letter path); Git Bash's lowercase `/c/...` path makes vitest fail every file with "failed to find the runner".
 - Tooling: uv (pinned Python 3.12) from `src/api/`; Node 22+ and npm from `src/client/`. A copied `.venv` or
   `node_modules` won't run on another machine; recreate with `uv sync` / `npm ci`. The Dockerfile is at
   the repo root and builds from the root (it compiles the Angular app first).

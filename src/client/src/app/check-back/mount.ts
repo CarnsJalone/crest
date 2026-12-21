@@ -7,4 +7,13 @@ export function mountCheckBack(app: ApplicationRef, injector: EnvironmentInjecto
   const ref = createComponent(CheckBackHostComponent, { environmentInjector: injector });
   app.attachView(ref.hostView);
   document.body.appendChild(ref.location.nativeElement);
+  // A browser that already said yes to notifications: keep its address current (only then).
+  if ('Notification' in window && Notification.permission === 'granted') {
+    void import('../features/integrations/browser-push').then((m) =>
+      injector
+        .get(m.BrowserPush)
+        .keepFresh()
+        .catch(() => undefined),
+    );
+  }
 }

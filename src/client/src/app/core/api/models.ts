@@ -64,3 +64,5 @@ export type ShapeKind = 'swell' | 'break' | 'principle';
 export type IntegrationKind = S['KindOut'];
 export type Integration = S['IntegrationOut'];
 export type IntegrationTest = S['TestOut'];
+export type PushConfig = S['PushConfigOut'];
+export type PushSubscriptionInfo = S['PushSubscriptionOut'];

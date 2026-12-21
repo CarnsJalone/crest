@@ -27,6 +27,8 @@ def tick(factory: sessionmaker[Session], clock: Callable[[], datetime], settings
             clock,
             grace_seconds=settings.check_back_grace_seconds,
             public_url=settings.public_url,
+            vapid_subject=settings.vapid_subject,
+            vapid_private_key=settings.vapid_private_key,
         ).dispatch_due()
 
 

@@ -21,6 +21,7 @@ class Notification:
     title: str
     body: str
     url: str | None = None  # where tapping it should lead, when we know our public address
+    path: str | None = None  # the same place as an app path (for the browser's own origin)
 
 
 class NotificationChannel(Protocol):

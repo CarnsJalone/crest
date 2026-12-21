@@ -1,0 +1,188 @@
+"""Browser push: who is subscribed, and sending to them.
+
+A subscription is a browser that said yes. The server signs each push with its own key pair
+(VAPID), made on first use. A browser that is gone is forgotten; so is one that keeps failing.
+"""
+
+import re
+from collections.abc import Callable
+from datetime import datetime
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from crest import models as m
+from crest.integrations import webpush
+from crest.integrations.base import IntegrationError, Notification
+from crest.schemas.integrations import TestOut
+from crest.schemas.push import PushConfigOut, PushSubscribeIn, PushSubscriptionOut
+from crest.services.errors import Invalid, NotFound
+
+MAX_FAILURES = 5  # in a row; some push services keep answering "ok" for dead browsers
+NEEDS_SUBJECT = (
+    "Set CREST_VAPID_SUBJECT to a mailto: address (or an https address) to turn on browser "
+    "notifications."
+)
+TEST_NOTE = Notification(
+    title="crest", body="This is a test. This is how a check-back arrives.", path="/settings"
+)
+
+
+def label_of(user_agent: str | None) -> str:
+    """ "Chrome on Windows", from the User-Agent; good enough to tell two browsers apart."""
+    ua = user_agent or ""
+    browser = next(
+        (
+            name
+            for name, pat in (
+                ("Edge", r"Edg/"),
+                ("Firefox", r"Firefox/"),
+                ("Chrome", r"Chrome/|CriOS/"),
+                ("Safari", r"Safari/"),
+            )
+            if re.search(pat, ua)
+        ),
+        "Browser",
+    )
+    system = next(
+        (
+            name
+            for name, pat in (
+                ("iPhone", r"iPhone"),
+                ("iPad", r"iPad"),
+                ("Android", r"Android"),
+                ("Windows", r"Windows"),
+                ("Mac", r"Macintosh"),
+                ("Linux", r"Linux"),
+            )
+            if re.search(pat, ua)
+        ),
+        None,
+    )
+    return f"{browser} on {system}" if system else browser
+
+
+class PushService:
+    def __init__(
+        self,
+        session: Session,
+        now: Callable[[], datetime] = m.utcnow,
+        *,
+        subject: str | None = None,
+        private_key: str | None = None,
+    ):
+        self.s, self.now = session, now
+        self.subject = (subject or "").strip() or None
+        self.override = (private_key or "").strip() or None
+
+    # ---- the key pair ------------------------------------------------------------------------
+
+    @property
+    def available(self) -> bool:
+        return self.subject is not None
+
+    def _keys(self) -> tuple[str, str]:
+        """(private PEM, public key). Made once and kept."""
+        if self.override:
+            return self.override, webpush.public_key_of(self.override)
+        row = self.s.get(m.VapidKey, 1)
+        if row is None:
+            pem, public = webpush.generate_keys()
+            row = m.VapidKey(id=1, private_pem=pem, public_b64url=public, created_at=self.now())
+            self.s.add(row)
+            self.s.commit()
+        return row.private_pem, row.public_b64url
+
+    def config(self) -> PushConfigOut:
+        if not self.available:
+            return PushConfigOut(available=False, reason=NEEDS_SUBJECT)
+        return PushConfigOut(available=True, public_key=self._keys()[1])
+
+    # ---- subscriptions -----------------------------------------------------------------------
+
+    def items(self) -> list[PushSubscriptionOut]:
+        rows = self.s.scalars(select(m.PushSubscription).order_by(m.PushSubscription.created_at))
+        return [PushSubscriptionOut.model_validate(r, from_attributes=True) for r in rows]
+
+    def rows(self) -> list[m.PushSubscription]:
+        return list(self.s.scalars(select(m.PushSubscription)))
+
+    def _get(self, sub_id: str) -> m.PushSubscription:
+        row = self.s.get(m.PushSubscription, sub_id)
+        if row is None:
+            raise NotFound("subscription not found")
+        return row
+
+    def subscribe(
+        self, data: PushSubscribeIn, user_agent: str | None = None
+    ) -> PushSubscriptionOut:
+        """Add a browser, or refresh one we already know (same endpoint)."""
+        if not self.available:
+            raise Invalid(NEEDS_SUBJECT)
+        if not data.endpoint.startswith("https://"):
+            raise Invalid("endpoint: a push address must be https")
+        row = self.s.scalar(
+            select(m.PushSubscription).where(m.PushSubscription.endpoint == data.endpoint)
+        )
+        if row is None:
+            row = m.PushSubscription(
+                endpoint=data.endpoint,
+                label=data.label or label_of(user_agent),
+                created_at=self.now(),
+            )
+            self.s.add(row)
+        row.p256dh, row.auth, row.origin, row.failures = (
+            data.keys.p256dh,
+            data.keys.auth,
+            data.origin,
+            0,
+        )
+        if data.label:
+            row.label = data.label
+        self.s.commit()
+        return PushSubscriptionOut.model_validate(row, from_attributes=True)
+
+    def delete(self, sub_id: str) -> None:
+        self.s.delete(self._get(sub_id))
+        self.s.commit()
+
+    # ---- sending -----------------------------------------------------------------------------
+
+    def deliver(
+        self, sub_id: str, note: Notification, *, base: str | None, topic: str | None = None
+    ) -> int | None:
+        """Send to one browser and keep the books. Raises IntegrationError on failure."""
+        row = self._get(sub_id)
+        if not self.available or self.subject is None:
+            raise IntegrationError("browser notifications are off")
+        pem, _ = self._keys()
+        try:
+            status = webpush.send(
+                webpush.Subscription(row.endpoint, row.p256dh, row.auth, row.origin),
+                note,
+                private_pem=pem,
+                subject=self.subject,
+                base=base,
+                topic=topic,
+            )
+        except webpush.SubscriptionGone:
+            self.s.delete(row)
+            self.s.commit()
+            raise IntegrationError("that browser is no longer subscribed; removed it") from None
+        except IntegrationError:
+            row.failures += 1
+            if row.failures >= MAX_FAILURES:
+                self.s.delete(row)
+            self.s.commit()
+            raise
+        row.last_ok_at, row.failures = self.now(), 0
+        self.s.commit()
+        return status
+
+    def test(self, sub_id: str, base: str | None) -> TestOut:
+        self._get(sub_id)
+        try:
+            self.deliver(sub_id, TEST_NOTE, base=base)
+        except IntegrationError as e:
+            return TestOut(ok=False, error=str(e)[:300])
+        return TestOut(ok=True)

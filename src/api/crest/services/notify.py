@@ -21,6 +21,7 @@ from crest.models.enums import CheckBackStatus
 from crest.repositories.tracking import TrackingRepo
 from crest.services.errors import Invalid
 from crest.services.integrations import IntegrationService, parse_config
+from crest.services.push import PushService
 
 log = logging.getLogger("crest.notify")
 
@@ -51,17 +52,20 @@ class Dispatcher:
         *,
         grace_seconds: int = 20,
         public_url: str | None = None,
+        vapid_subject: str | None = None,
+        vapid_private_key: str | None = None,
     ):
         self.s, self.now = session, now
         self.grace = timedelta(seconds=grace_seconds)
         self.public_url = public_url.rstrip("/") if public_url else None
         self.repo = TrackingRepo(session)
         self.integrations = IntegrationService(session, now)
+        self.push = PushService(session, now, subject=vapid_subject, private_key=vapid_private_key)
 
     # ---- where to send -----------------------------------------------------------------------
 
-    def targets(self) -> list[Target]:
-        """Every enabled notification service. Other channels (browser push) add themselves here."""
+    def targets(self, cb: m.CheckBack | None = None) -> list[Target]:
+        """Every enabled notification service, and every subscribed browser."""
         found: list[Target] = []
         for row in self.integrations.enabled("notifications"):
             channel = REGISTRY.get(row.kind)
@@ -72,11 +76,19 @@ class Dispatcher:
                 return channel.send(parse_config(channel, row.config), note)
 
             found.append(Target(row.kind, row.id, send))
+        if self.push.available:
+            topic = cb.id.replace("-", "") if cb else None  # a repeat replaces an undelivered one
+            for sub in self.push.rows():
+
+                def push(note: Notification, sid: str = sub.id) -> int | None:
+                    return self.push.deliver(sid, note, base=self.public_url, topic=topic)
+
+                found.append(Target("web-push", sub.id, push))
         return found
 
     def _note(self, cb: m.CheckBack) -> Notification:
         url = f"{self.public_url}/s/{cb.session_id}/close" if self.public_url else None
-        return Notification(title=TITLE, body=BODY, url=url)
+        return Notification(title=TITLE, body=BODY, url=url, path=f"/s/{cb.session_id}/close")
 
     # ---- the work ----------------------------------------------------------------------------
 
@@ -115,7 +127,7 @@ class Dispatcher:
 
     def _send(self, cb: m.CheckBack) -> None:
         note = self._note(cb)
-        for target in self.targets():
+        for target in self.targets(cb):
             delivery = m.NotificationDelivery(
                 check_back_id=cb.id,
                 channel=target.kind,
