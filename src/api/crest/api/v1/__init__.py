@@ -5,11 +5,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from crest.api.v1 import config, sessions, shape, stats
+from crest.api.v1 import config, integrations, sessions, shape, stats
 from crest.services.errors import ServiceError
 
 router = APIRouter(prefix="/api/v1")
-for module in (config, sessions, shape, stats):
+for module in (config, integrations, sessions, shape, stats):
     router.include_router(module.router)
 
 

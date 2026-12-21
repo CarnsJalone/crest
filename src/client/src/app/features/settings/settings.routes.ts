@@ -8,6 +8,11 @@ export const SETTINGS_ROUTES: Routes = [
     loadComponent: () => import('./settings.page').then((m) => m.SettingsPage),
   },
   {
+    path: 'integrations',
+    loadChildren: () =>
+      import('../integrations/integrations.routes').then((m) => m.INTEGRATIONS_ROUTES),
+  },
+  {
     path: 'shape',
     loadChildren: () => import('../shape/shape.routes').then((m) => m.SHAPE_ROUTES),
   },

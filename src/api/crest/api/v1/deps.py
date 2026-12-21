@@ -7,6 +7,7 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from crest.services.config import ConfigService
+from crest.services.integrations import IntegrationService
 from crest.services.sessions import SessionService
 from crest.services.stats import StatsService
 
@@ -34,6 +35,11 @@ def stats_service(db: Db, request: Request) -> StatsService:
     return StatsService(db, request.app.state.clock)
 
 
+def integration_service(db: Db, request: Request) -> IntegrationService:
+    return IntegrationService(db, request.app.state.clock)
+
+
 Config = Annotated[ConfigService, Depends(config_service)]
 Sessions = Annotated[SessionService, Depends(session_service)]
 Stats = Annotated[StatsService, Depends(stats_service)]
+Integrations = Annotated[IntegrationService, Depends(integration_service)]

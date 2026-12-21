@@ -1,0 +1,140 @@
+"""Send a check-back to everywhere that should hear about it.
+
+The server owns the clock. A check-back that the app has already shown (`seen_at`) is not sent
+anywhere else; one the app has not shown within the grace period is sent to every enabled
+notification service. Each attempt is recorded (never the message text).
+"""
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import cast
+
+from sqlalchemy import update
+from sqlalchemy.engine import CursorResult
+from sqlalchemy.orm import Session
+
+from crest import models as m
+from crest.integrations import REGISTRY, IntegrationError, Notification
+from crest.models.enums import CheckBackStatus
+from crest.repositories.tracking import TrackingRepo
+from crest.services.errors import Invalid
+from crest.services.integrations import IntegrationService, parse_config
+
+log = logging.getLogger("crest.notify")
+
+TITLE = "crest"
+BODY = "How's the water?"
+# A check-back this far overdue (the server was down) is dropped rather than sent stale.
+STALE = timedelta(minutes=30)
+
+
+@dataclass(frozen=True)
+class Target:
+    """One place a notification can go: a channel kind, an id for the log, and how to send."""
+
+    kind: str
+    id: str
+    send: Callable[[Notification], int | None]
+
+
+def _short(text: str) -> str:
+    return text[:300]
+
+
+class Dispatcher:
+    def __init__(
+        self,
+        session: Session,
+        now: Callable[[], datetime] = m.utcnow,
+        *,
+        grace_seconds: int = 20,
+        public_url: str | None = None,
+    ):
+        self.s, self.now = session, now
+        self.grace = timedelta(seconds=grace_seconds)
+        self.public_url = public_url.rstrip("/") if public_url else None
+        self.repo = TrackingRepo(session)
+        self.integrations = IntegrationService(session, now)
+
+    # ---- where to send -----------------------------------------------------------------------
+
+    def targets(self) -> list[Target]:
+        """Every enabled notification service. Other channels (browser push) add themselves here."""
+        found: list[Target] = []
+        for row in self.integrations.enabled("notifications"):
+            channel = REGISTRY.get(row.kind)
+            if channel is None:
+                continue
+
+            def send(note: Notification, row: m.Integration = row, channel=channel) -> int | None:
+                return channel.send(parse_config(channel, row.config), note)
+
+            found.append(Target(row.kind, row.id, send))
+        return found
+
+    def _note(self, cb: m.CheckBack) -> Notification:
+        url = f"{self.public_url}/s/{cb.session_id}/close" if self.public_url else None
+        return Notification(title=TITLE, body=BODY, url=url)
+
+    # ---- the work ----------------------------------------------------------------------------
+
+    def dispatch_due(self) -> int:
+        """Send what is due and unseen. Returns how many check-backs were sent."""
+        now = self.now()
+        sent = 0
+        for cb in self.repo.pending_check_backs():
+            if cb.seen_at is not None or cb.dispatched_at is not None:
+                continue
+            if cb.due_at + self.grace > now:
+                continue
+            if now - cb.due_at > STALE:
+                cb.status, cb.resolved_at = CheckBackStatus.CANCELLED, now
+                self.s.commit()
+                continue
+            if self._claim(cb, now):
+                self._send(cb)
+                sent += 1
+        return sent
+
+    def _claim(self, cb: m.CheckBack, now: datetime) -> bool:
+        """Mark it as ours before sending, so two workers (or a reload) never send it twice."""
+        claimed = cast(
+            CursorResult,
+            self.s.execute(
+                update(m.CheckBack)
+                .where(m.CheckBack.id == cb.id, m.CheckBack.dispatched_at.is_(None))
+                .values(dispatched_at=now)
+                .execution_options(synchronize_session=False)
+            ),
+        )
+        self.s.commit()
+        self.s.refresh(cb)
+        return claimed.rowcount == 1
+
+    def _send(self, cb: m.CheckBack) -> None:
+        note = self._note(cb)
+        for target in self.targets():
+            delivery = m.NotificationDelivery(
+                check_back_id=cb.id,
+                channel=target.kind,
+                target_id=target.id,
+                ts=self.now(),
+                ok=True,
+            )
+            try:
+                delivery.status_code = target.send(note)
+            except (IntegrationError, Invalid) as e:
+                delivery.ok, delivery.error = False, _short(str(e))
+            except Exception as e:  # one broken service must not stop the others
+                log.warning("notification via %s failed: %s", target.kind, type(e).__name__)
+                delivery.ok, delivery.error = False, _short(f"unexpected {type(e).__name__}")
+            self.s.add(delivery)
+            self.s.commit()
+            log.info(
+                "check-back sent via %s (%s): %s",
+                target.kind,
+                target.id,
+                "ok" if delivery.ok else "failed",
+            )

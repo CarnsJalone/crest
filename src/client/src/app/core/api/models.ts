@@ -60,3 +60,7 @@ export type ShapeIssue = S['ShapeIssue'];
 export type ShapePreview = S['PreviewOut'];
 export type ShapeExport = S['ExportOut'];
 export type ShapeKind = 'swell' | 'break' | 'principle';
+
+export type IntegrationKind = S['KindOut'];
+export type Integration = S['IntegrationOut'];
+export type IntegrationTest = S['TestOut'];

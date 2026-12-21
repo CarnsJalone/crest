@@ -4,6 +4,7 @@ A factory (no module-level app) so importing this module has no side effects: te
 build their own app with their own settings.
 """
 
+import asyncio
 import logging
 import random
 from collections.abc import AsyncIterator
@@ -12,6 +13,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
+from crest import scheduler
 from crest.api import health, v1
 from crest.bootstrap import ConfigNotFound, boot
 from crest.config.validator import ConfigValidationError
@@ -50,7 +52,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not spa.is_built(settings.spa_dir):
             log.warning("web app not built: %s", spa.NOT_BUILT)
         app.state.ready = True
+        worker = (
+            asyncio.create_task(
+                scheduler.run(factory, lambda: app.state.clock(), settings), name="check-backs"
+            )
+            if settings.scheduler_enabled
+            else None
+        )
         yield
+        if worker is not None:
+            await scheduler.stop(worker)
         engine.dispose()
 
     app = FastAPI(

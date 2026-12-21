@@ -27,6 +27,7 @@ def settings(tmp_path: Path) -> Settings:
         config_dir=tmp_path / "no-config-here",  # missing: dev/test fall back to the example
         config_example_dir=EXAMPLE,
         backup_dir=tmp_path / "backups",
+        scheduler_enabled=False,  # tests call the dispatcher themselves
     )
 
 

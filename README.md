@@ -14,7 +14,7 @@ Get over the crest of a craving, and track every wave. Design: [PLAN.md](PLAN.md
 | M5 core UI (swell → breaks → principles → close-out, slip path, PWA, mobile test matrix) | rebuilt in Angular (M6) |
 | M6 Angular SPA replaces the Jinja UI, plus reports (spec `.rnd/04`) | built (API, flow, reports, Jinja removed); real-phone pass by the user pending |
 | M7 Shape: make swells, breaks and principles in the app, preview the YAML, download it (spec `.rnd/06`) | built; validation pending |
-| M8 Settings menu, break types, check-backs (spec `.rnd/07`, phases 1–3; integrations and Web Push are next) | built; validation pending |
+| M8 Settings menu, break types, check-backs (spec `.rnd/07`, phases 1–4; Web Push is next) | built; validation pending |
 | M9–M10 (deploy, MCP) | not started |
 
 CI is not set up yet (planned with deploy, M8). Hosting, login and production config storage are open
@@ -156,6 +156,20 @@ scope: break                # break (default) = only with breaks that list it
   `/principles?scope=global`, `POST /api/v1/sessions/{id}/breaks/{break}/start` and `.../finish`
   (a timed break answers with `ends_at`), `GET /api/v1/check-backs/pending` (plus `/{id}/seen` and
   `/{id}/snooze`), and `POST /api/v1/config/validate` to check a config without saving it.
+
+### Integrations: sending a check-back elsewhere
+
+Settings › Integrations (`/settings/integrations`) connects services that hear about a check-back when
+the app has not shown it itself. Today there is one kind, **Apprise** (a self-hosted gateway to many
+services; give it a saved config key or service URLs). A background worker in the web process
+(`crest/scheduler.py`, every `CREST_SCHEDULER_INTERVAL_SECONDS`, default 15) sends each due check-back
+once, after a short grace (`CREST_CHECK_BACK_GRACE_SECONDS`, default 20) in which the open app can
+show it first, to every enabled service. The message is always the same ("How's the water?"). It
+carries a link only if `CREST_PUBLIC_URL` is set. Each attempt is logged without the text; one broken
+service never stops the others. Secrets are never returned by the API (shown as `********`; sending
+that back keeps the saved value). API: `GET /api/v1/integrations/catalog`, `GET/POST /integrations`,
+`GET/PATCH/DELETE /integrations/{id}`, `POST /integrations/{id}/test`. Set `CREST_SCHEDULER_ENABLED=false`
+to turn the worker off.
 
 ### Shape: editing in the app
 

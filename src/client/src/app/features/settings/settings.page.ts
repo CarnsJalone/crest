@@ -4,12 +4,14 @@ import { SETTINGS_ITEMS } from '../../layout/nav';
 import { PAGE } from '../../shared/page';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
 import { SHAPE_ICONS } from '../shape/shape-icons';
+import { INTEGRATION_ICONS } from '../integrations/integration-icons';
 import { OptionCardComponent } from '../../shared/ui/option-card/option-card.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
 
 /** `/settings`: the hub. On a phone this is the menu; on desktop the sidebar lists the same pages. */
 /** One line per page; kept here, in the lazy chunk, so the first load stays small. */
 const DESCRIPTIONS: Record<string, string> = {
+  '/settings/integrations': 'Services that can nudge you when a wave has been open a while.',
   '/settings/shape': 'Swells, breaks and principles: what makes a wave rise, and what helps.',
 };
 
@@ -36,6 +38,6 @@ export class SettingsPage {
   protected readonly descriptions = DESCRIPTIONS;
 
   constructor() {
-    registerIcons(SHAPE_ICONS); // the pages listed here bring their own icons
+    registerIcons({ ...SHAPE_ICONS, ...INTEGRATION_ICONS }); // the pages listed here bring their own icons
   }
 }

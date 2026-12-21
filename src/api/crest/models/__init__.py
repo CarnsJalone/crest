@@ -12,6 +12,7 @@ from crest.models.config import (
     Swell,
     SwellBreak,
 )
+from crest.models.integrations import Integration, NotificationDelivery
 from crest.models.tracking import CheckBack, EventType, SessionEvent, Slip, UrgeSession
 
 __all__ = [
@@ -23,6 +24,8 @@ __all__ = [
     "ConfigVersion",
     "EventType",
     "Greeting",
+    "Integration",
+    "NotificationDelivery",
     "Principle",
     "Profile",
     "SessionEvent",

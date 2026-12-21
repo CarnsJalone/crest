@@ -30,6 +30,10 @@ EXPECTED_PATHS = {
     "/check-backs/pending",
     "/check-backs/{check_back_id}/seen",
     "/check-backs/{check_back_id}/snooze",
+    "/integrations",
+    "/integrations/catalog",
+    "/integrations/{integration_id}",
+    "/integrations/{integration_id}/test",
     *(
         f"/stats/{s}"
         for s in ("summary", "heatmap", "hourly", "crest", "swells", "breaks", "trend", "outcomes")

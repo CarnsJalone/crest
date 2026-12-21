@@ -32,6 +32,15 @@ class Settings(BaseSettings):
     # The built Angular app (`npm run build` in client/ writes here; the image ships it).
     spa_dir: Path = Path(__file__).resolve().parent / "spa"
 
+    # The background worker that sends check-backs to notification services.
+    scheduler_enabled: bool = True
+    scheduler_interval_seconds: int = Field(default=15, ge=1)
+    # How long the app gets to show a check-back itself before anything is sent elsewhere.
+    check_back_grace_seconds: int = Field(default=20, ge=0)
+    # Where crest is reached from outside (like https://crest.example.org), so a notification can
+    # link back to the right page. Without it, notifications carry no link.
+    public_url: str | None = None
+
     # Where nightly `VACUUM INTO` copies go, and how many to keep.
     backup_dir: Path = Path("data/backups")
     backup_keep: int = Field(default=14, ge=1)

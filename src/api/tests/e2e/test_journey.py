@@ -169,6 +169,8 @@ def _finish_break(page: Any) -> None:
         button.click()
         if label in ("Done", "I'm back"):
             break
+        if label == "Start":  # the same button becomes "I'm back" once the timer is running
+            sync_api.expect(_main_button(page)).to_have_text("I'm back")
     sync_api.expect(page.get_by_role("heading", name="How's the wave now?")).to_be_visible()
 
 
