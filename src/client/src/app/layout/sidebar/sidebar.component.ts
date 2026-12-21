@@ -37,6 +37,22 @@ import type { NavItem } from '../nav';
         <crest-icon [name]="item.icon" />
         <span class="rail-label">{{ item.label }}</span>
       </a>
+      @if (item.children; as children) {
+        <!-- Sub-pages only while the rail is open; the collapsed rail shows just the parent. -->
+        <div class="hidden flex-col gap-1 group-hover/rail:flex group-focus-within/rail:flex">
+          @for (child of children; track child.path) {
+            <a
+              [routerLink]="child.path"
+              routerLinkActive="bg-primary-soft text-on-primary-soft"
+              [routerLinkActiveOptions]="{ exact: child.exact }"
+              ariaCurrentWhenActive="page"
+              class="tap flex items-center gap-3 rounded-xl py-1 pr-3 pl-12 text-sm font-medium"
+            >
+              {{ child.label }}
+            </a>
+          }
+        </div>
+      }
     }
     <crest-theme-toggle [labelled]="true" class="mt-auto" />
   </nav>`,

@@ -8,6 +8,20 @@ class PrincipleScope(StrEnum):
     GLOBAL = "global"  # shown everywhere, behind "Remember why"
 
 
+class BreakType(StrEnum):
+    """How a break is done. Each type has one strategy on the API and one view in the app."""
+
+    GUIDED_INSTRUCTIONS = "guided-instructions"  # read it, or follow its steps, then "Done"
+    GAME = "game"  # a short visual game (not built yet)
+    BACKGROUND_TASK = "background-task"  # go do it away from the screen; a timer brings you back
+
+
+class BreakResult(StrEnum):
+    DONE = "done"
+    SKIPPED = "skipped"
+    STOPPED = "stopped"
+
+
 class SessionEntry(StrEnum):
     OK_CHECKIN = "ok_checkin"  # "I'm OK right now"
     CRAVING = "craving"  # "Riding a wave"
@@ -29,6 +43,8 @@ class EventTypeCode(StrEnum):
     PRINCIPLE_VIEWED = "principle_viewed"
     INTENSITY_RATED = "intensity_rated"
     SLIP_LOGGED = "slip_logged"
+    BREAK_STARTED = "break_started"
+    BREAK_FINISHED = "break_finished"
 
 
 class ConfigSource(StrEnum):

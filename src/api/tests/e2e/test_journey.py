@@ -541,7 +541,7 @@ def test_shape_pages_fit_every_device(
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     expect = sync_api.expect
 
-    page.goto(base_url + "/shape")
+    page.goto(base_url + "/settings/shape")
     expect(page.get_by_role("heading", name="Shape", exact=True)).to_be_visible()
     expect(page.get_by_text("set up from config files")).to_be_visible()
     expect(page.get_by_text("From your config files").first).to_be_visible()
@@ -552,7 +552,7 @@ def test_shape_pages_fit_every_device(
     _check(page, shots, tag, "2-new-swell")
 
     # A file item opens read-only: locked, no Save, fields disabled.
-    page.goto(base_url + "/shape/swell/bored")
+    page.goto(base_url + "/settings/shape/swell/bored")
     expect(page.get_by_text("comes from your config files").first).to_be_visible()
     expect(page.get_by_role("button", name="Save")).to_have_count(0)
     expect(page.get_by_label("Name", exact=True)).to_be_disabled()
@@ -566,7 +566,7 @@ def test_make_a_swell_and_ride_it(browser: Any, base_url: str, shots: Path) -> N
     ctx = _context(browser, "desktop-1366", "light")
     page = ctx.new_page()
     expect = sync_api.expect
-    page.goto(base_url + "/shape")
+    page.goto(base_url + "/settings/shape")
 
     # The first save of a visit asks once; the id follows the name.
     page.get_by_role("link", name="Add a break").click()
@@ -604,17 +604,17 @@ def test_make_a_swell_and_ride_it(browser: Any, base_url: str, shots: Path) -> N
     ctx.request.patch(f"{api}/sessions/{open_id}", data={"outcome": "abandoned"})
 
     # It can't be deleted while a swell uses it; deleting the swell frees it.
-    page.goto(base_url + "/shape/break/stretch-it-out")
+    page.goto(base_url + "/settings/shape/break/stretch-it-out")
     page.get_by_role("button", name="Delete").click()
     page.get_by_role("dialog").get_by_role("button", name="Delete").click()
     expect(page.get_by_role("heading", name="Still in use")).to_be_visible()
     expect(page.get_by_role("dialog")).to_contain_text("swell:restless-legs")
     page.get_by_role("button", name="OK").click()
-    page.goto(base_url + "/shape/swell/restless-legs")
+    page.goto(base_url + "/settings/shape/swell/restless-legs")
     page.get_by_role("button", name="Delete").click()
     page.get_by_role("dialog").get_by_role("button", name="Delete").click()
     expect(page.get_by_role("link", name="Restless legs")).to_have_count(0)
-    page.goto(base_url + "/shape/break/stretch-it-out")
+    page.goto(base_url + "/settings/shape/break/stretch-it-out")
     page.get_by_role("button", name="Delete").click()
     page.get_by_role("dialog").get_by_role("button", name="Delete").click()
     expect(page.get_by_role("link", name="Stretch it out")).to_have_count(0)
@@ -626,7 +626,7 @@ def test_bring_it_ashore(browser: Any, base_url: str, shots: Path) -> None:
     ctx = _context(browser, "Pixel 7", "light")
     page = ctx.new_page()
     expect = sync_api.expect
-    page.goto(base_url + "/shape")
+    page.goto(base_url + "/settings/shape")
     page.get_by_role("button", name="Bring it ashore").click()
     dialog = page.get_by_role("dialog")
     expect(dialog.get_by_text("Unzip crest-config.zip")).to_be_visible()
@@ -677,7 +677,7 @@ def test_shape_map(browser: Any, base_url: str, shots: Path, device: str) -> Non
     ctx = _context(browser, device, "light")
     page = ctx.new_page()
     expect = sync_api.expect
-    page.goto(base_url + "/shape")
+    page.goto(base_url + "/settings/shape")
     page.get_by_role("link", name="See the map").click()
     expect(page.get_by_role("heading", name="Map")).to_be_visible()
     tag = f"shape-map-{device}"

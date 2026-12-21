@@ -14,7 +14,7 @@ const LISTS = { swell: 'swells', break: 'breaks', principle: 'principles' } as c
 
 /**
  * Everything Shape knows: the config as it is now (with where each item came from) and the
- * writes. Provided on the `/shape` route, so it lives as long as the editor is open.
+ * writes. Provided on the `/settings/shape` route, so it lives as long as the editor is open.
  */
 @Injectable()
 export class ShapeStore {

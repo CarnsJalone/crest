@@ -75,7 +75,7 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: PAGE },
-  template: `<crest-back-link to="/shape" label="Shape" />
+  template: `<crest-back-link to="/settings/shape" label="Shape" />
     <crest-page-title>{{ title() }}</crest-page-title>
 
     @if (store.overview.value() && !missing()) {
@@ -275,7 +275,7 @@ export class ItemFormPage {
   private readonly api = inject(ApiClient);
   private readonly router = inject(Router);
 
-  /** From the route: `/shape/:kind/new` or `/shape/:kind/:id`. */
+  /** From the route: `/settings/shape/:kind/new` or `/settings/shape/:kind/:id`. */
   readonly kind = input.required<string>();
   readonly id = input<string | undefined>();
 
@@ -404,7 +404,7 @@ export class ItemFormPage {
     const ok = await this.store.save(kind, this.isNew() ? null : (this.id() ?? null), this.data());
     if (!ok) return;
     const saved = kind === 'crest' ? 'settings' : this.draft().name;
-    await this.router.navigate(['/shape'], { queryParams: { saved } });
+    await this.router.navigate(['/settings/shape'], { queryParams: { saved } });
   }
 
   protected askDelete(): void {
@@ -416,7 +416,7 @@ export class ItemFormPage {
     const kind = this.which();
     if (kind === 'crest') return;
     const ok = await this.store.remove(kind, this.id() ?? '');
-    if (ok) await this.router.navigate(['/shape']);
+    if (ok) await this.router.navigate(['/settings/shape']);
     else if (this.store.error()?.is('in_use')) this.inUse().open();
   }
 }

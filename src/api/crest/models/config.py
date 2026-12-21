@@ -13,7 +13,7 @@ from sqlalchemy import JSON, Boolean, ForeignKey, Integer, String, Text, UniqueC
 from sqlalchemy.orm import Mapped, mapped_column
 
 from crest.models.base import Base, UTCDateTime, str_enum, utcnow
-from crest.models.enums import ConfigSource, PrincipleScope
+from crest.models.enums import BreakType, ConfigSource, PrincipleScope
 
 SLUG = String(64)
 
@@ -75,8 +75,23 @@ class Break(Base):
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str | None] = mapped_column(Text)
     icon: Mapped[str | None] = mapped_column(String(64))
+    type: Mapped[BreakType] = mapped_column(
+        str_enum(BreakType, "break_type"),
+        default=BreakType.GUIDED_INSTRUCTIONS,
+        server_default=BreakType.GUIDED_INSTRUCTIONS.value,
+    )
+    # The type's own fields: `{"steps": [{"text", "seconds"}], "minutes": 3}`.
+    settings: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     position: Mapped[int] = mapped_column(Integer)
     archived_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+    @property
+    def steps(self) -> list[dict[str, Any]]:
+        return list((self.settings or {}).get("steps") or [])
+
+    @property
+    def minutes(self) -> int | None:
+        return (self.settings or {}).get("minutes")
 
 
 class Principle(Base):

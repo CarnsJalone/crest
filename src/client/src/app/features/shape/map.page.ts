@@ -40,7 +40,7 @@ const COLUMNS = [
   imports: [AlertComponent, BackLinkComponent, LockBadgeComponent, PageTitleComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: PAGE_WIDE },
-  template: `<crest-back-link to="/shape" label="Shape" />
+  template: `<crest-back-link to="/settings/shape" label="Shape" />
     <crest-page-title>Map</crest-page-title>
     <p class="text-lg text-muted">How a swell leads to breaks, and breaks to principles.</p>
 
@@ -62,7 +62,7 @@ const COLUMNS = [
             <h2 class="text-xl">{{ col.title }}</h2>
             @for (i of store.items(col.kind); track i.id) {
               <a
-                [routerLink]="['/shape', col.kind, i.id]"
+                [routerLink]="['/settings/shape', col.kind, i.id]"
                 [attr.data-card]="col.kind + ':' + i.id"
                 class="tap flex flex-col gap-1 rounded-2xl border p-3"
                 [class]="
@@ -93,7 +93,7 @@ const COLUMNS = [
           <section class="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
             <h2 class="text-xl">
               <a
-                [routerLink]="['/shape', 'swell', s.id]"
+                [routerLink]="['/settings/shape', 'swell', s.id]"
                 class="tap flex items-center underline underline-offset-4"
                 >{{ name(s) }}</a
               >
@@ -101,12 +101,12 @@ const COLUMNS = [
             <ul class="flex flex-col gap-1 pl-4">
               @for (b of children(s, 'breaks', 'break'); track b.id) {
                 <li>
-                  <a [routerLink]="['/shape', 'break', b.id]" class="tap flex items-center"
+                  <a [routerLink]="['/settings/shape', 'break', b.id]" class="tap flex items-center"
                     >→ {{ name(b) }}</a
                   >
                   @for (p of children(b, 'principles', 'principle'); track p.id) {
                     <a
-                      [routerLink]="['/shape', 'principle', p.id]"
+                      [routerLink]="['/settings/shape', 'principle', p.id]"
                       class="tap ml-6 flex items-center text-muted"
                       >→ {{ name(p) }}</a
                     >

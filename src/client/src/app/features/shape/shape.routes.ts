@@ -1,7 +1,7 @@
 import type { Routes } from '@angular/router';
 import { ShapeStore } from './shape.store';
 
-/** `/shape`: the overview, and one form for creating or editing an item. */
+/** `/settings/shape`: the overview, and one form for creating or editing an item. */
 export const SHAPE_ROUTES: Routes = [
   {
     path: '',

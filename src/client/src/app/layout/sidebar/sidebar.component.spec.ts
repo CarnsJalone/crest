@@ -10,8 +10,9 @@ describe('SidebarComponent', () => {
     fixture.componentRef.setInput('items', NAV_ITEMS);
     await fixture.whenStable();
     const el: HTMLElement = fixture.nativeElement;
-    for (const item of NAV_ITEMS) expect(el.textContent).toContain(item.label);
+    const all = NAV_ITEMS.flatMap((i) => [i, ...(i.children ?? [])]);
+    for (const item of all) expect(el.textContent).toContain(item.label);
     expect(el.querySelector('crest-theme-toggle button[aria-pressed]')).not.toBeNull();
-    expect(el.querySelectorAll('a[href]').length).toBe(NAV_ITEMS.length + 1); // + the brand link
+    expect(el.querySelectorAll('a[href]').length).toBe(all.length + 1); // + the brand link
   });
 });

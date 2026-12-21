@@ -9,7 +9,9 @@ Structural rules live here (types, lengths, slug format, unknown keys rejected).
 from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from crest.models.enums import BreakType
 
 Slug = Annotated[
     str,
@@ -70,14 +72,46 @@ class Swell(_Strict):
     breaks: Annotated[list[Ref], Field(min_length=1)]
 
 
+class Step(_Strict):
+    text: Annotated[str, Field(min_length=1, max_length=300)]
+    seconds: Annotated[int, Field(ge=5, le=600)] | None = Field(
+        default=None, description="Optional timer for this step"
+    )
+
+
+DEFAULT_BACKGROUND_MINUTES = 3
+
+
 class Break(_Strict):
-    """One thing that helps a rising wave."""
+    """One thing that helps a rising wave.
+
+    `type` decides how it is done: `guided-instructions` (the default; optional `steps`),
+    `background-task` (go do it away from the screen; `minutes` is the timer, default 3) or `game`
+    (not available yet).
+    """
 
     id: Slug
     name: Name
     description: Description | None = None
     icon: Icon | None = None
+    type: BreakType = BreakType.GUIDED_INSTRUCTIONS
+    steps: Annotated[list[Step], Field(max_length=20)] = Field(
+        default_factory=list, description="Only for guided-instructions"
+    )
+    minutes: Annotated[int, Field(ge=1, le=60)] | None = Field(
+        default=None, description="Only for background-task; the timer (default 3)"
+    )
     principles: list[Ref] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _fits_type(self) -> "Break":
+        if self.type is BreakType.GAME:
+            raise ValueError("game breaks are not available yet")
+        if self.steps and self.type is not BreakType.GUIDED_INSTRUCTIONS:
+            raise ValueError(f"steps only apply to {BreakType.GUIDED_INSTRUCTIONS.value} breaks")
+        if self.minutes is not None and self.type is not BreakType.BACKGROUND_TASK:
+            raise ValueError(f"minutes only applies to {BreakType.BACKGROUND_TASK.value} breaks")
+        return self
 
 
 class Principle(_Strict):
