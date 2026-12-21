@@ -32,6 +32,12 @@ uv run uvicorn crest.main:create_app --factory --reload
 # http://127.0.0.1:8000/ready, /api/docs
 ```
 
+To run it the way production does (one process, the built app, `CREST_ENV=prod`), use
+`./.dev/prod-build.ps1` from the repo root (PowerShell; `-SkipBuild`, `-Port`, `-ListenAll`, `-CleanInstall`). It
+compiles the client into `src/api/crest/spa/` and starts uvicorn. Browser notifications only work in
+this mode; the in-app page Settings › Integrations › Setup and troubleshooting has the steps and
+live checks.
+
 The web app is an Angular SPA in `src/client/` (Node 22+, `.nvmrc`). It only talks to `/api/v1`.
 
 ```bash

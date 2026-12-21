@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
 import { BrowserPush, type PushState } from './browser-push';
@@ -14,7 +15,7 @@ const WHY: Partial<Record<PushState, string>> = {
 /** "This browser": notifications that arrive even when crest isn't open. */
 @Component({
   selector: 'crest-browser-push-card',
-  imports: [AlertComponent, ButtonComponent],
+  imports: [AlertComponent, ButtonComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<section class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
     <h3 class="text-lg font-semibold">This browser</h3>
@@ -58,6 +59,11 @@ const WHY: Partial<Record<PushState, string>> = {
     }
     @if (push.error()) {
       <crest-alert [message]="push.error()" />
+    }
+    @if (push.state() !== 'on') {
+      <a class="tap w-fit underline underline-offset-4" routerLink="/settings/integrations/help"
+        >How to set this up</a
+      >
     }
     @let others = otherBrowsers();
     @if (others.length) {

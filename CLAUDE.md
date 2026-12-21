@@ -67,6 +67,7 @@ Status and commands: [README.md](README.md).
   `ghcr.io/<owner>/crest` and cuts a GitHub Release. MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
 - Cross-platform (Windows, macOS, Linux) is required. Don't rely on OS-provided data: Windows has no
   tz database, so `tzdata` is a runtime dependency for `zoneinfo`. Use `pathlib`, never hardcode `/`.
+- `.dev/prod-build.ps1` builds the client and runs the API in prod mode (the only local mode with the service worker, so push testing happens there). User-facing setup steps live in the app (Settings › Integrations › Setup and troubleshooting), not only in the README.
 - Windows quirk: run `npm test` from PowerShell (or a Git Bash cwd with a `C:` drive-letter path); Git Bash's lowercase `/c/...` path makes vitest fail every file with "failed to find the runner".
 - Tooling: uv (pinned Python 3.12) from `src/api/`; Node 22+ and npm from `src/client/`. A copied `.venv` or
   `node_modules` won't run on another machine; recreate with `uv sync` / `npm ci`. The Dockerfile is at

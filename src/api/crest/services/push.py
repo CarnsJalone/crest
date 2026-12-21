@@ -22,8 +22,8 @@ from crest.services.errors import Invalid, NotFound
 
 MAX_FAILURES = 5  # in a row; some push services keep answering "ok" for dead browsers
 NEEDS_SUBJECT = (
-    "Set CREST_VAPID_SUBJECT to a mailto: address (or an https address) to turn on browser "
-    "notifications."
+    "Browser notifications are off: the server needs a contact address. Set "
+    "CREST_VAPID_SUBJECT (a mailto: address) and restart; Setup and troubleshooting has the steps."
 )
 TEST_NOTE = Notification(
     title="crest", body="This is a test. This is how a check-back arrives.", path="/settings"

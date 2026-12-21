@@ -31,6 +31,9 @@ import { IntegrationsApi } from './integrations-api';
       Services that can nudge you when a wave has been open a while. The message is always the same,
       short and private: it never says what the wave was about.
     </p>
+    <a class="w-fit underline underline-offset-4" routerLink="help"
+      >Setup and troubleshooting: what to configure, and what to check when nothing arrives</a
+    >
     @if (failed()) {
       <crest-alert message="Couldn't load your services. Try again in a moment." />
     }

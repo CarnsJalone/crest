@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyBytes, pushState, type Environment } from './browser-push';
+import { isAppleMobile, keyBytes, pushState, type Environment } from './browser-push';
 
 const base: Environment = {
   ios: false,
@@ -32,5 +32,14 @@ describe('keyBytes', () => {
   it('turns a base64url key into bytes', () => {
     expect(Array.from(keyBytes('AQID'))).toEqual([1, 2, 3]);
     expect(Array.from(keyBytes('-_8'))).toEqual([251, 255]);
+  });
+});
+
+describe('isAppleMobile', () => {
+  it('spots iPhones and iPads, including iPads that say they are Macs', () => {
+    expect(isAppleMobile('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)', 5)).toBe(true);
+    expect(isAppleMobile('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5)).toBe(true);
+    expect(isAppleMobile('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0)).toBe(false);
+    expect(isAppleMobile('Mozilla/5.0 (Windows NT 10.0)', 10)).toBe(false);
   });
 });

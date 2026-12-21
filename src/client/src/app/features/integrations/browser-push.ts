@@ -34,6 +34,14 @@ export function pushState(e: Environment): PushState {
   return e.subscribed && e.permission === 'granted' ? 'on' : 'off';
 }
 
+/** iPhone or iPad. iPadOS Safari says it is a Mac, so a touch screen gives it away. */
+export function isAppleMobile(
+  ua: string = navigator.userAgent,
+  touchPoints: number = navigator.maxTouchPoints,
+): boolean {
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1);
+}
+
 /** The server's public key (base64url) as the bytes the browser wants. */
 export function keyBytes(key: string): Uint8Array<ArrayBuffer> {
   const padded = (key + '='.repeat((4 - (key.length % 4)) % 4))
@@ -70,7 +78,7 @@ export class BrowserPush {
       'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
     this.state.set(
       pushState({
-        ios: /iPhone|iPad|iPod/.test(navigator.userAgent),
+        ios: isAppleMobile(),
         standalone:
           (navigator as { standalone?: boolean }).standalone === true ||
           matchMedia('(display-mode: standalone)').matches,

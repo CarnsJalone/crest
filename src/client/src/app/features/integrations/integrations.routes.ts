@@ -8,6 +8,11 @@ export const INTEGRATIONS_ROUTES: Routes = [
     loadComponent: () => import('./integrations.page').then((m) => m.IntegrationsPage),
   },
   {
+    path: 'help',
+    title: 'Setup and troubleshooting',
+    loadComponent: () => import('./setup-help.page').then((m) => m.SetupHelpPage),
+  },
+  {
     path: 'new/:kind',
     title: 'Add a service',
     loadComponent: () => import('./integration-form.page').then((m) => m.IntegrationFormPage),
