@@ -709,6 +709,113 @@
         }
       }
     },
+    "/api/v1/sessions/{session_id}/breaks/{break_id}/start": {
+      "post": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Start Break",
+        "description": "Begin a break on a craving session. A timed break says when it ends (`ends_at`).",
+        "operationId": "start_break_api_v1_sessions__session_id__breaks__break_id__start_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "break_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Break Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreakStartOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{session_id}/breaks/{break_id}/finish": {
+      "post": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Finish Break",
+        "description": "Record how a break ended: `done`, `skipped` or `stopped`.",
+        "operationId": "finish_break_api_v1_sessions__session_id__breaks__break_id__finish_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "break_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Break Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BreakFinishIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sessions/{session_id}/slip": {
       "post": {
         "tags": [
@@ -1723,6 +1830,18 @@
         ],
         "title": "BreakDetail"
       },
+      "BreakFinishIn": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/BreakResult"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result"
+        ],
+        "title": "BreakFinishIn"
+      },
       "BreakOut": {
         "properties": {
           "id": {
@@ -1754,14 +1873,92 @@
               }
             ],
             "title": "Icon"
+          },
+          "type": {
+            "$ref": "#/components/schemas/BreakType"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepOut"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "name"
+          "name",
+          "type",
+          "steps"
         ],
         "title": "BreakOut"
+      },
+      "BreakResult": {
+        "type": "string",
+        "enum": [
+          "done",
+          "skipped",
+          "stopped"
+        ],
+        "title": "BreakResult"
+      },
+      "BreakStartOut": {
+        "properties": {
+          "break_id": {
+            "type": "string",
+            "title": "Break Id"
+          },
+          "type": {
+            "$ref": "#/components/schemas/BreakType"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "break_id",
+          "type",
+          "started_at",
+          "ends_at"
+        ],
+        "title": "BreakStartOut"
+      },
+      "BreakType": {
+        "type": "string",
+        "enum": [
+          "guided-instructions",
+          "game",
+          "background-task"
+        ],
+        "title": "BreakType",
+        "description": "How a break is done. Each type has one strategy on the API and one view in the app."
       },
       "CrestOut": {
         "properties": {
@@ -2972,6 +3169,30 @@
         },
         "type": "object",
         "title": "SlipIn"
+      },
+      "StepOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "StepOut"
       },
       "SummaryOut": {
         "properties": {

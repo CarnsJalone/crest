@@ -155,6 +155,23 @@ def _check(page: Any, shots: Path, tag: str, step: str) -> None:
         page.evaluate("window.scrollTo(0, 0)")
 
 
+def _main_button(page: Any) -> Any:
+    """The big button at the bottom of a break page: Done, Next or Start, by the break's type."""
+    return page.get_by_role("button", name=re.compile(r"^(Done|Next|Start|I'm back)$")).first
+
+
+def _finish_break(page: Any) -> None:
+    """Get through whichever kind of break this is, to the "How's the wave now?" step."""
+    for _ in range(10):
+        button = _main_button(page)
+        sync_api.expect(button).to_be_visible()
+        label = button.inner_text().strip()
+        button.click()
+        if label in ("Done", "I'm back"):
+            break
+    sync_api.expect(page.get_by_role("heading", name="How's the wave now?")).to_be_visible()
+
+
 @pytest.mark.e2e
 @pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("device", DEVICES)
@@ -186,7 +203,7 @@ def test_journey(browser: Any, base_url: str, shots: Path, device: str, theme: s
     page.get_by_role("button", name="I can't decide").click()
     page.wait_for_url("**/b/**", timeout=10_000)
 
-    expect(page.get_by_role("link", name="Done")).to_be_visible()
+    expect(_main_button(page)).to_be_visible()
     _check(page, shots, tag, "5-break")
     page.get_by_role("button", name="Remember why").click()
     sheet = page.locator("dialog[open]")
@@ -194,7 +211,7 @@ def test_journey(browser: Any, base_url: str, shots: Path, device: str, theme: s
     _check(page, shots, tag, "5b-sheet")
     page.keyboard.press("Escape")
     expect(sheet).to_be_hidden()
-    page.get_by_role("link", name="Done").click()
+    _finish_break(page)
 
     expect(page.get_by_role("heading", name="How's the wave now?")).to_be_visible()
     page.locator("label.tap", has_text="3").first.click()
@@ -258,7 +275,7 @@ def test_intensity_off_swell_skips_the_rating(browser: Any, base_url: str, shots
         page.get_by_role("heading", name="Something caught you off guard")
     ).to_be_visible()
     page.get_by_role("link", name="Splash cold water").click()
-    page.get_by_role("link", name="Done").click()
+    page.get_by_role("button", name="Done").click()
     sync_api.expect(page.get_by_role("heading", name="How's the wave now?")).to_be_visible()
     sync_api.expect(page.get_by_text("Rate it again")).to_have_count(0)
     page.get_by_role("button", name="I rode it out").click()
@@ -305,7 +322,7 @@ def test_every_break_page_fits_a_small_phone(browser: Any, base_url: str, shots:
         assert breaks, swell
         for b in breaks:
             page.goto(f"{base_url}/s/{sid}/b/{b['id']}")
-            sync_api.expect(page.get_by_role("link", name="Done")).to_be_visible()
+            sync_api.expect(_main_button(page)).to_be_visible()
             _check(page, shots, f"sweep-{swell}", b["id"])
         ctx.request.patch(f"{api}/sessions/{sid}", data={"outcome": "rode_it_out"})
     ctx.close()
@@ -320,7 +337,7 @@ def test_back_then_resubmit_is_not_a_dead_end(browser: Any, base_url: str, shots
     page.get_by_role("button", name="Stressed or on edge").click()
     page.get_by_role("button", name="Skip rating").click()
     page.get_by_role("link", name="Take a short walk").click()
-    page.get_by_role("link", name="Done").click()
+    _finish_break(page)
     page.get_by_role("button", name="I rode it out").click()
     sync_api.expect(page.get_by_role("heading", name="You rode it out.")).to_be_visible()
     page.go_back()  # the close page: its wave is over, so the app sends you home
@@ -694,4 +711,31 @@ def test_shape_map(browser: Any, base_url: str, shots: Path, device: str) -> Non
         _check(page, shots, tag, "1-map")
         page.get_by_role("link", name="Bored and restless").first.click()
         expect(page.get_by_text("comes from your config files").first).to_be_visible()
+    ctx.close()
+
+
+@pytest.mark.e2e
+def test_a_timed_break_counts_down_and_asks_how_it_went(
+    browser: Any, base_url: str, shots: Path
+) -> None:
+    ctx = _context(browser, "Pixel 7", "light")
+    page = ctx.new_page()
+    expect = sync_api.expect
+    api = f"{base_url}/api/v1"
+    sid = ctx.request.post(f"{api}/sessions", data={"entry": "craving"}).json()["id"]
+    ctx.request.patch(f"{api}/sessions/{sid}", data={"swell_id": "bored"})
+
+    page.goto(f"{base_url}/s/{sid}/b/short-walk")
+    expect(page.get_by_text("About 3 minutes")).to_be_visible()
+    _check(page, shots, "timed-break", "1-before")
+    page.get_by_role("button", name="Start").click()
+    expect(page.get_by_text("Back in")).to_be_visible()
+    expect(page.get_by_text(re.compile(r"^[0-3]:\d\d$"))).to_be_visible()
+    _check(page, shots, "timed-break", "2-counting")
+
+    page.reload()  # the countdown is picked up again, not restarted
+    expect(page.get_by_text("Back in")).to_be_visible()
+
+    page.get_by_role("button", name="I'm back").click()
+    expect(page.get_by_role("heading", name="How's the wave now?")).to_be_visible()
     ctx.close()

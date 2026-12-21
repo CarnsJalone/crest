@@ -25,7 +25,7 @@ const session = (over: Partial<Session>): Session => ({
 });
 const swell = (intensity: boolean): SwellDetail => ({
   swell: { id: 'bored', name: 'Bored', intensity },
-  breaks: [{ id: 'walk', name: 'Walk' }],
+  breaks: [{ id: 'walk', name: 'Walk', type: 'guided-instructions', steps: [] }],
 });
 
 async function run(need: Need, s: Partial<Session>, sw: SwellDetail | null, breakId = 'walk') {

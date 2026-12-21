@@ -11,11 +11,14 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from crest import models as m
-from crest.models.enums import EventTypeCode, SessionEntry, SessionOutcome
+from crest.breaks import REGISTRY, BreakContext
+from crest.models.enums import BreakResult, EventTypeCode, SessionEntry, SessionOutcome
 from crest.repositories.config import ConfigRepo
 from crest.repositories.tracking import TrackingRepo
 from crest.schemas.sessions import (
     EVENT_RULES,
+    BreakFinishIn,
+    BreakStartOut,
     EventIn,
     EventOut,
     OpenSessionOut,
@@ -192,6 +195,47 @@ class SessionService:
         )
         self.s.commit()
         return event_out(ev)
+
+    def _break_of_swell(self, sess: m.UrgeSession, break_id: str) -> m.Break:
+        if sess.swell_id is None:
+            raise Invalid("choose a swell first")
+        if not self.config.offers_break(sess.swell_id, break_id, sess.config_version_id):
+            raise Invalid(f"break_id: {break_id!r} is not offered by this swell")
+        return require(self.config_repo.break_(break_id), f"break {break_id!r}")
+
+    def start_break(self, session_id: str, break_id: str) -> BreakStartOut:
+        """Begin a break: its type decides what that means (a timed break reports when it ends)."""
+        sess = self._open(session_id)
+        brk = self._break_of_swell(sess, break_id)
+        now = self.now()
+        strategy = REGISTRY[brk.type]
+        started = strategy.start(BreakContext(session=sess, brk=brk, now=now))
+        self.repo.add_event(
+            sess.id,
+            EventTypeCode.BREAK_STARTED,
+            now,
+            swell_id=sess.swell_id,
+            break_id=brk.id,
+            payload={"ends_at": started.ends_at.isoformat()} if started.ends_at else None,
+        )
+        self.s.commit()
+        return BreakStartOut(
+            break_id=brk.id, type=brk.type, started_at=now, ends_at=started.ends_at
+        )
+
+    def finish_break(self, session_id: str, break_id: str, data: BreakFinishIn) -> None:
+        """Record how a break ended: done, skipped or stopped."""
+        sess = self._open(session_id)
+        self._break_of_swell(sess, break_id)
+        self.repo.add_event(
+            sess.id,
+            EventTypeCode.BREAK_FINISHED,
+            self.now(),
+            swell_id=sess.swell_id,
+            break_id=break_id,
+            payload={"result": BreakResult(data.result).value},
+        )
+        self.s.commit()
 
     def slip(self, session_id: str | None, data: SlipIn) -> SessionOut:
         """Log a slip on an open craving session, or (no id) on a new one: always reachable.

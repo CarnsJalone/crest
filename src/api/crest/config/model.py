@@ -74,7 +74,7 @@ class Swell(_Strict):
 
 class Step(_Strict):
     text: Annotated[str, Field(min_length=1, max_length=300)]
-    seconds: Annotated[int, Field(ge=5, le=600)] | None = Field(
+    seconds: Annotated[int, Field(ge=1, le=600)] | None = Field(
         default=None, description="Optional timer for this step"
     )
 

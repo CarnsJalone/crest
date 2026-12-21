@@ -23,6 +23,8 @@ EXPECTED_PATHS = {
     "/sessions/open",
     "/sessions/{session_id}",
     "/sessions/{session_id}/events",
+    "/sessions/{session_id}/breaks/{break_id}/start",
+    "/sessions/{session_id}/breaks/{break_id}/finish",
     "/sessions/{session_id}/slip",
     "/slips",
     *(

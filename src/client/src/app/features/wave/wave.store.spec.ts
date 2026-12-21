@@ -24,7 +24,7 @@ const session = (over: Partial<Session> = {}): Session => ({
 });
 const detail = (intensity: boolean): SwellDetail => ({
   swell: { id: 'bored', name: 'Bored', intensity },
-  breaks: [{ id: 'walk', name: 'Walk' }],
+  breaks: [{ id: 'walk', name: 'Walk', type: 'guided-instructions', steps: [] }],
 });
 
 async function setup() {
@@ -162,6 +162,52 @@ describe('WaveStore', () => {
       .expectOne(`/api/v1/sessions/${SID}/events`)
       .flush({ detail: 'x', code: 'session_closed' }, { status: 409, statusText: 'x' });
     await done;
+    expect(store.error()).toBeNull();
+  });
+
+  it('starts a timed break and returns when it ends', async () => {
+    const { store, http } = await setup();
+    const done = store.startBreak('walk');
+    const req = http.expectOne(`/api/v1/sessions/${SID}/breaks/walk/start`);
+    expect(req.request.method).toBe('POST');
+    const body = {
+      break_id: 'walk',
+      type: 'background-task',
+      started_at: '2026-03-02T12:00:00Z',
+      ends_at: '2026-03-02T12:03:00Z',
+    };
+    req.flush(body);
+    expect((await done)?.ends_at).toBe('2026-03-02T12:03:00Z');
+  });
+
+  it('a break that cannot start shows a warm error and returns null', async () => {
+    const { store, http } = await setup();
+    const done = store.startBreak('walk');
+    http
+      .expectOne(`/api/v1/sessions/${SID}/breaks/walk/start`)
+      .flush({ detail: 'x', code: 'invalid' }, { status: 422, statusText: 'x' });
+    expect(await done).toBeNull();
+    expect(store.error()).not.toBeNull();
+  });
+
+  it('records how a break ended, then asks how the wave is now', async () => {
+    const { store, http, nav } = await setup();
+    const done = store.leaveBreak('walk', 'skipped');
+    const req = http.expectOne(`/api/v1/sessions/${SID}/breaks/walk/finish`);
+    expect(req.request.body).toEqual({ result: 'skipped' });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    await done;
+    expect(nav).toHaveBeenCalledWith(['/s', SID, 'close']);
+  });
+
+  it('still asks how the wave is now when recording fails', async () => {
+    const { store, http, nav } = await setup();
+    const done = store.leaveBreak('walk', 'done');
+    http
+      .expectOne(`/api/v1/sessions/${SID}/breaks/walk/finish`)
+      .flush({ detail: 'x', code: 'session_closed' }, { status: 409, statusText: 'x' });
+    await done;
+    expect(nav).toHaveBeenCalledWith(['/s', SID, 'close']);
     expect(store.error()).toBeNull();
   });
 });

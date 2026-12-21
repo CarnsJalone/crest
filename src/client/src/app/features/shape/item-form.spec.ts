@@ -76,3 +76,43 @@ describe('item form', () => {
     expect(isKind('crest')).toBe(false);
   });
 });
+
+describe('item form: break types', () => {
+  const base = { ...emptyDraft(), id: 'a', name: 'A' };
+
+  it('writes nothing extra for a plain guided break', () => {
+    expect(toData('break', base)).toEqual({ id: 'a', name: 'A', principles: [] });
+  });
+
+  it('writes steps, with optional timers, for a guided break', () => {
+    const d = { ...base, steps: 'Breathe in | 4\n\n  Hold  \nRest | x' };
+    expect(toData('break', d)['steps']).toEqual([
+      { text: 'Breathe in', seconds: 4 },
+      { text: 'Hold' },
+      { text: 'Rest' },
+    ]);
+  });
+
+  it('writes the type and minutes (and no steps) for a background task', () => {
+    const d = { ...base, type: 'background-task' as const, minutes: 5, steps: 'ignored' };
+    expect(toData('break', d)).toMatchObject({ type: 'background-task', minutes: 5 });
+    expect(toData('break', d)).not.toHaveProperty('steps');
+  });
+
+  it('only breaks get type fields', () => {
+    const d = { ...base, type: 'background-task' as const };
+    expect(toData('swell', d)).not.toHaveProperty('type');
+  });
+
+  it('reads them back', () => {
+    const d = fromData('break', {
+      id: 'a',
+      name: 'A',
+      type: 'background-task',
+      minutes: 7,
+    });
+    expect(d).toMatchObject({ type: 'background-task', minutes: 7 });
+    const g = fromData('break', { id: 'a', name: 'A', steps: [{ text: 'Go', seconds: 5 }] });
+    expect(g).toMatchObject({ type: 'guided-instructions', steps: 'Go | 5' });
+  });
+});

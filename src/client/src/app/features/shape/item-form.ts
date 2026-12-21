@@ -1,4 +1,11 @@
-import type { ShapeKind } from '../../core/api/models';
+import type { BreakType, ShapeKind } from '../../core/api/models';
+
+/** The break types the form offers (games are not built yet). */
+export const BREAK_TYPES: readonly { id: BreakType; label: string }[] = [
+  { id: 'guided-instructions', label: 'Read it, or follow steps' },
+  { id: 'background-task', label: 'Go do it, with a timer' },
+];
+export const DEFAULT_MINUTES = 3;
 
 /** What the form edits. One shape for all three kinds; `toData` keeps only what the kind uses. */
 export interface Draft {
@@ -9,6 +16,11 @@ export interface Draft {
   intensity: boolean;
   scope: 'break' | 'global';
   refs: readonly string[];
+  /** Breaks only. */
+  type: BreakType;
+  /** Breaks: one step per line, `text` or `text | seconds`. */
+  steps: string;
+  minutes: number;
 }
 
 export const emptyDraft = (): Draft => ({
@@ -19,6 +31,9 @@ export const emptyDraft = (): Draft => ({
   intensity: true,
   scope: 'break',
   refs: [],
+  type: 'guided-instructions',
+  steps: '',
+  minutes: DEFAULT_MINUTES,
 });
 
 export const KINDS: readonly ShapeKind[] = ['swell', 'break', 'principle'];
@@ -42,12 +57,37 @@ export const REF_KEY: Partial<Record<ShapeKind, 'breaks' | 'principles'>> = {
   break: 'principles',
 };
 
+/** `Breathe in | 4` -> `{text, seconds}`; blank lines are skipped. */
+export function parseSteps(text: string): { text: string; seconds?: number }[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [body = '', secs] = line.split(/\s*\|\s*/, 2);
+      const seconds = secs === undefined ? NaN : parseInt(secs, 10);
+      return Number.isFinite(seconds)
+        ? { text: body, seconds }
+        : { text: line.split('|')[0]!.trim() };
+    });
+}
+
+export function stepsToText(steps: readonly { text: string; seconds?: number | null }[]): string {
+  return steps.map((s) => (s.seconds ? `${s.text} | ${s.seconds}` : s.text)).join('\n');
+}
+
 export function toData(kind: ShapeKind, d: Draft): Record<string, unknown> {
   const data: Record<string, unknown> = { id: d.id, name: d.name };
   if (d.description.trim()) data['description'] = d.description.trim();
   if (d.icon) data['icon'] = d.icon;
   if (kind === 'swell') data['intensity'] = d.intensity;
   if (kind === 'principle') data['scope'] = d.scope;
+  if (kind === 'break' && d.type !== 'guided-instructions') data['type'] = d.type;
+  if (kind === 'break' && d.type === 'guided-instructions') {
+    const steps = parseSteps(d.steps);
+    if (steps.length) data['steps'] = steps;
+  }
+  if (kind === 'break' && d.type === 'background-task') data['minutes'] = d.minutes;
   const key = REF_KEY[kind];
   if (key) data[key] = d.refs.map((id) => ({ id }));
   return data;
@@ -64,6 +104,9 @@ export function fromData(kind: ShapeKind, data: Record<string, unknown>): Draft 
     intensity: data['intensity'] !== false,
     scope: data['scope'] === 'global' ? 'global' : 'break',
     refs,
+    type: data['type'] === 'background-task' ? 'background-task' : 'guided-instructions',
+    steps: stepsToText((data['steps'] as { text: string; seconds?: number }[] | undefined) ?? []),
+    minutes: Number(data['minutes'] ?? DEFAULT_MINUTES),
   };
 }
 

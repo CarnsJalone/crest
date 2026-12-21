@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from crest.models.enums import EventTypeCode, SessionEntry, SessionOutcome
+from crest.models.enums import BreakResult, BreakType, EventTypeCode, SessionEntry, SessionOutcome
 from crest.schemas.config import Orm
 
 Intensity = Annotated[int, Field(ge=1, le=10)]
@@ -65,6 +65,17 @@ class EventOut(Orm):
     break_id: str | None
     principle_id: str | None
     payload: dict[str, object] | None
+
+
+class BreakStartOut(BaseModel):
+    break_id: str
+    type: BreakType
+    started_at: datetime
+    ends_at: datetime | None  # a timed break (background task): when to bring the person back
+
+
+class BreakFinishIn(BaseModel):
+    result: BreakResult
 
 
 class SlipIn(BaseModel):

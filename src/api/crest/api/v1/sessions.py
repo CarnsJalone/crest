@@ -6,6 +6,8 @@ from fastapi import APIRouter, Query, Response, status
 from crest.api.v1.deps import Sessions, Stats
 from crest.models.enums import SessionEntry
 from crest.schemas.sessions import (
+    BreakFinishIn,
+    BreakStartOut,
     EventIn,
     EventOut,
     OpenSessionOut,
@@ -70,6 +72,25 @@ def add_event(session_id: str, data: EventIn, svc: Sessions, response: Response)
     if ev is None:
         response.status_code = status.HTTP_200_OK
     return ev
+
+
+@router.post(
+    "/sessions/{session_id}/breaks/{break_id}/start",
+    response_model=BreakStartOut,
+    status_code=CREATED,
+)
+def start_break(session_id: str, break_id: str, svc: Sessions) -> BreakStartOut:
+    """Begin a break on a craving session. A timed break says when it ends (`ends_at`)."""
+    return svc.start_break(session_id, break_id)
+
+
+@router.post(
+    "/sessions/{session_id}/breaks/{break_id}/finish",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def finish_break(session_id: str, break_id: str, data: BreakFinishIn, svc: Sessions) -> None:
+    """Record how a break ended: `done`, `skipped` or `stopped`."""
+    svc.finish_break(session_id, break_id, data)
 
 
 @router.post("/sessions/{session_id}/slip", response_model=SessionOut, status_code=CREATED)

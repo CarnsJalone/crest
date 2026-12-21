@@ -4,10 +4,12 @@ import {
   effect,
   inject,
   input,
+  resource,
+  signal,
   untracked,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { NgComponentOutlet } from '@angular/common';
 import { ApiClient } from '../../core/api/api-client';
 import { SafetyFooterComponent } from '../../layout/safety-footer/safety-footer.component';
 import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
@@ -15,20 +17,31 @@ import { BottomBarComponent } from '../../shared/ui/bottom-bar/bottom-bar.compon
 import { ButtonComponent } from '../../shared/ui/button/button.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
 import { PAGE } from '../../shared/page';
+import { BREAK_HOST, type BreakHost, type PrimaryAction } from './breaks/break-host';
+import { BREAK_VIEWS } from './breaks/registry';
 import { RememberWhyComponent } from './remember-why.component';
 import { WaveStore } from './wave.store';
 
-/** Step 4: one break, its own principles, and "Done". */
+/**
+ * Step 4: one break. The page owns the title, its principles and the bottom bar; the break's type
+ * decides what sits between them (see `breaks/registry.ts`) and what the main button does.
+ */
 @Component({
   selector: 'crest-break-page',
   imports: [
     BackLinkComponent,
     BottomBarComponent,
     ButtonComponent,
+    NgComponentOutlet,
     PageTitleComponent,
     RememberWhyComponent,
-    RouterLink,
     SafetyFooterComponent,
+  ],
+  providers: [
+    {
+      provide: BREAK_HOST,
+      useFactory: (): BreakHost => ({ primary: signal<PrimaryAction | null>(null) }),
+    },
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: PAGE },
@@ -37,6 +50,9 @@ import { WaveStore } from './wave.store';
     <crest-page-title>{{ d.chosen.name }}</crest-page-title>
     @if (d.chosen.description) {
       <p class="text-lg">{{ d.chosen.description }}</p>
+    }
+    @if (view.value(); as v) {
+      <ng-container *ngComponentOutlet="v; inputs: { detail: d }" />
     }
     @if (d.principles.length) {
       <section class="flex flex-col gap-3" aria-labelledby="keep-in-mind">
@@ -53,7 +69,18 @@ import { WaveStore } from './wave.store';
     }
     <crest-safety-footer [sid]="store.sid" class="mt-auto" />
     <crest-bottom-bar>
-      <a crest-button [routerLink]="['/s', store.sid, 'close']" [full]="true" icon="check">Done</a>
+      @if (host.primary(); as action) {
+        <button
+          crest-button
+          type="button"
+          [full]="true"
+          [icon]="action.icon"
+          [disabled]="action.disabled ?? false"
+          (click)="action.run()"
+        >
+          {{ action.label }}
+        </button>
+      }
       @if (store.principles.value(); as principles) {
         @if (principles.length) {
           <crest-remember-why
@@ -68,6 +95,7 @@ import { WaveStore } from './wave.store';
 })
 export class BreakPage {
   protected readonly store = inject(WaveStore);
+  protected readonly host = inject(BREAK_HOST);
   private readonly api = inject(ApiClient);
 
   /** The route param `:breakId` (bound by withComponentInputBinding). */
@@ -75,6 +103,11 @@ export class BreakPage {
   protected readonly detail = rxResource({
     params: () => this.breakId(),
     stream: ({ params }) => this.api.break(params),
+  });
+  /** The view for this break's type, loaded when the break is known. */
+  protected readonly view = resource({
+    params: () => this.detail.value()?.chosen.type,
+    loader: ({ params }) => BREAK_VIEWS[params](),
   });
 
   constructor() {

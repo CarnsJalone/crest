@@ -3,7 +3,13 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
-import type { NewEvent, Session, SwellDetail } from '../../core/api/models';
+import type {
+  BreakResult,
+  BreakStart,
+  NewEvent,
+  Session,
+  SwellDetail,
+} from '../../core/api/models';
 import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
 import { ApiError } from '../../core/http/api-error';
@@ -91,6 +97,24 @@ export class WaveStore {
   async picked(breakId: string, candidates: number): Promise<void> {
     await this.log({ type: 'random_pick', break_id: breakId, payload: { candidates } });
     await this.router.navigate(['/s', this.sid, 'b', breakId]);
+  }
+
+  /** Begin a break. A timed one comes back with when it ends; `null` if it could not start. */
+  async startBreak(breakId: string): Promise<BreakStart | null> {
+    const started = await this.act('other', () =>
+      firstValueFrom(this.api.startBreak(this.sid, breakId)),
+    );
+    return started ?? null;
+  }
+
+  /** Record how a break ended, then ask how the wave is now. Recording never blocks the way on. */
+  async leaveBreak(breakId: string, result: BreakResult): Promise<void> {
+    try {
+      await firstValueFrom(this.api.finishBreak(this.sid, breakId, result));
+    } catch {
+      // Analytics must never get in the way of someone riding a wave.
+    }
+    await this.router.navigate(['/s', this.sid, 'close']);
   }
 
   /** Close with "I rode it out" and an optional ending rating. */

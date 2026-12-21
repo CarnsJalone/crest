@@ -106,9 +106,28 @@ breaks:                     # at least one, shown in this order
 # breaks/10.short-walk.break.yaml
 id: short-walk
 name: Take a short walk
-description: Ten minutes outside. Leave your phone behind if you can.
+description: Step outside for a few minutes. Leave your phone behind if you can.
+type: background-task       # optional. guided-instructions (default) | background-task
+minutes: 3                  # background-task only: the timer (default 3)
 principles:                 # optional: shown on the break's page
   - id: change-the-scene
+```
+
+A break's `type` decides how it is done:
+
+- `guided-instructions` (the default): read it and press Done, or give it `steps` (one at a time, each
+  with an optional `seconds` timer). Steps only apply to this type.
+- `background-task`: go do it away from the screen. Starting it begins a `minutes` timer (default 3);
+  when it ends, or you tap "I'm back", the app asks how the wave is now. `minutes` only applies here.
+- `game` is reserved for a short visual game and is refused until it is built.
+
+```yaml
+# breaks/60.box-breathing.break.yaml (a guided break with steps)
+id: box-breathing
+name: "Box breathing: in 4, hold 4, out 4, hold 4"
+steps:
+  - { text: Breathe in slowly through your nose., seconds: 4 }
+  - { text: Hold it gently., seconds: 4 }
 ```
 
 ```yaml
@@ -133,11 +152,12 @@ scope: break                # break (default) = only with breaks that list it
   and store the links between swells, breaks and principles per config version, so every past wave
   still shows the setup it was ridden with. Changing nothing changes nothing (same content hash).
 - Over HTTP: `GET /api/v1/swells`, `/swells/{id}`, `/swells/{id}/random`, `/breaks/{id}`,
-  `/principles?scope=global`, and `POST /api/v1/config/validate` to check a config without saving it.
+  `/principles?scope=global`, `POST /api/v1/sessions/{id}/breaks/{break}/start` and `.../finish`
+  (a timed break answers with `ends_at`), and `POST /api/v1/config/validate` to check a config without saving it.
 
 ### Shape: editing in the app
 
-`/shape` lets you add swells, breaks and principles without touching files.
+`/settings/shape` (Settings › Shape; the old `/shape` link redirects) lets you add swells, breaks and principles without touching files.
 
 - **Two kinds of item.** From your config files (locked, greyed out, read-only) and made in the app
   (stored in the database, live the moment they are saved). They are validated together, so a swell made in

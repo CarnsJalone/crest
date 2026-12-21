@@ -1,6 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "BreakType": {
+      "description": "How a break is done. Each type has one strategy on the API and one view in the app.",
+      "enum": [
+        "guided-instructions",
+        "game",
+        "background-task"
+      ],
+      "title": "BreakType",
+      "type": "string"
+    },
     "Ref": {
       "additionalProperties": false,
       "description": "A reference to another item by id. A mapping (not a bare string) leaves room for options.",
@@ -18,10 +28,41 @@
       ],
       "title": "Ref",
       "type": "object"
+    },
+    "Step": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "seconds": {
+          "anyOf": [
+            {
+              "maximum": 600,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional timer for this step",
+          "title": "Seconds"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "Step",
+      "type": "object"
     }
   },
   "additionalProperties": false,
-  "description": "One thing that helps a rising wave.",
+  "description": "One thing that helps a rising wave.\n\n`type` decides how it is done: `guided-instructions` (the default; optional `steps`),\n`background-task` (go do it away from the screen; `minutes` is the timer, default 3) or `game`\n(not available yet).",
   "properties": {
     "id": {
       "description": "Stable id (lowercase-kebab). It is the analytics key: renaming = a new item.",
@@ -63,6 +104,34 @@
       ],
       "default": null,
       "title": "Icon"
+    },
+    "type": {
+      "$ref": "#/$defs/BreakType",
+      "default": "guided-instructions"
+    },
+    "steps": {
+      "description": "Only for guided-instructions",
+      "items": {
+        "$ref": "#/$defs/Step"
+      },
+      "maxItems": 20,
+      "title": "Steps",
+      "type": "array"
+    },
+    "minutes": {
+      "anyOf": [
+        {
+          "maximum": 60,
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Only for background-task; the timer (default 3)",
+      "title": "Minutes"
     },
     "principles": {
       "items": {

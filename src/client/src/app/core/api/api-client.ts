@@ -3,6 +3,8 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import type {
   BreakDetail,
+  BreakResult,
+  BreakStart,
   Crest,
   DateRangeQuery,
   Greeting,
@@ -77,6 +79,13 @@ export class ApiClient {
   /** 201 with the event, or 200 with `null` when `once` skipped a repeat. */
   addEvent(id: string, body: NewEvent): Observable<SessionEvent | null> {
     return this.http.post<SessionEvent | null>(`${V1}/sessions/${id}/events`, body);
+  }
+  /** Begin a break; a timed one says when it ends. */
+  startBreak(id: string, breakId: string): Observable<BreakStart> {
+    return this.http.post<BreakStart>(`${V1}/sessions/${id}/breaks/${breakId}/start`, {});
+  }
+  finishBreak(id: string, breakId: string, result: BreakResult): Observable<void> {
+    return this.http.post<void>(`${V1}/sessions/${id}/breaks/${breakId}/finish`, { result });
   }
   /** Log a slip on the open craving session (`id`) or, with no id, on a new one. */
   slip(body: Slip, id?: string): Observable<Session> {

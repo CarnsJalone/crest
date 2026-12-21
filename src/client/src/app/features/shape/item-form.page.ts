@@ -19,6 +19,7 @@ import { PAGE } from '../../shared/page';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
+import { ChoiceListComponent } from '../../shared/ui/choice-list/choice-list.component';
 import { CodeBlockComponent } from '../../shared/ui/code-block/code-block.component';
 import { IconPickerComponent } from '../../shared/ui/icon-picker/icon-picker.component';
 import { LockBadgeComponent } from '../../shared/ui/lock-badge/lock-badge.component';
@@ -28,6 +29,7 @@ import { SheetComponent } from '../../shared/ui/sheet/sheet.component';
 import { SwitchComponent } from '../../shared/ui/switch/switch.component';
 import { TextFieldComponent } from '../../shared/ui/text-field/text-field.component';
 import {
+  BREAK_TYPES,
   REF_KEY,
   crestFromData,
   crestToData,
@@ -64,6 +66,7 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
     AlertComponent,
     BackLinkComponent,
     ButtonComponent,
+    ChoiceListComponent,
     CodeBlockComponent,
     IconPickerComponent,
     LockBadgeComponent,
@@ -174,6 +177,45 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
               (checkedChange)="patch({ intensity: $event })"
             />
           }
+          @if (which() === 'break') {
+            <crest-choice-list
+              legend="How it's done"
+              [options]="breakTypes"
+              [value]="draft().type"
+              (valueChange)="
+                patch({
+                  type: $event === 'background-task' ? 'background-task' : 'guided-instructions',
+                })
+              "
+            />
+            @if (draft().type === 'guided-instructions') {
+              <div class="flex flex-col gap-2">
+                <label class="font-semibold" for="steps">Steps (optional)</label>
+                <textarea
+                  id="steps"
+                  rows="5"
+                  class="rounded-xl border border-line-strong bg-surface px-4 py-3 text-ink"
+                  [value]="draft().steps"
+                  (input)="patch({ steps: $any($event.target).value })"
+                ></textarea>
+                <span class="text-sm text-muted">
+                  One step per line. Add a timer in seconds after a bar, like: Breathe in | 4
+                </span>
+                @for (m of messages('/steps'); track m) {
+                  <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
+                }
+              </div>
+            } @else {
+              <crest-text-field
+                label="Come back after (minutes)"
+                [value]="'' + draft().minutes"
+                (valueChange)="patch({ minutes: +$event || 3 })"
+              />
+              @for (m of messages('/minutes'); track m) {
+                <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
+              }
+            }
+          }
           @if (which() === 'principle') {
             <div class="flex flex-col gap-2" role="radiogroup" aria-label="Where it shows">
               <span class="font-semibold">Where it shows</span>
@@ -280,6 +322,7 @@ export class ItemFormPage {
   readonly id = input<string | undefined>();
 
   protected readonly icons = ICONS;
+  protected readonly breakTypes = BREAK_TYPES;
   protected readonly showYaml = signal(false);
   protected readonly draft = signal<Draft>(emptyDraft());
   protected readonly crest = signal<CrestDraft>({

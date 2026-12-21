@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict
 
-from crest.models.enums import PrincipleScope
+from crest.models.enums import BreakType, PrincipleScope
 
 
 class Orm(BaseModel):
@@ -32,11 +32,19 @@ class SwellOut(BaseModel):
     intensity: bool  # ask for a 1-10 rating at start and end
 
 
+class StepOut(BaseModel):
+    text: str
+    seconds: int | None = None
+
+
 class BreakOut(Orm):
     id: str
     name: str
     description: str | None = None
     icon: str | None = None
+    type: BreakType
+    steps: list[StepOut]  # guided-instructions; empty when the break has none
+    minutes: int | None = None  # background-task: the timer
 
 
 class SwellsOut(BaseModel):

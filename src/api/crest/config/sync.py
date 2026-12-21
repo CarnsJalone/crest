@@ -9,14 +9,15 @@
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from crest import models as m
-from crest.config.model import Break, Principle, Swell
+from crest.config.model import DEFAULT_BACKGROUND_MINUTES, Break, Principle, Swell
 from crest.config.validator import ConfigBundle, LoadedConfig
-from crest.models.enums import ConfigSource, EventTypeCode, PrincipleScope
+from crest.models.enums import BreakType, ConfigSource, EventTypeCode, PrincipleScope
 
 
 @dataclass(frozen=True)
@@ -50,8 +51,19 @@ def _upsert_breaks(session: Session, items: list[Break]) -> None:
     for i, it in enumerate(items):
         row = session.get(m.Break, it.id) or m.Break(id=it.id)
         row.name, row.description, row.icon = it.name, it.description, it.icon
+        row.type = it.type
+        row.settings = _break_settings(it)
         row.position, row.archived_at = i, None
         session.add(row)
+
+
+def _break_settings(it: Break) -> dict[str, Any] | None:
+    """The type's own fields, as the app reads them back (a background task always has minutes)."""
+    if it.type is BreakType.GUIDED_INSTRUCTIONS:
+        return {"steps": [s.model_dump(mode="json") for s in it.steps]} if it.steps else None
+    if it.type is BreakType.BACKGROUND_TASK:
+        return {"minutes": it.minutes or DEFAULT_BACKGROUND_MINUTES}
+    return None
 
 
 def _upsert_principles(session: Session, items: list[Principle]) -> None:
