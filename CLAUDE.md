@@ -60,6 +60,8 @@ Status and commands: [README.md](README.md).
 - Repo is public. CI/release live in `.github/`: `ci.yml` (api, client, image build) gates `release.yml`,
   which on a `vX.Y.Z` tag (must equal `src/api/pyproject.toml` version) pushes the amd64 image to
   `ghcr.io/<owner>/crest` and cuts a GitHub Release. MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
+- Cross-platform (Windows, macOS, Linux) is required. Don't rely on OS-provided data: Windows has no
+  tz database, so `tzdata` is a runtime dependency for `zoneinfo`. Use `pathlib`, never hardcode `/`.
 - Tooling: uv (pinned Python 3.12) from `src/api/`; Node 22+ and npm from `src/client/`. A copied `.venv` or
   `node_modules` won't run on another machine; recreate with `uv sync` / `npm ci`. The Dockerfile is at
   the repo root and builds from the root (it compiles the Angular app first).
