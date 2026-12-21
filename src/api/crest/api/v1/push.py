@@ -23,7 +23,7 @@ def list_subscriptions(svc: Push) -> list[PushSubscriptionOut]:
 )
 def subscribe(data: PushSubscribeIn, request: Request, svc: Push) -> PushSubscriptionOut:
     """Add this browser, or refresh it (the same address is the same browser)."""
-    return svc.subscribe(data, request.headers.get("user-agent"))
+    return svc.subscribe(data, request.headers.get("user-agent"), request.headers.get("origin"))
 
 
 @router.delete("/push/subscriptions/{sub_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -35,4 +35,4 @@ def unsubscribe(sub_id: str, svc: Push) -> Response:
 @router.post("/push/subscriptions/{sub_id}/test", response_model=TestOut)
 def test_subscription(sub_id: str, request: Request, svc: Push) -> TestOut:
     """Send a neutral test. A failure comes back as `ok: false`, not as an error."""
-    return svc.test(sub_id, request.app.state.settings.public_url or request.headers.get("origin"))
+    return svc.test(sub_id, request.app.state.settings.public_url)

@@ -4,11 +4,20 @@ import json
 from base64 import urlsafe_b64encode
 from dataclasses import dataclass
 
+import requests
 from cryptography.hazmat.primitives import serialization
 from py_vapid import Vapid
 from pywebpush import WebPushException, webpush
 
 from crest.integrations.base import IntegrationError, Notification
+
+
+class _NoRedirects(requests.Session):
+    """A push service answers directly; following a redirect could reach somewhere internal."""
+
+    def request(self, *args, **kwargs):  # type: ignore[no-untyped-def]
+        kwargs["allow_redirects"] = False
+        return super().request(*args, **kwargs)
 
 
 class SubscriptionGone(IntegrationError):
@@ -80,12 +89,15 @@ def send(
             ttl=600,
             headers=headers,
             timeout=10,
+            requests_session=_NoRedirects(),
         )
     except WebPushException as e:
         status = getattr(e.response, "status_code", None)
         if status in (404, 410):
             raise SubscriptionGone("the browser is no longer subscribed") from e
         raise IntegrationError(f"push service refused it ({status or 'no answer'})") from e
+    except (ValueError, TypeError) as e:  # keys the browser sent that cannot be used
+        raise IntegrationError(f"the subscription is unusable ({type(e).__name__})") from e
     except OSError as e:
         raise IntegrationError(f"could not reach the push service ({type(e).__name__})") from e
     return int(getattr(response, "status_code", 201))

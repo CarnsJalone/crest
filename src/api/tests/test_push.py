@@ -92,9 +92,29 @@ def test_subscribe_upserts_by_endpoint_and_hides_the_keys(pclient: TestClient) -
     assert pclient.delete(f"{V1}/push/subscriptions/{a.json()['id']}").status_code == 404
 
 
-def test_an_http_endpoint_is_refused(pclient: TestClient) -> None:
-    r = pclient.post(f"{V1}/push/subscriptions", json=SUB | {"endpoint": "http://x.test/a"})
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "http://push.example.net/a",
+        "https://localhost/a",
+        "https://127.0.0.1/a",
+        "https://169.254.169.254/latest",
+        "https://[::1]/a",
+        "https://printer.local/a",
+        "https://intranet/a",
+    ],
+)
+def test_only_public_push_addresses_are_accepted(pclient: TestClient, endpoint: str) -> None:
+    r = pclient.post(f"{V1}/push/subscriptions", json=SUB | {"endpoint": endpoint})
     assert r.status_code == 422
+
+
+def test_the_origin_is_kept_only_if_the_browser_agrees(pclient: TestClient, db: Session) -> None:
+    pclient.post(f"{V1}/push/subscriptions", json=SUB, headers={"origin": "https://evil.test"})
+    assert db.scalars(select(m.PushSubscription)).one().origin is None
+    pclient.post(f"{V1}/push/subscriptions", json=SUB, headers={"origin": SUB["origin"]})
+    db.expire_all()
+    assert db.scalars(select(m.PushSubscription)).one().origin == SUB["origin"]
 
 
 def test_the_test_button_reports_results(pclient: TestClient, pushes: Pushes) -> None:

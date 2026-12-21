@@ -4,9 +4,11 @@ A subscription is a browser that said yes. The server signs each push with its o
 (VAPID), made on first use. A browser that is gone is forgotten; so is one that keeps failing.
 """
 
+import ipaddress
 import re
 from collections.abc import Callable
 from datetime import datetime
+from urllib.parse import urlsplit
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -26,6 +28,26 @@ NEEDS_SUBJECT = (
 TEST_NOTE = Notification(
     title="crest", body="This is a test. This is how a check-back arrives.", path="/settings"
 )
+
+
+def _origin_ok(origin: str | None) -> str | None:
+    """An `http(s)://host[:port]` with nothing after it, or nothing."""
+    if not origin:
+        return None
+    u = urlsplit(origin)
+    ok = u.scheme in ("http", "https") and u.hostname and not (u.path or u.query or u.fragment)
+    return origin if ok else None
+
+
+def _public_host(endpoint: str) -> bool:
+    """Push services are named hosts on the public internet, so refuse IPs and local names."""
+    host = urlsplit(endpoint).hostname or ""
+    try:
+        ipaddress.ip_address(host)
+        return False
+    except ValueError:
+        pass
+    return "." in host and not host.endswith((".local", ".internal", ".localhost"))
 
 
 def label_of(user_agent: str | None) -> str:
@@ -114,13 +136,18 @@ class PushService:
         return row
 
     def subscribe(
-        self, data: PushSubscribeIn, user_agent: str | None = None
+        self,
+        data: PushSubscribeIn,
+        user_agent: str | None = None,
+        request_origin: str | None = None,
     ) -> PushSubscriptionOut:
         """Add a browser, or refresh one we already know (same endpoint)."""
         if not self.available:
             raise Invalid(NEEDS_SUBJECT)
-        if not data.endpoint.startswith("https://"):
-            raise Invalid("endpoint: a push address must be https")
+        if not data.endpoint.startswith("https://") or not _public_host(data.endpoint):
+            raise Invalid("endpoint: not a push service address")
+        # Only trust the page's own claim about where it lives if the browser agrees.
+        origin = _origin_ok(data.origin) if data.origin == request_origin else None
         row = self.s.scalar(
             select(m.PushSubscription).where(m.PushSubscription.endpoint == data.endpoint)
         )
@@ -134,7 +161,7 @@ class PushService:
         row.p256dh, row.auth, row.origin, row.failures = (
             data.keys.p256dh,
             data.keys.auth,
-            data.origin,
+            origin,
             0,
         )
         if data.label:
