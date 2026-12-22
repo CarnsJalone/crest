@@ -65,19 +65,28 @@ def test_membership_helpers(db: Session, clock: FakeClock) -> None:
 
 def test_profile_and_greeting(db: Session, clock: FakeClock) -> None:
     s = svc(db, clock)
-    assert s.profile().check_back_minutes == 20 and s.profile().timezone == "UTC"
-    assert s.greeting().text in {
+    assert s.profile().check_back_minutes == 20 and s.profile().break_minutes == 3
+    assert s.greeting("Sam").text in {
         "Hello there. Come on in.",
         "Take a breath. You made it here.",
         "Welcome back. No rush.",
     }
 
 
+def test_a_greeting_uses_the_name_it_is_given(db: Session, clock: FakeClock) -> None:
+    from crest.models.greeting import Greeting
+
+    for g in db.query(Greeting):
+        g.text = "Hello {name}."
+    db.commit()
+    assert svc(db, clock).greeting("Sam").text == "Hello Sam."
+
+
 def test_schema_and_validate() -> None:
     assert ConfigService.schema("swell")["title"] == "Swell"
     with pytest.raises(NotFound):
         ConfigService.schema("nonsense")
-    crest = {"profile": {"name": "A"}, "greetings": ["x"]}
+    crest = {"greetings": ["x"]}
     bad = ConfigService.validate(
         {"crest": crest, "swells": [{"id": "s", "name": "S", "breaks": [{"id": "nope"}]}]}
     )
@@ -90,9 +99,20 @@ def test_schema_and_validate() -> None:
     assert uses_builtin.valid and uses_builtin.errors == []
     ok = ConfigService.validate(
         {
-            "crest": {"profile": {"name": "A"}, "greetings": ["hi"]},
+            "crest": {"greetings": ["hi"]},
             "swells": [{"id": "s", "name": "S", "breaks": [{"id": "b"}]}],
             "breaks": [{"id": "b", "name": "B"}],
         }
     )
     assert ok.valid and ok.warnings == []
+    old = ConfigService.validate(
+        {
+            "crest": {"profile": {"name": "A"}, "greetings": ["hi"]},
+            "swells": [{"id": "s", "name": "S", "breaks": [{"id": "b"}]}],
+            "breaks": [{"id": "b", "name": "B"}],
+        }
+    )
+    assert old.valid and [w.message for w in old.warnings] == [
+        "`profile` is deprecated: each account now has its own name and timezone "
+        "(the Account page). It only sets the defaults for new accounts."
+    ]

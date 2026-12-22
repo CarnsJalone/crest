@@ -33,6 +33,9 @@ class _Strict(BaseModel):
 
 
 class Profile(_Strict):
+    """Deprecated: each account has its own name and timezone. What is written here only fills in
+    the defaults for an account made without them."""
+
     name: Annotated[str, Field(min_length=1, max_length=64)]
     timezone: str = Field(default="UTC", description="IANA zone used to bucket days")
 
@@ -47,9 +50,14 @@ class Profile(_Strict):
 
 
 class CrestFile(_Strict):
-    """`crest.yaml`: who the app is for and the small global settings."""
+    """`crest.yaml`: the settings every account shares."""
 
-    profile: Profile
+    profile: Profile | None = Field(
+        default=None,
+        json_schema_extra={"deprecated": True},
+        description="Deprecated: name and timezone now belong to each account (the Account page). "
+        "If present, they only set the defaults for new accounts.",
+    )
     greetings: Annotated[
         list[Annotated[str, Field(min_length=1, max_length=200)]], Field(min_length=1)
     ]

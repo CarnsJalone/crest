@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -53,6 +53,40 @@ class Settings(BaseSettings):
     # Where nightly `VACUUM INTO` copies go, and how many to keep.
     backup_dir: Path = Path("data/backups")
     backup_keep: int = Field(default=14, ge=1)
+
+    # ---- accounts and sign-in (docs/auth.md) ---------------------------------------------------
+    # How long a sign-in lasts without use. It slides: each visit pushes it out again.
+    session_days: int = Field(default=90, ge=1, le=400)
+    # First-run bootstrap: with no accounts yet and both set, the admin is made at startup. They
+    # are ignored once any account exists.
+    admin_username: str | None = None
+    admin_password: str | None = None
+    # One OIDC provider can be defined here instead of in the app (it then shows as locked). It
+    # exists only when the issuer and the client id are both set. The lists are comma-separated.
+    oidc_issuer: str | None = None
+    oidc_client_id: str | None = None
+    oidc_client_secret: str | None = None
+    oidc_id: str = "sso"
+    oidc_name: str = "SSO"
+    oidc_scopes: str = "openid profile email groups"
+    oidc_groups_claim: str | None = "groups"
+    oidc_allowed_groups: str = ""
+    oidc_admin_groups: str = ""
+    oidc_auto_register: bool = True
+    # Tests only: cheap Argon2 parameters. Never set this in production.
+    password_hash_fast: bool = False
+
+    @model_validator(mode="after")
+    def _oidc_is_whole(self) -> "Settings":
+        if bool(self.oidc_issuer) != bool(self.oidc_client_id):
+            raise ValueError("CREST_OIDC_ISSUER and CREST_OIDC_CLIENT_ID must be set together")
+        if bool(self.admin_username) != bool(self.admin_password):
+            raise ValueError("CREST_ADMIN_USERNAME and CREST_ADMIN_PASSWORD must be set together")
+        return self
+
+    @property
+    def oidc_env(self) -> bool:
+        return bool(self.oidc_issuer and self.oidc_client_id)
 
     @field_validator("public_url")
     @classmethod

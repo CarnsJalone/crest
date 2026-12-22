@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from crest.models.check_back import CheckBack
@@ -17,9 +17,20 @@ from crest.models.urge_session import UrgeSession
 
 
 class TrackingRepo:
-    def __init__(self, session: Session):
+    """Waves and what happened in them, for one user.
+
+    `user_id` has no default on purpose: leaving it out is a TypeError, not a leak. `None` means
+    everyone's rows, and only the background worker (which sends each person their own
+    check-backs) passes it.
+    """
+
+    def __init__(self, session: Session, user_id: str | None):
         self.s = session
+        self.user_id = user_id
         self._type_ids: dict[str, int] = {}
+
+    def _mine(self, q: Select[Any]) -> Select[Any]:
+        return q if self.user_id is None else q.where(UrgeSession.user_id == self.user_id)
 
     def add(self, obj: object) -> None:
         self.s.add(obj)
@@ -28,10 +39,14 @@ class TrackingRepo:
         self.s.flush()
 
     def get_session(self, session_id: str) -> UrgeSession | None:
-        return self.s.get(UrgeSession, session_id)
+        """Someone else's wave is simply not found."""
+        sess = self.s.get(UrgeSession, session_id)
+        if sess is None or (self.user_id is not None and sess.user_id != self.user_id):
+            return None
+        return sess
 
     def open_sessions(self, *, include_test: bool = False) -> list[UrgeSession]:
-        q = select(UrgeSession).where(UrgeSession.outcome.is_(None))
+        q = self._mine(select(UrgeSession).where(UrgeSession.outcome.is_(None)))
         if not include_test:
             q = q.where(UrgeSession.is_test.is_(False))
         return list(self.s.scalars(q.order_by(UrgeSession.started_at.desc())))
@@ -78,13 +93,16 @@ class TrackingRepo:
     # ---- check-backs ---------------------------------------------------------------------------
 
     def get_check_back(self, check_back_id: str) -> CheckBack | None:
-        return self.s.get(CheckBack, check_back_id)
+        cb = self.s.get(CheckBack, check_back_id)
+        if cb is None or self.get_session(cb.session_id) is None:
+            return None
+        return cb
 
     def pending_check_backs(
         self, *, session_id: str | None = None, reason: CheckBackReason | None = None
     ) -> list[CheckBack]:
         """Pending ones on open, real sessions, soonest first."""
-        q = (
+        q = self._mine(
             select(CheckBack)
             .join(UrgeSession, UrgeSession.id == CheckBack.session_id)
             .where(

@@ -88,6 +88,10 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   One lazy chunk per game, under a 16 KB gz budget in `check_budget.py`. Only `games/kit/` may touch frames,
   timers, input, resize or randomness, and only `games/stage/` may import Angular (lint-enforced). When time is
   up the stage stops the game and a wave washes it away. No scores, streaks or losing. `/dev/games` is the lab.
+- **Accounts** (planned, spec `.rnd/14`; not built yet): local accounts plus OIDC providers, opaque cookie
+  sessions, every `/api/v1` route member- or admin-only unless listed public. Each user has a private journal
+  (waves, stats, check-backs, push, notification services; another user's id is a 404); admins shape the one
+  shared library. Name and timezone move from `crest.yaml` `profile` to the account.
 - Build in milestone order (PLAN.md §9) and stop after each milestone with a short demo note.
   The full e2e device x theme matrix (`uv run pytest tests/e2e --matrix`) runs only by hand, at a
   milestone; everyday runs use one device and theme per matrix test (CI skips e2e).

@@ -54,6 +54,60 @@ class InUse(Conflict):
         self.extra = {"referrers": referrers}
 
 
+class Unauthenticated(ServiceError):
+    status_code = 401
+    code = "unauthenticated"
+
+
+class BadCredentials(ServiceError):
+    status_code = 401
+    code = "bad_credentials"
+
+
+class Forbidden(ServiceError):
+    status_code = 403
+    code = "forbidden"
+
+
+class AccountDisabled(Forbidden):
+    code = "account_disabled"
+
+
+class LocalLoginOff(Forbidden):
+    code = "local_login_off"
+
+
+class SignInRefused(Forbidden):
+    """The OIDC rules (groups, sign-up, username) said no. `reason` says which rule."""
+
+    code = "sign_in_refused"
+
+    def __init__(self, message: str, reason: str):
+        super().__init__(message)
+        self.extra = {"reason": reason}
+
+
+class TooManyAttempts(ServiceError):
+    status_code = 429
+    code = "too_many_attempts"
+
+    def __init__(self, message: str, retry_after: int):
+        super().__init__(message)
+        self.extra = {"retry_after": retry_after}
+
+
+class SetupDone(Conflict):
+    code = "setup_done"
+
+
+class LastAdmin(Conflict):
+    code = "last_admin"
+
+
+class UsernameTaken(Conflict):
+    code = "username_taken"
+
+
 def require[T](value: T | None, what: str) -> T:
     if value is None:
         raise NotFound(f"no {what} has been loaded")

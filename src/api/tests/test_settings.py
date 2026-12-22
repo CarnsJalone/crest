@@ -48,3 +48,22 @@ def test_the_public_url_is_tidied(given: str, expected: str | None) -> None:
 def test_a_malformed_public_url_stops_startup(bad: str) -> None:
     with pytest.raises(ValidationError, match="CREST_PUBLIC_URL"):
         make(public_url=bad)
+
+
+def test_auth_defaults() -> None:
+    s = make()
+    assert s.session_days == 90
+    assert s.oidc_env is False
+    assert s.admin_username is None
+
+
+def test_oidc_env_needs_issuer_and_client_together() -> None:
+    with pytest.raises(ValueError, match="set together"):
+        make(oidc_issuer="https://auth.example.org")
+    ok = make(oidc_issuer="https://auth.example.org", oidc_client_id="crest")
+    assert ok.oidc_env is True
+
+
+def test_bootstrap_admin_needs_both() -> None:
+    with pytest.raises(ValueError, match="set together"):
+        make(admin_username="sam")

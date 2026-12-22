@@ -10,8 +10,8 @@ class Orm(BaseModel):
 
 
 class ProfileOut(Orm):
-    name: str
-    timezone: str
+    """The settings every account shares. (A person's name and timezone are on `/auth/me`.)"""
+
     check_back_minutes: int
     break_minutes: int
 

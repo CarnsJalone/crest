@@ -108,7 +108,10 @@ def test_structure_errors(config_dir: Path) -> None:
 
 
 def test_crest_yaml_rules(config_dir: Path) -> None:
-    patch(config_dir / "crest.yaml", lambda d: d["profile"].update(timezone="Mars/Olympus"))
+    patch(
+        config_dir / "crest.yaml",
+        lambda d: d.update(profile={"name": "A", "timezone": "Mars/Olympus"}),
+    )
     patch(config_dir / "crest.yaml", lambda d: d.update(greetings=[], check_back_minutes=0))
     msgs = errors(config_dir)
     assert any("unknown IANA timezone" in m for m in msgs)
@@ -131,7 +134,7 @@ def test_warnings(config_dir: Path) -> None:
 
 def test_payload_validation_uses_pointers() -> None:
     good = {
-        "crest": {"profile": {"name": "A"}, "greetings": ["hi"]},
+        "crest": {"greetings": ["hi"]},
         "swells": [{"id": "s", "name": "S", "breaks": [{"id": "b"}]}],
         "breaks": [{"id": "b", "name": "B"}],
         "principles": [],

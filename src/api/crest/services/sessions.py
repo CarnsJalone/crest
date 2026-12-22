@@ -52,11 +52,11 @@ def event_out(ev: SessionEvent) -> EventOut:
 
 
 class SessionService:
-    def __init__(self, session: Session, now: Callable[[], datetime] = utcnow):
-        self.s, self.now = session, now
-        self.repo, self.config_repo = TrackingRepo(session), ConfigRepo(session)
+    def __init__(self, session: Session, now: Callable[[], datetime] = utcnow, *, user_id: str):
+        self.s, self.now, self.user_id = session, now, user_id
+        self.repo, self.config_repo = TrackingRepo(session, user_id), ConfigRepo(session)
         self.config = ConfigService(session, now)
-        self.breaks = BreakService(session, now)
+        self.breaks = BreakService(session, now, user_id=user_id)
         self.check_backs = self.breaks.check_backs
 
     def _out(self, sess: UrgeSession) -> SessionOut:
@@ -104,6 +104,7 @@ class SessionService:
             intensity_start=data.intensity_start,
             config_version_id=require(self.config_repo.current_version_id(), "config"),
             is_test=data.is_test,
+            user_id=self.user_id,
         )
         if data.entry is SessionEntry.OK_CHECKIN:
             self._close(sess, SessionOutcome.OK, now)

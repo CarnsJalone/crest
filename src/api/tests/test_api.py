@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from crest.main import create_app
 from crest.settings import Settings
-from tests.conftest import FakeClock
+from tests.conftest import FakeClock, SignedInClient
 
 V1 = "/api/v1"
 EXPECTED_PATHS = {
@@ -51,7 +51,7 @@ EXPECTED_PATHS = {
 def client(settings: Settings, clock: FakeClock) -> Iterator[TestClient]:
     app = create_app(settings)
     app.state.clock, app.state.rng = clock, random.Random(3)
-    with TestClient(app) as c:
+    with SignedInClient(app) as c:
         yield c
 
 

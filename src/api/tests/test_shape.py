@@ -15,6 +15,7 @@ from crest.main import create_app
 from crest.models.break_ import Break
 from crest.models.config_item import ConfigItem
 from crest.settings import Settings
+from tests.conftest import SignedInClient
 
 V1 = "/api/v1"
 
@@ -31,7 +32,7 @@ def tree(root: Path) -> dict[str, str]:
 
 
 def client_for(settings: Settings) -> TestClient:
-    return TestClient(create_app(settings))
+    return SignedInClient(create_app(settings))
 
 
 @pytest.fixture
@@ -271,13 +272,12 @@ def test_app_mode_starts_empty_and_is_built_from_nothing(app_client: TestClient)
     saved = app_client.put(
         f"{V1}/shape/crest/crest",
         json={
-            "profile": {"name": "Sam", "timezone": "UTC"},
             "greetings": ["Hello {name}."],
             "check_back_minutes": 20,
         },
     )
     assert saved.status_code == 200
-    assert app_client.get(f"{V1}/profile").json()["name"] == "Sam"
+    assert app_client.get(f"{V1}/profile").json()["check_back_minutes"] == 20
     assert app_client.get(f"{V1}/greeting").json()["text"] == "Hello Sam."
 
 
@@ -305,10 +305,10 @@ def test_prod_can_start_without_files_in_auto_but_not_when_files_are_required(
 
     # The web app isn't built in tests, which is what stops prod: the config step passed.
     empty = prod.model_copy(update={"spa_dir": tmp_path / "no-spa"})
-    with pytest.raises(SpaNotBuilt), TestClient(create_app(empty)):
+    with pytest.raises(SpaNotBuilt), SignedInClient(create_app(empty)):
         pass
     strict = empty.model_copy(update={"config_mode": "files"})
-    with pytest.raises(ConfigNotFound), TestClient(create_app(strict)):
+    with pytest.raises(ConfigNotFound), SignedInClient(create_app(strict)):
         pass
 
 

@@ -2,7 +2,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Body, Query
 
-from crest.api.v1.deps import Config
+from crest.api.v1.deps import Config, CurrentUser
 from crest.models.enums.principle_scope import PrincipleScope
 from crest.schemas.config import (
     BreakDetail,
@@ -15,7 +15,8 @@ from crest.schemas.config import (
     ValidationOut,
 )
 
-router = APIRouter(tags=["config"])
+router = APIRouter(tags=["config"])  # members
+admin_router = APIRouter(tags=["config"])  # admins
 
 
 @router.get("/profile", response_model=ProfileOut)
@@ -24,8 +25,8 @@ def profile(svc: Config) -> ProfileOut:
 
 
 @router.get("/greeting", response_model=GreetingOut)
-def greeting(svc: Config) -> GreetingOut:
-    return svc.greeting()
+def greeting(svc: Config, user: CurrentUser) -> GreetingOut:
+    return svc.greeting(user.display_name)
 
 
 @router.get("/swells", response_model=SwellsOut)
@@ -57,13 +58,13 @@ def principles(
     return svc.principles(scope)
 
 
-@router.get("/config/schema/{kind}")
+@admin_router.get("/config/schema/{kind}")
 def schema(kind: str, svc: Config) -> dict[str, Any]:
     """JSON Schema for crest | swell | break | principle files."""
     return svc.schema(kind)
 
 
-@router.post("/config/validate", response_model=ValidationOut)
+@admin_router.post("/config/validate", response_model=ValidationOut)
 def validate(data: Annotated[Any, Body()], svc: Config) -> ValidationOut:
     """Validate `{crest, swells[], breaks[], principles[]}` without saving anything."""
     return svc.validate(data)

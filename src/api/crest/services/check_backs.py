@@ -51,10 +51,11 @@ class CheckBackService:
         session: Session,
         now: Callable[[], datetime] = utcnow,
         *,
+        user_id: str | None,
         extend: Extend | None = None,
     ):
         self.s, self.now, self.extend = session, now, extend
-        self.repo = TrackingRepo(session)
+        self.repo = TrackingRepo(session, user_id)
 
     # ---- making and ending them (no commit: the caller owns the unit of work) -----------------
 

@@ -19,7 +19,7 @@ from crest.services.breaks import BreakService
 from crest.services.config import ConfigService
 from crest.services.errors import Conflict, Invalid, NotFound
 from crest.services.sessions import SessionService
-from tests.conftest import FakeClock
+from tests.conftest import FakeClock, owner_of
 from tests.test_api import V1, client  # noqa: F401  (the `client` fixture)
 
 CRAVING = SessionStart(entry=SessionEntry.CRAVING)
@@ -27,12 +27,12 @@ CRAVING = SessionStart(entry=SessionEntry.CRAVING)
 
 @pytest.fixture
 def sessions(db: Session, clock: FakeClock) -> SessionService:
-    return SessionService(db, clock)
+    return SessionService(db, clock, user_id=owner_of(db).id)
 
 
 @pytest.fixture
 def breaks(db: Session, clock: FakeClock) -> BreakService:
-    return BreakService(db, clock)
+    return BreakService(db, clock, user_id=owner_of(db).id)
 
 
 def timed_break(db: Session) -> str:
@@ -102,7 +102,7 @@ def test_a_guided_break_is_timed_too(
 
 def test_closing_the_wave_resolves_them(sessions: SessionService, db: Session) -> None:
     sid = ride(sessions)
-    breaks = BreakService(db, sessions.now)
+    breaks = BreakService(db, sessions.now, user_id=owner_of(db).id)
     breaks.start(sid, timed_break(db))
     assert len(sessions.check_backs.pending()) == 1
     sessions.update(sid, SessionUpdate(outcome="rode_it_out"))  # type: ignore[arg-type]

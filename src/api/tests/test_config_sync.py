@@ -28,7 +28,7 @@ def links(db: Session, version_id: int, swell: str) -> list[str]:
 
 
 def test_sync_fills_tables(db: Session) -> None:
-    assert db.scalar(select(Profile.name)) == "Friend"
+    assert db.scalar(select(Profile.name)) == "friend"  # no `profile`: the placeholder defaults
     swell = db.get(Swell, "caught-off-guard")
     assert swell is not None and swell.intensity_enabled is False
     assert db.get(Swell, "bored").intensity_enabled is True  # type: ignore[union-attr]
@@ -81,7 +81,7 @@ def test_removed_items_are_archived_then_revived(db: Session, config_dir: Path) 
 def test_profile_and_order_follow_the_files(db: Session, config_dir: Path) -> None:
     patch(
         config_dir / "crest.yaml",
-        lambda d: d["profile"].update(name="Sam", timezone="Europe/Paris"),
+        lambda d: d.update(profile={"name": "Sam", "timezone": "Europe/Paris"}),
     )
     (config_dir / "swells/10.bored.swell.yaml").rename(config_dir / "swells/99.bored.swell.yaml")
     sync_config(db, validate_dir(config_dir))

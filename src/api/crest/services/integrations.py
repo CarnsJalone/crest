@@ -53,9 +53,7 @@ def _is_redacted(value: Any) -> bool:
     return value == REDACTED or value == [REDACTED]
 
 
-def _merge_secrets(
-    saved: dict[str, Any], new: dict[str, Any], secrets: list[str]
-) -> dict[str, Any]:
+def merge_secrets(saved: dict[str, Any], new: dict[str, Any], secrets: list[str]) -> dict[str, Any]:
     """A secret that is left out or sent back redacted keeps its saved value."""
     merged = dict(new)
     for name in secrets:
@@ -67,7 +65,7 @@ def _merge_secrets(
     return merged
 
 
-def _redact(config: dict[str, Any], secrets: list[str]) -> dict[str, Any]:
+def redact(config: dict[str, Any], secrets: list[str]) -> dict[str, Any]:
     out = dict(config)
     for name in secrets:
         value = out.get(name)
@@ -77,9 +75,20 @@ def _redact(config: dict[str, Any], secrets: list[str]) -> dict[str, Any]:
     return out
 
 
+NOTIFICATIONS = "notifications"
+
+
 class IntegrationService:
-    def __init__(self, session: Session, now: Callable[[], datetime] = utcnow):
-        self.s, self.now = session, now
+    """A person's notification services. (Sign-in providers are `AuthProviderService`'s.)
+
+    `user_id` has no default: leaving it out is a TypeError, not a leak. `None` is the background
+    worker's, which asks for one owner's services at a time through `enabled_for`.
+    """
+
+    def __init__(
+        self, session: Session, now: Callable[[], datetime] = utcnow, *, user_id: str | None
+    ):
+        self.s, self.now, self.user_id = session, now, user_id
 
     # ---- what can be added -------------------------------------------------------------------
 
@@ -100,7 +109,11 @@ class IntegrationService:
 
     def _row(self, integration_id: str) -> Integration:
         row = self.s.get(Integration, integration_id)
-        if row is None:
+        if (
+            row is None
+            or row.category != NOTIFICATIONS
+            or (self.user_id is not None and row.user_id != self.user_id)
+        ):
             raise NotFound(f"integration {integration_id!r} not found")
         return row
 
@@ -108,23 +121,32 @@ class IntegrationService:
     def _out(row: Integration) -> IntegrationOut:
         secrets = secret_fields(kind_of(row.kind).Config)
         out = IntegrationOut.model_validate(row)
-        out.config = _redact(row.config, secrets)
+        out.config = redact(row.config, secrets)
         return out
 
     def items(self, category: str | None = None) -> list[IntegrationOut]:
-        q = select(Integration).order_by(Integration.created_at, Integration.id)
+        q = select(Integration).where(Integration.category == NOTIFICATIONS)
+        if self.user_id is not None:
+            q = q.where(Integration.user_id == self.user_id)
         if category is not None:
             q = q.where(Integration.category == category)
-        return [self._out(r) for r in self.s.scalars(q)]
+        return [
+            self._out(r) for r in self.s.scalars(q.order_by(Integration.created_at, Integration.id))
+        ]
 
     def get(self, integration_id: str) -> IntegrationOut:
         return self._out(self._row(integration_id))
 
-    def enabled(self, category: str) -> list[Integration]:
-        """Raw rows (secrets included) for the dispatcher. Never returned over the API."""
+    def enabled_for(self, user_id: str) -> list[Integration]:
+        """One person's enabled services, raw (secrets included) for the dispatcher. Never
+        returned over the API."""
         q = (
             select(Integration)
-            .where(Integration.category == category, Integration.enabled.is_(True))
+            .where(
+                Integration.category == NOTIFICATIONS,
+                Integration.user_id == user_id,
+                Integration.enabled.is_(True),
+            )
             .order_by(Integration.created_at, Integration.id)
         )
         return list(self.s.scalars(q))
@@ -134,7 +156,10 @@ class IntegrationService:
     def create(self, data: IntegrationCreate) -> IntegrationOut:
         channel = kind_of(data.kind)
         cfg = parse_config(channel, data.config)
+        if self.user_id is None:
+            raise Invalid("a notification service belongs to someone")
         row = Integration(
+            user_id=self.user_id,
             category=channel.category,
             kind=channel.kind,
             name=data.name,
@@ -155,7 +180,7 @@ class IntegrationService:
         if data.enabled is not None:
             row.enabled = data.enabled
         if data.config is not None:
-            merged = _merge_secrets(row.config, data.config, secret_fields(channel.Config))
+            merged = merge_secrets(row.config, data.config, secret_fields(channel.Config))
             row.config = parse_config(channel, merged).model_dump(mode="json", exclude_none=True)
             row.last_error = None  # it was about the old settings
         row.updated_at = self.now()

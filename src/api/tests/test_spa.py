@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from crest.main import create_app
 from crest.settings import Settings
 from crest.web.spa import IMMUTABLE, REVALIDATE, SpaNotBuilt
+from tests.conftest import SignedInClient
 
 
 @pytest.fixture
@@ -23,7 +24,7 @@ def spa_dir(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def client(settings: Settings, spa_dir: Path) -> Iterator[TestClient]:
-    with TestClient(create_app(settings.model_copy(update={"spa_dir": spa_dir}))) as c:
+    with SignedInClient(create_app(settings.model_copy(update={"spa_dir": spa_dir}))) as c:
         yield c
 
 
@@ -68,9 +69,9 @@ def test_unbuilt_dev_explains_itself_and_prod_refuses_to_start(
     settings: Settings, tmp_path: Path
 ) -> None:
     empty = settings.model_copy(update={"spa_dir": tmp_path / "missing"})
-    with TestClient(create_app(empty)) as c:
+    with SignedInClient(create_app(empty)) as c:
         r = c.get("/reports")
         assert r.status_code == 503 and "npm run build" in r.text
     prod = empty.model_copy(update={"env": "prod", "config_dir": settings.config_example_dir})
-    with pytest.raises(SpaNotBuilt), TestClient(create_app(prod)):
+    with pytest.raises(SpaNotBuilt), SignedInClient(create_app(prod)):
         pass

@@ -5,6 +5,9 @@ module, e.g. `from crest.models.urge_session import UrgeSession`.
 """
 
 from crest.models import (
+    auth_flow,  # noqa: F401
+    auth_session,  # noqa: F401
+    auth_settings,  # noqa: F401
     break_,  # noqa: F401
     break_principle,  # noqa: F401
     break_run,  # noqa: F401
@@ -23,5 +26,7 @@ from crest.models import (
     swell,  # noqa: F401
     swell_break,  # noqa: F401
     urge_session,  # noqa: F401
+    user,  # noqa: F401
+    user_identity,  # noqa: F401
     vapid_key,  # noqa: F401
 )

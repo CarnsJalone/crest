@@ -20,7 +20,7 @@ from crest.services.breaks import BreakService
 from crest.services.config import ConfigService
 from crest.services.errors import Invalid, NotFound, SessionClosed
 from crest.services.sessions import SessionService
-from tests.conftest import FIXTURE, FakeClock, patch
+from tests.conftest import FIXTURE, FakeClock, owner_of, patch
 from tests.test_api import V1, client  # noqa: F401  (the `client` fixture)
 from tests.test_services_sessions import events
 
@@ -154,12 +154,12 @@ def test_break_detail_carries_the_type(db: Session, clock: FakeClock) -> None:
 
 @pytest.fixture
 def sessions(db: Session, clock: FakeClock) -> SessionService:
-    return SessionService(db, clock)
+    return SessionService(db, clock, user_id=owner_of(db).id)
 
 
 @pytest.fixture
 def breaks(db: Session, clock: FakeClock) -> BreakService:
-    return BreakService(db, clock)
+    return BreakService(db, clock, user_id=owner_of(db).id)
 
 
 def ride(sessions: SessionService, swell: str = "bored") -> str:

@@ -7,7 +7,7 @@ from crest.models.base import Base
 
 
 class Profile(Base):
-    """Single row (id = 1)."""
+    """Single row (id = 1). `name` and `timezone` are only the defaults for new accounts."""
 
     __tablename__ = "profile"
 

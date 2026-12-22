@@ -12,7 +12,7 @@ from crest.schemas.sessions.slip_in import SlipIn
 from crest.services.errors import Invalid
 from crest.services.sessions import SessionService
 from crest.services.stats import StatsService
-from tests.conftest import FakeClock
+from tests.conftest import FakeClock, owner_of
 
 CRAVING = SessionEntry.CRAVING
 
@@ -31,7 +31,7 @@ def _ride(
 
 
 def test_stats_from_seeded_sessions(db: Session, clock: FakeClock) -> None:
-    svc = SessionService(db, clock)
+    svc = SessionService(db, clock, user_id=owner_of(db).id)
     _ride(svc, 8, 3, "bored", "short-walk")  # Mon 12:00 UTC
     clock.advance(hours=3)
     s = svc.start(SessionStart(entry=CRAVING, intensity_start=9))
@@ -44,7 +44,7 @@ def test_stats_from_seeded_sessions(db: Session, clock: FakeClock) -> None:
     _ride(svc, 10, 1, "bored", "short-walk", test=True)  # excluded everywhere
     clock.advance(days=2)  # Thu
 
-    st = StatsService(db, clock)
+    st = StatsService(db, clock, user=owner_of(db))
     w = st.window()
     summary = st.summary()
     assert (summary.waves_ridden_total, summary.waves_ridden_week) == (2, 2)
@@ -71,7 +71,7 @@ def test_stats_from_seeded_sessions(db: Session, clock: FakeClock) -> None:
 
 
 def test_stats_on_empty_db(db: Session, clock: FakeClock) -> None:
-    st = StatsService(db, clock)
+    st = StatsService(db, clock, user=owner_of(db))
     w = st.window()
     assert st.summary().waves_ridden_total == 0 and st.summary().avg_intensity_drop is None
     assert st.crest(w).avg_start is None and st.swells(w).items == []
@@ -81,7 +81,7 @@ def test_stats_on_empty_db(db: Session, clock: FakeClock) -> None:
 
 def _week(db: Session, clock: FakeClock) -> StatsService:
     """Mon 12:00 ride, Mon 15:00 slip, Tue ride, a check-in; clock ends on Thu 2026-03-05."""
-    svc = SessionService(db, clock)
+    svc = SessionService(db, clock, user_id=owner_of(db).id)
     _ride(svc, 8, 3, "bored", "short-walk")
     clock.advance(hours=3)
     s = svc.start(SessionStart(entry=CRAVING, intensity_start=9))
@@ -93,7 +93,7 @@ def _week(db: Session, clock: FakeClock) -> StatsService:
     clock.advance(minutes=5)
     svc.start(SessionStart(entry=SessionEntry.OK_CHECKIN))
     clock.advance(days=2)
-    return StatsService(db, clock)
+    return StatsService(db, clock, user=owner_of(db))
 
 
 def test_range_filters_and_range_counts(db: Session, clock: FakeClock) -> None:
@@ -157,10 +157,10 @@ def test_history_pages_newest_first_and_filters(db: Session, clock: FakeClock) -
 
 
 def test_history_cursor_survives_identical_timestamps(db: Session, clock: FakeClock) -> None:
-    svc = SessionService(db, clock)
+    svc = SessionService(db, clock, user_id=owner_of(db).id)
     for _ in range(3):  # the clock never moves: all three share one started_at
         svc.start(SessionStart(entry=SessionEntry.OK_CHECKIN))
-    st = StatsService(db, clock)
+    st = StatsService(db, clock, user=owner_of(db))
     first = st.history(limit=2)
     second = st.history(limit=2, cursor=first.next_cursor)
     ids = [i.id for i in first.items + second.items]

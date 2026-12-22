@@ -21,7 +21,7 @@ from crest.models.enums.break_type import BreakType
 from crest.models.enums.config_source import ConfigSource
 from crest.models.swell import Swell
 from crest.settings import Settings
-from tests.conftest import SRC, patch, put
+from tests.conftest import SRC, SignedInClient, patch, put
 
 V1 = "/api/v1"
 ICON_DIR = SRC.parent / "client/src/app/shared/ui/icon"
@@ -36,7 +36,7 @@ def bare(settings: Settings, tmp_path: Path) -> Settings:
 
 @pytest.fixture
 def bare_client(bare: Settings) -> Iterator[TestClient]:
-    with TestClient(create_app(bare)) as c:
+    with SignedInClient(create_app(bare)) as c:
         yield c
 
 
@@ -114,7 +114,7 @@ def test_boot_syncs_as_builtin_and_is_idempotent(bare: Settings) -> None:
 
 
 def files_client(settings: Settings, config_dir: Path) -> TestClient:
-    return TestClient(create_app(settings.model_copy(update={"config_dir": config_dir})))
+    return SignedInClient(create_app(settings.model_copy(update={"config_dir": config_dir})))
 
 
 def test_a_file_with_a_built_in_id_replaces_it_and_removing_it_brings_it_back(

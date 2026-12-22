@@ -20,7 +20,7 @@ from crest.models.break_ import Break
 from crest.models.enums.break_type import BreakType
 from crest.models.enums.game_id import GameId
 from crest.settings import Settings
-from tests.conftest import FakeClock, games_config
+from tests.conftest import FakeClock, SignedInClient, games_config, owner_of
 from tests.test_api import V1
 from tests.test_break_types import break_errors
 
@@ -110,7 +110,7 @@ def games_client(tmp_path: Path, clock: FakeClock) -> Iterator[TestClient]:
     )
     app = create_app(settings)
     app.state.clock, app.state.rng = clock, random.Random(5)
-    with TestClient(app) as c:
+    with SignedInClient(app) as c:
         yield c
 
 
@@ -155,10 +155,10 @@ def test_the_started_event_records_the_game(db: Session, clock: FakeClock) -> No
 
     brk = Break(id="any-game", name="Any", type=BreakType.GAME, position=99)
     db.add(brk)
-    sessions = SessionService(db, clock)
+    sessions = SessionService(db, clock, user_id=owner_of(db).id)
     sid = sessions.start(SessionStart(entry=SessionEntry.CRAVING)).id
     sessions.update(sid, SessionUpdate(swell_id="bored", intensity_start=5))
-    svc = BreakService(db, clock, random.Random(7))
+    svc = BreakService(db, clock, random.Random(7), user_id=owner_of(db).id)
     svc.config.offers_break = lambda *_a, **_k: True  # type: ignore[method-assign]
     run = svc.start(sid, "any-game")
     assert run.game in {g.value for g in GameId}
@@ -176,8 +176,8 @@ def test_the_next_game_differs_from_the_last(db: Session, clock: FakeClock) -> N
     from crest.services.sessions import SessionService
 
     db.add(Break(id="any-game", name="Any", type=BreakType.GAME, position=99))
-    sessions = SessionService(db, clock)
-    svc = BreakService(db, clock, random.Random(11))
+    sessions = SessionService(db, clock, user_id=owner_of(db).id)
+    svc = BreakService(db, clock, random.Random(11), user_id=owner_of(db).id)
     svc.config.offers_break = lambda *_a, **_k: True  # type: ignore[method-assign]
     sid = sessions.start(SessionStart(entry=SessionEntry.CRAVING)).id
     sessions.update(sid, SessionUpdate(swell_id="bored", intensity_start=5))

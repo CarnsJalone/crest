@@ -1,4 +1,4 @@
-"""Insights. Days and hours are bucketed in the profile timezone; test sessions never count."""
+"""Insights, for one user. Days and hours use their timezone; test sessions never count."""
 
 from collections import defaultdict
 from collections.abc import Callable, Iterable
@@ -13,6 +13,7 @@ from crest.models.base import utcnow
 from crest.models.enums.session_entry import SessionEntry
 from crest.models.enums.session_outcome import SessionOutcome
 from crest.models.urge_session import UrgeSession
+from crest.models.user import User
 from crest.repositories.config import ConfigRepo
 from crest.repositories.stats import StatsRepo
 from crest.schemas.stats import (
@@ -33,7 +34,7 @@ from crest.schemas.stats import (
     TrendBucket,
     TrendOut,
 )
-from crest.services.errors import Invalid, require
+from crest.services.errors import Invalid
 
 RODE, SLIPPED = SessionOutcome.RODE_IT_OUT, SessionOutcome.SLIPPED
 DEFAULT_DAYS = 90
@@ -43,7 +44,7 @@ PAGE_MAX = 200
 
 @dataclass(frozen=True)
 class DateRange:
-    """Inclusive local dates (profile timezone)."""
+    """Inclusive local dates (the user's timezone)."""
 
     start: date
     end: date
@@ -117,11 +118,13 @@ def _parse_cursor(cursor: str) -> tuple[datetime, str]:
 
 
 class StatsService:
-    def __init__(self, session: Session, now: Callable[[], datetime] = utcnow):
-        self.repo, self.config, self.now = StatsRepo(session), ConfigRepo(session), now
+    def __init__(self, session: Session, now: Callable[[], datetime] = utcnow, *, user: User):
+        self.repo, self.config, self.now = StatsRepo(session, user.id), ConfigRepo(session), now
+        self.timezone = user.timezone
 
     def _tz(self) -> ZoneInfo:
-        return ZoneInfo(require(self.config.profile(), "profile").timezone)
+        """Days and hours are the user's own, wherever they live."""
+        return ZoneInfo(self.timezone)
 
     def _day(self, ts: datetime) -> date:
         return ts.astimezone(self._tz()).date()

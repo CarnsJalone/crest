@@ -19,14 +19,14 @@ from crest.config.validator import ConfigValidationError, validate_dir
 from crest.main import create_app
 from crest.models.config_item import ConfigItem
 from crest.settings import Settings
-from tests.conftest import patch, put
+from tests.conftest import SignedInClient, patch, put
 from tests.test_shape import BASE
 
 V1 = "/api/v1"
 
 
 def boot_client(settings: Settings) -> TestClient:
-    return TestClient(create_app(settings))
+    return SignedInClient(create_app(settings))
 
 
 @pytest.fixture
@@ -273,13 +273,13 @@ def test_a_dir_without_crest_yaml_leaves_the_settings_to_the_app(
         assert body["mode"] == "files" and body["items"]["crest"]["origin"] == "app"
         assert item(c, "swell", "tense")["origin"] == "file"
         data = {
-            "profile": {"name": "Sam", "timezone": "UTC"},
             "greetings": ["Hello {name}."],
+            "check_back_minutes": 30,
         }
         assert c.put(f"{V1}/shape/crest/crest", json=data).status_code == 200
-        assert c.get(f"{V1}/profile").json()["name"] == "Sam"
+        assert c.get(f"{V1}/profile").json()["check_back_minutes"] == 30
     with boot_client(items_only_dir(settings, tmp_path)) as c:  # the app's settings survive a boot
-        assert c.get(f"{V1}/profile").json()["name"] == "Sam"
+        assert c.get(f"{V1}/profile").json()["check_back_minutes"] == 30
         assert overview(c)["items"]["crest"]["origin"] == "app"
 
 
@@ -299,12 +299,12 @@ def test_adding_crest_yaml_later_adopts_the_app_settings(
     with boot_client(cfg) as c:
         c.put(
             f"{V1}/shape/crest/crest",
-            json={"profile": {"name": "Sam", "timezone": "UTC"}, "greetings": ["Hi."]},
+            json={"greetings": ["Hi."], "check_back_minutes": 30},
         )
-    (cfg.config_dir / "crest.yaml").write_text("profile:\n  name: Files\ngreetings:\n  - Hello.\n")
+    (cfg.config_dir / "crest.yaml").write_text("check_back_minutes: 40\ngreetings:\n  - Hello.\n")
     with boot_client(cfg) as c:
         assert overview(c)["items"]["crest"]["origin"] == "file"
-        assert c.get(f"{V1}/profile").json()["name"] == "Files"
+        assert c.get(f"{V1}/profile").json()["check_back_minutes"] == 40
         with c.app.state.session_factory() as db:  # type: ignore[attr-defined]
             assert db.get(ConfigItem, ("crest", "crest")) is None
 

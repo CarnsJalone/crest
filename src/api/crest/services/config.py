@@ -130,9 +130,9 @@ class ConfigService:
     def profile(self) -> ProfileOut:
         return ProfileOut.model_validate(require(self.repo.profile(), "profile"))
 
-    def greeting(self) -> GreetingOut:
+    def greeting(self, name: str) -> GreetingOut:
+        """A greeting for `name`, the signed-in person's display name."""
         texts = self.repo.greetings(self._version())
-        name = require(self.repo.profile(), "profile").name
         return GreetingOut(text=self.rng.choice(texts).replace("{name}", name))
 
     # ---- the files ---------------------------------------------------------------------------

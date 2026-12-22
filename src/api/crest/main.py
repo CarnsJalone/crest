@@ -15,12 +15,18 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from crest import scheduler
 from crest.api import health, v1
+from crest.auth.bootstrap import bootstrap_admin
+from crest.auth.oidc.client import OidcClient
+from crest.auth.passwords import make_hasher
+from crest.auth.throttle import Throttle
 from crest.bootstrap import ConfigNotFound, boot
 from crest.config.validator import ConfigValidationError
-from crest.db import make_engine, make_session_factory
+from crest.db import make_engine, make_session_factory, session_scope
 from crest.models.base import utcnow
+from crest.services.auth_providers import AuthProviderService
 from crest.settings import Settings, get_settings
 from crest.web import spa
+from crest.web.csrf import CsrfMiddleware
 
 log = logging.getLogger("crest")
 
@@ -51,6 +57,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise spa.SpaNotBuilt(str(settings.spa_dir))
         if not spa.is_built(settings.spa_dir):
             log.warning("web app not built: %s", spa.NOT_BUILT)
+        bootstrap_admin(settings, factory, app.state.hasher, lambda: app.state.clock())
+        with session_scope(factory) as db:
+            AuthProviderService(db, lambda: app.state.clock(), app.state.oidc).sync_env(settings)
         app.state.ready = True
         worker = (
             asyncio.create_task(
@@ -77,6 +86,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.ready = False
     app.state.clock = utcnow  # tests swap these for deterministic time / random picks
     app.state.rng = random.Random()
+    app.state.hasher = make_hasher(settings)
+    app.state.oidc = OidcClient(now=lambda: app.state.clock())  # tests swap in a fake provider
+    app.state.throttle = Throttle(lambda: app.state.clock())
+    app.add_middleware(CsrfMiddleware, public_url=settings.public_url)
 
     app.include_router(health.router)
     v1.install(app)
