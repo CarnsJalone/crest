@@ -43,7 +43,8 @@ The web app is an Angular SPA in `src/client/` (Node 22+, `.nvmrc`). It only tal
 ```bash
 cd src/client   # from the repo root
 npm ci
-npm start            # ng serve on :4200, proxies /api to the API on :8000
+npm start            # ng serve on :4200, proxies /api to the API on :8000; has the notification
+                     # worker too (push only, it caches nothing: ngsw-config.dev.json)
 npm run build        # production build -> src/api/crest/spa (FastAPI serves it; one deployable)
 npm run lint && npm test
 # After changing an API route or schema:
@@ -180,11 +181,14 @@ to turn the worker off.
 ### Browser notifications (Web Push)
 
 On the same page, **This browser** turns on notifications that arrive even when crest is closed.
-Set `CREST_VAPID_SUBJECT` (a `mailto:` address or an https URL the push services can reach; Apple
-refuses a bad one) and push is available; until then the card says so. The server makes its signing
-key pair on first use and keeps it in the database (`CREST_VAPID_PRIVATE_KEY` brings your own). It
-needs HTTPS (or `localhost`) and the production build, because it registers the Angular service
-worker, which also caches the app shell. Each push is the same neutral line, always shown as a
+It works with no setup. Push services ask every sender for a contact, so crest gives them
+`CREST_PUBLIC_URL` when that is an https address (no email is sent); without one it uses a fixed
+fallback that Google, Mozilla and Microsoft accept and Apple refuses, so Safari needs an https
+`CREST_PUBLIC_URL`. `CREST_VAPID_SUBJECT` (a `mailto:` address or an https URL) overrides the contact.
+The server makes its signing key pair on first use and keeps it in the database
+(`CREST_VAPID_PRIVATE_KEY` brings your own). It
+needs HTTPS (or `localhost`) and the Angular service worker: `ng serve` has a push-only one, the
+production build also caches the app shell. Each push is the same neutral line, always shown as a
 notification. Delivery: Android always; iPhone and iPad only for a Home Screen app (iOS 16.4+);
 Windows, Mac and Linux while the browser is running. A browser the push service reports gone (404,
 410), or that fails five times in a row, is forgotten; the page re-subscribes on the next visit.

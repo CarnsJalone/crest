@@ -53,7 +53,7 @@ Status and commands: [README.md](README.md).
   view per `BreakType`). Check-backs ("how did it go?") are server-owned rows; every channel that
   asks reads them. Outbound channels are integrations: `crest/integrations/` (one strategy per kind,
   secrets redacted in the API) fed by `services/notify.py` and the in-process worker `scheduler.py`;
-  browser push (`integrations/webpush.py`, `services/push.py`, VAPID) is a built-in target; the app shows a check-back first, the worker sends only what is still unseen. Spec: `.rnd/07`.
+  browser push (`integrations/webpush.py`, `services/push.py`, VAPID) is a built-in target that needs no setup (its contact comes from `CREST_PUBLIC_URL`, `services/push.py::contact_for`); the app shows a check-back first, the worker sends only what is still unseen. Spec: `.rnd/07` (push contact; it resumes after `.rnd/06`).
 - Build in milestone order (PLAN.md §9) and stop after each milestone with a short demo note.
 
 ## Repo facts
@@ -67,7 +67,7 @@ Status and commands: [README.md](README.md).
   `ghcr.io/<owner>/crest` and cuts a GitHub Release. MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
 - Cross-platform (Windows, macOS, Linux) is required. Don't rely on OS-provided data: Windows has no
   tz database, so `tzdata` is a runtime dependency for `zoneinfo`. Use `pathlib`, never hardcode `/`.
-- `.dev/prod-build.ps1` builds the client and runs the API in prod mode (the only local mode with the service worker, so push testing happens there). User-facing setup steps live in the app (Settings › Integrations › Setup and troubleshooting), not only in the README.
+- `.dev/prod-build.ps1` (Windows) and `.dev/prod-build.sh` (bash; keep the two in step) build the client and run the API in prod mode (the real worker, with the app-shell cache). `ng serve` also serves a push-only worker (`ngsw-config.dev.json`, no caching, so live reload stays fresh), so push can be tried in dev. User-facing setup steps live in the app (Settings › Integrations › Setup and troubleshooting), not only in the README.
 - Windows quirk: run `npm test` from PowerShell (or a Git Bash cwd with a `C:` drive-letter path); Git Bash's lowercase `/c/...` path makes vitest fail every file with "failed to find the runner".
 - Tooling: uv (pinned Python 3.12) from `src/api/`; Node 22+ and npm from `src/client/`. A copied `.venv` or
   `node_modules` won't run on another machine; recreate with `uv sync` / `npm ci`. The Dockerfile is at

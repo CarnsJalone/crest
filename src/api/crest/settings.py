@@ -3,8 +3,9 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -38,18 +39,48 @@ class Settings(BaseSettings):
     # How long the app gets to show a check-back itself before anything is sent elsewhere.
     check_back_grace_seconds: int = Field(default=20, ge=0)
     # Where crest is reached from outside (like https://crest.example.org), so a notification can
-    # link back to the right page. Without it, notifications carry no link.
+    # link back to the right page. Without it, notifications carry no link. An https address is
+    # also the contact browser push gives the push services (see `services/push.py::contact_for`).
     public_url: str | None = None
 
-    # Browser push. The subject is a `mailto:` address or an https URL the push services can
-    # reach you at (Apple refuses a bad one). Push stays off until it is set. The key pair is made
-    # on first use and kept in the database; set the private key (PEM) only to bring your own.
+    # Browser push works with no setup. The contact the push services see comes from `public_url`;
+    # set this only to override it with a `mailto:` address or an https URL (Safari refuses the
+    # built-in fallback, so a Mac testing against localhost needs one). The key pair is made on
+    # first use and kept in the database; set the private key (PEM) only to bring your own.
     vapid_subject: str | None = None
     vapid_private_key: str | None = None
 
     # Where nightly `VACUUM INTO` copies go, and how many to keep.
     backup_dir: Path = Path("data/backups")
     backup_keep: int = Field(default=14, ge=1)
+
+    @field_validator("public_url")
+    @classmethod
+    def _clean_public_url(cls, value: str | None) -> str | None:
+        value = (value or "").strip().rstrip("/")
+        if not value:
+            return None
+        parts = urlsplit(value)
+        try:
+            parts.port  # noqa: B018  (reading it is what checks it)
+            bad_port = False
+        except ValueError:
+            bad_port = True
+        if (
+            parts.scheme.lower() not in ("http", "https")
+            or not parts.hostname
+            or bad_port
+            or "@" in parts.netloc  # a login would end up in links and in the push contact
+            or parts.path
+            or "?" in value  # also catches an empty query, which urlsplit hides
+            or "#" in value
+        ):
+            raise ValueError(
+                "CREST_PUBLIC_URL must look like https://crest.example.org "
+                "(http or https, a host, an optional port, no login, no path)"
+            )
+        value = parts.scheme.lower() + value[len(parts.scheme) :]  # HTTPS:// is https://
+        return value
 
     @property
     def database_url(self) -> str:

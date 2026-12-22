@@ -21,13 +21,26 @@ from crest.schemas.push import PushConfigOut, PushSubscribeIn, PushSubscriptionO
 from crest.services.errors import Invalid, NotFound
 
 MAX_FAILURES = 5  # in a row; some push services keep answering "ok" for dead browsers
-NEEDS_SUBJECT = (
-    "Browser notifications are off: the server needs a contact address. Set "
-    "CREST_VAPID_SUBJECT (a mailto: address) and restart; Setup and troubleshooting has the steps."
-)
+# The contact for push services when crest has no https address. Google, Mozilla and Microsoft
+# take it; Apple refuses it, so Safari needs CREST_PUBLIC_URL (https) or CREST_VAPID_SUBJECT.
+FALLBACK_SUBJECT = "mailto:crest@localhost"
 TEST_NOTE = Notification(
     title="crest", body="This is a test. This is how a check-back arrives.", path="/settings"
 )
+
+
+def contact_for(public_url: str | None, override: str | None = None) -> str:
+    """What the push services are told about us (the VAPID `sub` claim).
+
+    The override (CREST_VAPID_SUBJECT) wins, then crest's own https address, then a fixed fallback.
+    Nothing personal goes in: no email is ever sent to it.
+    """
+    override = (override or "").strip()
+    if override:
+        return override
+    if public_url and public_url.startswith("https://"):
+        return public_url.rstrip("/")
+    return FALLBACK_SUBJECT
 
 
 def _origin_ok(origin: str | None) -> str | None:
@@ -94,14 +107,10 @@ class PushService:
         private_key: str | None = None,
     ):
         self.s, self.now = session, now
-        self.subject = (subject or "").strip() or None
+        self.subject = (subject or "").strip() or FALLBACK_SUBJECT
         self.override = (private_key or "").strip() or None
 
     # ---- the key pair ------------------------------------------------------------------------
-
-    @property
-    def available(self) -> bool:
-        return self.subject is not None
 
     def _keys(self) -> tuple[str, str]:
         """(private PEM, public key). Made once and kept."""
@@ -116,8 +125,6 @@ class PushService:
         return row.private_pem, row.public_b64url
 
     def config(self) -> PushConfigOut:
-        if not self.available:
-            return PushConfigOut(available=False, reason=NEEDS_SUBJECT)
         return PushConfigOut(available=True, public_key=self._keys()[1])
 
     # ---- subscriptions -----------------------------------------------------------------------
@@ -142,8 +149,6 @@ class PushService:
         request_origin: str | None = None,
     ) -> PushSubscriptionOut:
         """Add a browser, or refresh one we already know (same endpoint)."""
-        if not self.available:
-            raise Invalid(NEEDS_SUBJECT)
         if not data.endpoint.startswith("https://") or not _public_host(data.endpoint):
             raise Invalid("endpoint: not a push service address")
         # Only trust the page's own claim about where it lives if the browser agrees.
@@ -180,8 +185,6 @@ class PushService:
     ) -> int | None:
         """Send to one browser and keep the books. Raises IntegrationError on failure."""
         row = self._get(sub_id)
-        if not self.available or self.subject is None:
-            raise IntegrationError("browser notifications are off")
         pem, _ = self._keys()
         try:
             status = webpush.send(

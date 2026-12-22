@@ -21,7 +21,7 @@ from crest.models.enums import CheckBackStatus
 from crest.repositories.tracking import TrackingRepo
 from crest.services.errors import Invalid
 from crest.services.integrations import IntegrationService, parse_config
-from crest.services.push import PushService
+from crest.services.push import PushService, contact_for
 
 log = logging.getLogger("crest.notify")
 
@@ -60,7 +60,12 @@ class Dispatcher:
         self.public_url = public_url.rstrip("/") if public_url else None
         self.repo = TrackingRepo(session)
         self.integrations = IntegrationService(session, now)
-        self.push = PushService(session, now, subject=vapid_subject, private_key=vapid_private_key)
+        self.push = PushService(
+            session,
+            now,
+            subject=contact_for(self.public_url, vapid_subject),
+            private_key=vapid_private_key,
+        )
 
     # ---- where to send -----------------------------------------------------------------------
 
@@ -76,14 +81,13 @@ class Dispatcher:
                 return channel.send(parse_config(channel, row.config), note)
 
             found.append(Target(row.kind, row.id, send))
-        if self.push.available:
-            topic = cb.id.replace("-", "") if cb else None  # a repeat replaces an undelivered one
-            for sub in self.push.rows():
+        topic = cb.id.replace("-", "") if cb else None  # a repeat replaces an undelivered one
+        for sub in self.push.rows():
 
-                def push(note: Notification, sid: str = sub.id) -> int | None:
-                    return self.push.deliver(sid, note, base=self.public_url, topic=topic)
+            def push(note: Notification, sid: str = sub.id) -> int | None:
+                return self.push.deliver(sid, note, base=self.public_url, topic=topic)
 
-                found.append(Target("web-push", sub.id, push))
+            found.append(Target("web-push", sub.id, push))
         return found
 
     def _note(self, cb: m.CheckBack) -> Notification:

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from crest.services.config import ConfigService
 from crest.services.integrations import IntegrationService
-from crest.services.push import PushService
+from crest.services.push import PushService, contact_for
 from crest.services.sessions import SessionService
 from crest.services.stats import StatsService
 
@@ -43,7 +43,10 @@ def integration_service(db: Db, request: Request) -> IntegrationService:
 def push_service(db: Db, request: Request) -> PushService:
     cfg = request.app.state.settings
     return PushService(
-        db, request.app.state.clock, subject=cfg.vapid_subject, private_key=cfg.vapid_private_key
+        db,
+        request.app.state.clock,
+        subject=contact_for(cfg.public_url, cfg.vapid_subject),
+        private_key=cfg.vapid_private_key,
     )
 
 

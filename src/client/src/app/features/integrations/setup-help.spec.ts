@@ -26,9 +26,9 @@ describe('setup checks', () => {
     const [server] = checks({
       ...ready,
       serverReady: false,
-      serverReason: 'Set CREST_VAPID_SUBJECT',
+      serverReason: 'The server said so',
     });
-    expect(server).toMatchObject({ ok: false, fix: 'Set CREST_VAPID_SUBJECT' });
+    expect(server).toMatchObject({ ok: false, fix: 'The server said so' });
   });
 
   it('asks about the Home Screen only on iPhone and iPad', () => {

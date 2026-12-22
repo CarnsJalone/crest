@@ -16,7 +16,7 @@ from crest.models.enums import SessionEntry
 from crest.schemas.push import PushKeys, PushSubscribeIn
 from crest.schemas.sessions import SessionStart, SessionUpdate
 from crest.services.notify import Dispatcher
-from crest.services.push import MAX_FAILURES, PushService, label_of
+from crest.services.push import FALLBACK_SUBJECT, MAX_FAILURES, PushService, contact_for, label_of
 from crest.services.sessions import SessionService
 from crest.settings import Settings
 from tests.conftest import FakeClock
@@ -53,17 +53,46 @@ def pushes(monkeypatch: pytest.MonkeyPatch) -> Pushes:
 
 @pytest.fixture
 def pclient(settings: Settings, clock: FakeClock) -> Iterator[TestClient]:
-    app = create_app(settings.model_copy(update={"vapid_subject": SUBJECT}))
+    app = create_app(settings)
     app.state.clock, app.state.rng = clock, random.Random(3)
     with TestClient(app) as c:
         yield c
 
 
-def test_push_is_off_until_a_subject_is_set(settings: Settings) -> None:
+def test_push_works_with_no_settings_at_all(settings: Settings) -> None:
     with TestClient(create_app(settings)) as c:
         cfg = c.get(f"{V1}/push/config").json()
-        assert cfg["available"] is False and "CREST_VAPID_SUBJECT" in cfg["reason"]
-        assert c.post(f"{V1}/push/subscriptions", json=SUB).status_code == 422
+        assert cfg["available"] is True and cfg["reason"] is None and cfg["public_key"]
+        assert c.post(f"{V1}/push/subscriptions", json=SUB).status_code == 201
+
+
+@pytest.mark.parametrize(
+    ("public_url", "override", "expected"),
+    [
+        ("https://crest.example.org", None, "https://crest.example.org"),
+        ("https://crest.example.org/", None, "https://crest.example.org"),
+        ("http://localhost:8000", None, FALLBACK_SUBJECT),
+        (None, None, FALLBACK_SUBJECT),
+        ("https://crest.example.org", SUBJECT, SUBJECT),
+        ("https://crest.example.org", "   ", "https://crest.example.org"),
+        (None, "  " + SUBJECT + " ", SUBJECT),
+    ],
+)
+def test_the_push_contact_comes_from_the_public_url(
+    public_url: str | None, override: str | None, expected: str
+) -> None:
+    assert contact_for(public_url, override) == expected
+
+
+def test_a_push_is_signed_with_the_resolved_contact(
+    settings: Settings, clock: FakeClock, pushes: Pushes
+) -> None:
+    app = create_app(settings.model_copy(update={"public_url": "https://crest.example.org"}))
+    app.state.clock = clock
+    with TestClient(app) as c:
+        sid = c.post(f"{V1}/push/subscriptions", json=SUB).json()["id"]
+        assert c.post(f"{V1}/push/subscriptions/{sid}/test").json()["ok"] is True
+    assert pushes.sent[0]["subject"] == "https://crest.example.org"
 
 
 def test_the_key_pair_is_made_once_and_kept(pclient: TestClient, db: Session) -> None:
@@ -205,11 +234,9 @@ def test_a_browser_that_keeps_failing_is_dropped(world) -> None:
     assert db.get(m.PushSubscription, sub.id) is None
 
 
-def test_push_does_not_stop_other_channels_or_run_when_off(
-    db: Session, clock: FakeClock, pushes: Pushes
-) -> None:
+def test_push_does_not_stop_other_channels(db: Session, clock: FakeClock, pushes: Pushes) -> None:
     PushService(db, clock, subject=SUBJECT).subscribe(
         PushSubscribeIn(endpoint=SUB["endpoint"], keys=PushKeys(p256dh="pk", auth="au"))
     )
     assert [t.kind for t in Dispatcher(db, clock, vapid_subject=SUBJECT).targets()] == ["web-push"]
-    assert Dispatcher(db, clock).targets() == []  # no subject: nothing is sent
+    assert [t.kind for t in Dispatcher(db, clock).targets()] == ["web-push"]  # needs no setting
