@@ -20,7 +20,7 @@ are built to be small, fast to load, and calm: no scores, streaks, levels or rew
   ```
 
 - `games` only applies to `type: game`. Ids are the `GameId` enum in
-  `src/api/crest/models/enums/game_id.py`: `current`, `tidepool`.
+  `src/api/crest/models/enums/game_id.py`: `current`, `tidepool`, `drift`, `cove`, `untangle`.
 - The run keeps which game it picked (`break_run.game`, also on the `break_started` event), so a
   reload brings the same board back (the board's seed comes from the run id).
 
@@ -56,6 +56,46 @@ mounts it, starts and pauses it, and runs the ending (stop → wash → destroy)
 use the same stage. If a game cannot load or throws, the break page falls back to its own timer and
 Done button: a wave is never lost to a broken game.
 
+## The quality standard
+
+A game is held to a written standard, and the standard is code. Every game exports a pure rules
+`model` (`games/model.ts`: generate, moves, apply, status, wash, value, progress, hint, nextTier,
+rote, skillsOn, invariants, hash; a deduction puzzle also a `solve` and `grade`) and a manifest in
+`games/registry.ts` (`goal`, `seeIt`, `controls`, `skills`, `encodings`, `tutorial`). Registering a
+game puts it under `games/quality.spec.ts` and `games/contract.spec.ts` at once.
+
+- **Depth** (`quality/`): four bots play whole sessions on the bare model. A thoughtful player
+  (greedy on `value`) must beat a random one and the game's own mindless habit (`rote`) by 1.5x, and
+  planning ahead must beat one move at a time (one-sided Mann-Whitney, p < 0.01). Branching is
+  2 to 60 and no more than three decisions in a row may be flat.
+- **Fair and calm:** every board of every tier can be finished by reasoning alone; there is never a
+  dead end; a board is dealt in under 50 ms; a five minute session never runs dry; thousands of
+  random moves keep the invariants and replay exactly.
+- **Easy to learn:** the first board takes three moves or fewer, and most first moves help; each of
+  the first three boards adds at most one idea; difficulty rises and falls with how it goes and
+  never drops below the first real board.
+- **Feel and access:** every input is answered within one frame; targets are 44 px or more;
+  nothing is told apart by color alone; no flashing; the copy never says score, lose, fail, hurry.
+  Lint bans score-like names, storage, network, `Date` and `performance` in games.
+- **Teaching:** the "?" button shows the goal, the picture to hold in mind and the controls, and
+  "Show me" plays a ghost hand. The first time a game is played (`plays` = 0) it opens on a tutorial
+  board with the ghost hand; after nine idle seconds it shows a good move, then stays quiet.
+
+Thresholds are in `quality/thresholds.ts`. Never loosen one to make a game pass: change the game.
+The `EXEMPT` table lists the few documented exceptions. `npm run games:report` prints the numbers
+for every game (and a frozen copy of the old Tidepool, which must fail the depth checks, to show
+the suite has teeth); `GAMES_ONLY=cove npm run games:report` measures one.
+
+## The games
+
+| id | What you do | Skills |
+|---|---|---|
+| `current` | Turn tiles so water reaches every channel; deduce, never guess. | turn, edges, pin, follow a clue |
+| `tidepool` | Slide shells one step; two alike join; the next shell waits on the shore. | swipe, plan the entry |
+| `drift` | Slide, turn and sink falling stones to fill a row. | slide, fill a row, plan |
+| `cove` | Fit every stone into a rock pool exactly. | drag, turn, flip |
+| `untangle` | Drag floats until no rope crosses another. | drag, clear every crossing |
+
 ## Size
 
 Every game is its own lazy chunk (`<id>.game.ts`). `tools/check_budget.py` checks each game's
@@ -67,11 +107,11 @@ install, so games also work offline.
 
 1. Add the id to `GameId` (permanent: it is an analytics key). Regenerate the OpenAPI spec and
    types (`crest openapi --write ../client/openapi.json`, `npm run api:types`).
-2. A folder `src/client/src/app/games/<id>/` with `logic.ts`, `render.ts`, `<id>.game.ts` (exports
-   `createGame`) and specs.
-3. Add it to `GAMES` in `games/registry.ts` (the build fails if you forget).
-4. `games/contract.spec.ts` covers every registered game automatically (lifecycle, leaks,
-   determinism, input, reduced motion). Add the game's own rules tests next to `logic.ts`.
+2. A folder `src/client/src/app/games/<id>/` with `logic.ts` (exports the pure `model`),
+   `render.ts`, `<id>.game.ts` (exports `createGame`, built on `kit/shell.ts`) and specs.
+3. Add it, with its manifest, to `GAMES` in `games/registry.ts` (the build fails if you forget).
+4. `games/contract.spec.ts` and `games/quality.spec.ts` cover every registered game automatically
+   (lifecycle, leaks, determinism, input, tutorial, depth, fairness, onboarding). Add the game's own rules tests next to `logic.ts`.
 5. Pilot it in the lab, ideally on a real phone, then run the e2e tests.
 
 ## The game lab
@@ -91,6 +131,7 @@ on the phone. Dev builds are slower than production; the prod build is measured 
 ## Tests
 
 - `games/contract.spec.ts`: every game through the whole lifecycle, in jsdom with a recording canvas.
+- `games/quality.spec.ts`: the standard above, on the bare models.
 - `games/<id>/logic.spec.ts`: the rules.
 - `games/stage/`, `features/wave/breaks/game-break.view.spec.ts`: the stage and the wave view.
 - `tests/test_games.py` (API): the config, the random pick and what a run stores.

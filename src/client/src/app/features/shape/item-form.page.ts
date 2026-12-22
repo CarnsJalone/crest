@@ -264,7 +264,7 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
                 @for (g of games; track g.id) {
                   <crest-switch
                     [label]="g.title"
-                    [hint]="g.howTo"
+                    [hint]="g.goal"
                     [checked]="draft().games.includes(g.id)"
                     (checkedChange)="toggleGame(g.id, $event)"
                   />

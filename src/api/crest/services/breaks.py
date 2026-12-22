@@ -68,6 +68,7 @@ class BreakService:
             intensity_after=run.intensity_after,
             check_back_id=timers[-1].id if timers else None,
             game=GameId(run.game) if run.game in {g.value for g in GameId} else None,
+            game_plays=self.runs.game_plays(run),
         )
 
     def runs_out(self, session_id: str) -> list[BreakRunOut]:

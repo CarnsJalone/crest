@@ -4055,6 +4055,11 @@
                 "type": "null"
               }
             ]
+          },
+          "game_plays": {
+            "type": "integer",
+            "title": "Game Plays",
+            "default": 0
           }
         },
         "type": "object",
@@ -4658,7 +4663,10 @@
         "type": "string",
         "enum": [
           "current",
-          "tidepool"
+          "tidepool",
+          "drift",
+          "cove",
+          "untangle"
         ],
         "title": "GameId",
         "description": "Ids are permanent analytics keys: never rename one, add a new id instead.\n\nEvery id needs a game in the app (`GAMES` in `src/client/src/app/games/registry.ts`)."

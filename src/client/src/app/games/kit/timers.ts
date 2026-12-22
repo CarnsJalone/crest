@@ -34,3 +34,50 @@ export function createTimers(): Timers {
     },
   };
 }
+
+export interface Idle {
+  /** Something happened: the quiet starts again. */
+  poke(): void;
+  pause(): void;
+  /** Start (or restart) waiting. */
+  resume(): void;
+  destroy(): void;
+}
+
+/** First nudge after this long with no input, then no sooner than `QUIET` after that. */
+export const IDLE_FIRST_MS = 9000;
+export const IDLE_QUIET_MS = 25000;
+
+/** Calls `fn` after `first` ms with no `poke()`, then again every `quiet` ms while still idle. */
+export function createIdle(fn: () => void, first = IDLE_FIRST_MS, quiet = IDLE_QUIET_MS): Idle {
+  const timers = createTimers();
+  let cancel: (() => void) | null = null;
+  let live = false;
+  const arm = (ms: number): void => {
+    cancel?.();
+    cancel = timers.after(ms, () => {
+      cancel = null;
+      fn();
+      if (live) arm(quiet);
+    });
+  };
+  return {
+    poke() {
+      if (live) arm(first);
+    },
+    pause() {
+      live = false;
+      cancel?.();
+      cancel = null;
+    },
+    resume() {
+      live = true;
+      arm(first);
+    },
+    destroy() {
+      live = false;
+      timers.destroy();
+      cancel = null;
+    },
+  };
+}

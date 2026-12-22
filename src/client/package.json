@@ -8,6 +8,7 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test --watch=false",
     "lint": "eslint .",
+    "games:report": "esbuild src/app/games/quality/report.ts --bundle --platform=node --format=esm --outfile=/tmp/crest-games-report.mjs --log-level=error && node /tmp/crest-games-report.mjs",
     "api:types": "openapi-typescript openapi.json --default-non-nullable false -o src/app/core/api/schema.d.ts",
     "api:check": "openapi-typescript openapi.json --default-non-nullable false -o /tmp/crest-schema-check.d.ts && diff -q /tmp/crest-schema-check.d.ts src/app/core/api/schema.d.ts"
   },

@@ -187,3 +187,30 @@ def test_the_next_game_differs_from_the_last(db: Session, clock: FakeClock) -> N
         clock.advance(seconds=5)
         svc.finish(sid, BreakFinishIn())
     assert all(a != b for a, b in pairwise(seen))
+
+
+def test_a_run_knows_how_many_times_that_game_was_played_before(
+    games_client: TestClient, clock: FakeClock
+) -> None:
+    c = games_client
+    sid = start_wave(c)
+    first = c.post(f"{V1}/sessions/{sid}/breaks/play-current/start").json()
+    assert first["game_plays"] == 0  # the game opens on its first board
+    c.post(f"{V1}/sessions/{sid}/breaks/active/finish", json={"result": "done"})
+    clock.advance(seconds=30)
+    second = c.post(f"{V1}/sessions/{sid}/breaks/play-current/start").json()
+    assert second["game_plays"] == 1
+    active = c.get(f"{V1}/sessions/{sid}").json()["active_break"]
+    assert active["game_plays"] == 1  # stable on reload
+    c.post(f"{V1}/sessions/{sid}/breaks/active/finish", json={"result": "done"})
+    clock.advance(seconds=30)
+    # another game's runs do not count toward this one
+    other = c.post(f"{V1}/sessions/{sid}/breaks/play-tidepool/start").json()
+    assert other["game"] == "tidepool" and other["game_plays"] == 0
+
+
+def test_runs_without_a_game_count_no_plays(games_client: TestClient) -> None:
+    c = games_client
+    sid = c.post(f"{V1}/sessions", json={"entry": "craving"}).json()["id"]
+    c.patch(f"{V1}/sessions/{sid}", json={"swell_id": "bored", "intensity_start": 6})
+    assert c.post(f"{V1}/sessions/{sid}/breaks/short-walk/start").json()["game_plays"] == 0

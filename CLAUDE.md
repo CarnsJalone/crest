@@ -88,6 +88,8 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   One lazy chunk per game, under a 16 KB gz budget in `check_budget.py`. Only `games/kit/` may touch frames,
   timers, input, resize or randomness, and only `games/stage/` may import Angular (lint-enforced). When time is
   up the stage stops the game and a wave washes it away. No scores, streaks or losing. `/dev/games` is the lab.
+  Every game exports a pure `GameModel` (`games/model.ts`) and a manifest; `games/quality.spec.ts` holds it to a mechanized
+  depth/fairness/onboarding standard (bots vs a rote habit, solver, adaptivity). Never loosen `quality/thresholds.ts` to pass: change the game.
 - **Accounts** (`.rnd/14`, `docs/auth.md`): local accounts (Argon2id) plus OIDC providers (`joserfc` + `requests`,
   `crest/auth/oidc/`), opaque cookie sessions (only the hash is stored). `/api/v1` has three routers: `public`,
   `members` (dependency `current_user`, the one seam for future API tokens) and `admins` (`require_admin`);
@@ -108,7 +110,7 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   plan was dropped before anything was deployed. Hosting and production config storage are
   open (PLAN.md §10); sign-in is built.
 - PLAN.md, PROMPT.md and `.rnd/` (design briefs and implementation plans) are local-only
-  (gitignored by the user's choice); they exist in the working copy but not on GitHub. `.rnd/NN.*.md` are numbered; the highest-numbered plan is the current spec (a later plan can be a detour; it says which plan resumes after it). Opus writes a plan; Sonnet implements it, with code and tests together, then runs every gate. Real name/email as commit author is fine; the privacy rule is about content.
+  (gitignored by the user's choice); they exist in the working copy but not on GitHub. `.rnd/NN.*.md` are numbered; the highest-numbered plan is the current spec (a later plan can be a detour; it says which plan resumes after it). Research behind a plan lives in `.rnd/research/` (`reports/<title>.md`, notes in `research_notes/<title>/`). Opus writes a plan; Sonnet implements it, with code and tests together, then runs every gate. Real name/email as commit author is fine; the privacy rule is about content.
 - Repo is public. CI/release live in `.github/`: `ci.yml` (api, client, image build) gates `release.yml`,
   which on a `vX.Y.Z` tag (must equal `src/api/pyproject.toml` version) pushes the amd64 image to
   `ghcr.io/<owner>/crest` and cuts a GitHub Release. MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).

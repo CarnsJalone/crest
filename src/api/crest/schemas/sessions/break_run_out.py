@@ -22,3 +22,5 @@ class BreakRunOut(BaseModel):
     # The pending break-timer check-back, so the page can mark it seen; null once finished.
     check_back_id: str | None
     game: GameId | None = None  # the game this run plays; only for game breaks
+    # Earlier runs of this game the person started: the game opens on its first board when 0.
+    game_plays: int = 0

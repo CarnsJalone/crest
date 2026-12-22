@@ -1438,6 +1438,11 @@ export interface components {
             /** Check Back Id */
             check_back_id: string | null;
             game?: components["schemas"]["GameId"] | null;
+            /**
+             * Game Plays
+             * @default 0
+             */
+            game_plays?: number;
         };
         /**
          * BreakType
@@ -1669,7 +1674,7 @@ export interface components {
          *     Every id needs a game in the app (`GAMES` in `src/client/src/app/games/registry.ts`).
          * @enum {string}
          */
-        GameId: "current" | "tidepool";
+        GameId: "current" | "tidepool" | "drift" | "cove" | "untangle";
         /** GreetingOut */
         GreetingOut: {
             /** Text */

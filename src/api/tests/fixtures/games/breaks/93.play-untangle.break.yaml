@@ -1,0 +1,9 @@
+id: play-untangle
+name: Play Untangle
+description: A short puzzle to hold your attention.
+icon: gamepad-2
+type: game
+games: [untangle]
+minutes: 1
+swells:
+  - id: playful

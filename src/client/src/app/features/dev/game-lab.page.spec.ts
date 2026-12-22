@@ -12,6 +12,8 @@ function setup(params: Record<string, string> = {}) {
     pause: () => calls.push('pause'),
     resume: () => calls.push('resume'),
     stop: () => (calls.push('stop'), Promise.resolve()),
+    hint: () => undefined,
+    inspect: () => ({ tier: 0, value: 0, minTargetPx: 44, status: 'playing', hash: '', log: [] }),
     destroy: () => calls.push('destroy'),
   };
   const loaded: string[] = [];
