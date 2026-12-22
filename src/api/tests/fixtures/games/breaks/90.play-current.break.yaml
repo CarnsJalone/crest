@@ -1,0 +1,9 @@
+id: play-current
+name: Play Current
+description: Turn the tiles until the current reaches them all.
+icon: gamepad-2
+type: game
+games: [current]
+minutes: 1
+swells:
+  - id: playful

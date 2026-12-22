@@ -12,6 +12,13 @@ FOLDERS = {"swell": "swells", "break": "breaks", "principle": "principles"}
 FILENAME = re.compile(r"^(?:(\d+)\.)?([a-z0-9][a-z0-9-]*)\.(swell|break|principle)\.yaml$")
 
 
+def holds_config(path: Path) -> bool:
+    """A config dir has a `crest.yaml`, or at least one of the item folders."""
+    return (path / "crest.yaml").is_file() or any(
+        (path / folder).is_dir() for folder in FOLDERS.values()
+    )
+
+
 class _UniqueKeyLoader(yaml.SafeLoader):
     """PyYAML silently keeps the last of two equal keys; for config that hides typos."""
 
@@ -46,7 +53,7 @@ def parse_yaml(text: str) -> Any:
     return yaml.load(text, Loader=_UniqueKeyLoader)
 
 
-def load_dir(root: Path) -> tuple[list[RawDoc], list[LoadProblem]]:
+def load_dir(root: Path, *, require_crest: bool = True) -> tuple[list[RawDoc], list[LoadProblem]]:
     docs: list[RawDoc] = []
     problems: list[LoadProblem] = []
 
@@ -68,7 +75,7 @@ def load_dir(root: Path) -> tuple[list[RawDoc], list[LoadProblem]]:
         ok, data = read(top, "crest.yaml")
         if ok:
             docs.append(RawDoc("crest", "crest.yaml", (0, "crest"), "crest", data))
-    else:
+    elif require_crest:
         problems.append(LoadProblem("crest.yaml", "missing"))
 
     for kind in KINDS:

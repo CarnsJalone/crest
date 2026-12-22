@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from crest.breaks import REGISTRY
+from crest.config.builtin import load_builtin
 from crest.config.model import KINDS, json_schema
 from crest.config.validator import Severity, validate_payload
 from crest.models.base import utcnow
@@ -48,6 +49,7 @@ def break_out(b: Break, default_minutes: int) -> BreakOut:
         icon=b.icon,
         type=b.type,
         steps=[StepOut(**st) for st in b.steps],
+        games=b.games,
         minutes=b.minutes or default_minutes,
         start_label=b.start_label or strategy.default_start_label,
         done_label=b.done_label or strategy.default_done_label,
@@ -144,7 +146,7 @@ class ConfigService:
     @staticmethod
     def validate(data: Any) -> ValidationOut:
         """Validate a config payload `{crest, swells, breaks, principles}`. Never raises."""
-        bundle, issues = validate_payload(data)
+        bundle, issues = validate_payload(data, base=load_builtin())
         errs = [
             IssueOut(where=i.where, message=i.message)
             for i in issues

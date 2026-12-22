@@ -1,0 +1,9 @@
+id: stressed
+name: Stressed or on edge
+description: Something is weighing on you and you want relief now.
+icon: activity
+breaks:
+  - id: box-breathing
+  - id: short-walk
+  - id: call-a-friend
+  - id: write-it-down

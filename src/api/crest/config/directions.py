@@ -57,17 +57,30 @@ def probe(mode: Mode, config_dir: Path, using_examples: bool) -> Probe:
     )
 
 
-def build_directions(p: Probe) -> list[str]:
-    steps = [
-        "Unzip crest-config.zip. It holds crest.yaml and the folders swells/, breaks/ and "
-        "principles/."
-    ]
+def build_directions(p: Probe, scope: str = "all") -> list[str]:
+    """`scope` is `app` when the zip holds only what was made in the app: it joins the files that
+    are already there instead of replacing them."""
+    only_mine = scope == "app" and p.mode == "files"
+    if only_mine:
+        steps = [
+            "Unzip crest-config.zip. It holds only what you made here, in the folders swells/, "
+            "breaks/ and principles/ (and crest.yaml, if the settings are yours)."
+        ]
+    else:
+        steps = [
+            "Unzip crest-config.zip. It holds crest.yaml and the folders swells/, breaks/ and "
+            "principles/."
+        ]
 
     if p.in_container:
+        where = (
+            f"the folder on your computer that you mount at {p.config_dir} "
+            f"(it is the -v option you started the container with)"
+        )
         steps.append(
-            f"Copy the unzipped files into the folder on your computer that you mount at "
-            f"{p.config_dir} (it is the -v option you started the container with), replacing "
-            f"what is there."
+            f"Copy the unzipped files into {where}, next to the files already there."
+            if only_mine
+            else f"Copy the unzipped files into {where}, replacing what is there."
         )
     elif p.mode == "app":
         steps.append(
@@ -78,6 +91,10 @@ def build_directions(p: Probe) -> list[str]:
         steps.append(
             "This server is running on the bundled example config. Make a new folder for your own "
             "config, copy the unzipped files in, and set CREST_CONFIG_DIR to that folder."
+        )
+    elif only_mine:
+        steps.append(
+            f"Copy the unzipped files into {p.config_dir}, next to the files already there."
         )
     else:
         steps.append(

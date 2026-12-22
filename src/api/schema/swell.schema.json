@@ -71,18 +71,17 @@
       "type": "boolean"
     },
     "breaks": {
+      "description": "Breaks that help with this swell. A break can also join by naming this swell in its `swells`.",
       "items": {
         "$ref": "#/$defs/Ref"
       },
-      "minItems": 1,
       "title": "Breaks",
       "type": "array"
     }
   },
   "required": [
     "id",
-    "name",
-    "breaks"
+    "name"
   ],
   "title": "Swell",
   "type": "object"

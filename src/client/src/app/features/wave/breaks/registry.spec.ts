@@ -9,12 +9,9 @@ describe('break views', () => {
     expect(typeof (await BREAK_VIEWS[type]())).toBe('function');
   });
 
-  it('gives each real type its own view', async () => {
-    const [guided, timed] = await Promise.all([
-      BREAK_VIEWS['guided-instructions'](),
-      BREAK_VIEWS['background-task'](),
-    ]);
-    expect(guided).not.toBe(timed);
+  it('gives each type its own view', async () => {
+    const views = await Promise.all(types.map((t) => BREAK_VIEWS[t]()));
+    expect(new Set(views).size).toBe(types.length);
   });
 });
 

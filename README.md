@@ -7,7 +7,7 @@ Get over the crest of a craving, and track every wave. Design: [PLAN.md](PLAN.md
 | Milestone | State |
 |---|---|
 | M0 skeleton (settings, app factory, `/health` `/ready` `/metrics`, Dockerfile, lint/type/test) | done |
-| M1 data layer (SQLAlchemy models, Alembic baseline, SQLite pragmas) | done |
+| M1 data layer (SQLAlchemy models, one Alembic baseline, SQLite pragmas) | done |
 | M2 config (Pydantic models → `schema/*.schema.json`, validator, sync, `crest` CLI, example config) | done; reshaped into swells / breaks / principles (below) |
 | M3 repositories, services + API v1 (`/api/v1`, OpenAPI at `/api/docs`) | done |
 | M4 design system (tokens, shared components, gallery at `/dev/components`, dev only) | done |
@@ -50,8 +50,8 @@ npm run lint && npm test
 ```
 
 `crest openapi --check ../client/openapi.json` (and a test) fails if the committed spec is stale;
-`npm run api:check` fails if the generated TypeScript types are stale. First-load budget (gzipped
-CSS+JS of the build): `uv run python tools/check_budget.py`.
+`npm run api:check` fails if the generated TypeScript types are stale. Size budgets (gzipped; first load 110 KB, each game 16 KB):
+`uv run python tools/check_budget.py`.
 
 Checks (all must pass before a milestone is done):
 
@@ -72,7 +72,8 @@ uv run pytest tests/e2e --matrix
 What guides the app is a folder of small YAML files, not one big file. Three kinds of thing:
 
 - a **swell** is what is making the wave rise ("bored and restless", "late and can't switch off");
-- a **break** is one thing that helps ("take a short walk", "splash cold water on your face");
+- a **break** is what a wave breaks on, like a reef or a jetty: one thing that helps ("take a short
+  walk", "splash cold water on your face");
 - a **principle** is an idea to keep in mind along the way ("urges pass").
 
 You see the swells; each swell offers some breaks; each break can carry principles. A break can be
@@ -87,9 +88,24 @@ config/                      # CREST_CONFIG_DIR (default: config/). Personal: ne
   principles/  10.urges-pass.principle.yaml
 ```
 
-A complete, generic example lives in [src/api/examples/config/](src/api/examples/config). Copy it to
-`src/api/config/` and rewrite the words. If `config/` has no `crest.yaml`, dev and test fall back to the
-example; prod (`CREST_ENV=prod`) refuses to start instead.
+A small example lives in [src/api/examples/config/](src/api/examples/config): a swell of its own
+that lists built-in breaks, and a file that replaces a built-in break. Copy it to `src/api/config/`
+and rewrite the words. If `config/` has no `crest.yaml`, dev and test fall back to the example; with
+`CREST_ENV=prod` the app runs on the built-ins plus what you make in Shape (or refuses to start when
+`CREST_CONFIG_MODE=files`).
+
+**`crest.yaml` is optional.** A config dir counts as found when it holds `crest.yaml` or any of
+`swells/`, `breaks/`, `principles/`. With `crest.yaml`, the settings (name, greetings, timers) come
+from it and are locked in the app. Without it, the settings are the app's: edit them in Settings
+and Shape. That way items can live in git while the personal settings stay in the database.
+
+**Files and the app, side by side.** Ownership is per item. A file item is locked in the app; what
+you make in Shape sits next to it and can link to it (an app break can join a file swell). The
+files stand alone: a file may only point at other files and built-ins, never at an app item, so a
+lost database never breaks them. App items fit around the files: if a file item an app item points
+at goes away, that link is left out (it returns with the item); an app item that is invalid because
+of that is *set aside* (not in use, shown as "Needs a fix" in Shape) instead of stopping startup.
+Only errors in the files stop the app.
 
 **Files.** `[N.]name.<kind>.yaml` inside the matching folder. The optional number sets display order
 (lowest first; unnumbered files come after, by name). The `id` *inside* the file is the real key;
@@ -112,16 +128,33 @@ name: Bored and restless
 description: Nothing to do, and the urge is filling the gap.   # optional
 icon: cloud                 # optional Lucide id (see src/client/src/app/shared/ui/icon/icon-set.ts); unknown falls back to a circle
 intensity: true             # optional, default true. false = no 1-10 rating for this swell
-breaks:                     # at least one, shown in this order
+breaks:                     # shown in this order; may be left out if breaks join it (below)
   - id: short-walk
 ```
+
+Links can be written from either end. A break can name the swells it helps with, and a principle the
+breaks it shows with, so something new can join a swell or break that is locked (in a file or built
+in) without editing it. The links are the union of both ends: the swell's own `breaks` first, then
+the breaks that name it in `swells`, in display order. A swell still needs at least one break once
+the links are joined.
+
+```yaml
+# breaks/20.sit-outside.break.yaml
+id: sit-outside
+name: Sit outside for a few minutes
+swells:                     # optional: swells this break joins
+  - id: bored
+```
+
+A principle does the same with `breaks:` (only for `scope: break`; a `global` principle already
+shows everywhere).
 
 ```yaml
 # breaks/10.short-walk.break.yaml
 id: short-walk
 name: Take a short walk
 description: Step outside for a few minutes. Leave your phone behind if you can.
-type: background-task       # optional. guided-instructions (default) | background-task
+type: background-task       # optional. guided-instructions (default) | background-task | game
 minutes: 3                  # optional, any type: this break's timer (default: break_minutes)
 start_label: Head out       # optional: the start button text (default: the type's own)
 done_label: I'm back        # optional: the done button text, e.g. "I sent the text"
@@ -142,7 +175,9 @@ A break's `type` decides how it is done:
 - `guided-instructions` (the default): read it and press Done, or give it `steps` (one at a time, each
   with an optional `seconds` timer). Steps only apply to this type.
 - `background-task`: go do it away from the screen; the timer brings you back.
-- `game` is reserved for a short visual game and is refused until it is built.
+- `game`: a short game that fills the screen until the timer runs out, then a wave washes it away.
+  The game is picked at random each time; `games: [current]` (a list of game ids) narrows the pool, or
+  pins one. Only for this type. See [Games](docs/games.md).
 
 ```yaml
 # breaks/60.box-breathing.break.yaml (a guided break with steps)
@@ -162,6 +197,16 @@ scope: break                # break (default) = only with breaks that list it
                             # global = also behind "Remember why" on every swell and break page
 ```
 
+**Built-in items**
+
+Every install ships with a set of swells, breaks and principles (`src/api/crest/builtin/`, see its
+README), so crest is useful with no config files at all. They sit underneath your own:
+
+- your files come first, then what you make in Shape, then the built-ins;
+- a file with the same `id` as a built-in **replaces** it; remove the file and the built-in returns;
+- you can't make an item in Shape with a built-in's `id`, and built-ins are read-only;
+- export leaves out built-ins that nothing replaces (they ship with crest).
+
 **Checking and tooling**
 
 - `uv run crest validate config` reports every problem at once, with file and field. Errors stop the
@@ -180,6 +225,13 @@ scope: break                # break (default) = only with breaks that list it
   `POST /api/v1/sessions/{id}/still-riding` ("I'm still riding": same wave, the rating goes on the break just finished), and `POST /api/v1/config/validate` to check a config
   without saving it. Check-back routes are in [Notifications](docs/notifications.md#api).
 
+### Games
+
+A game break is a small puzzle for your eyes and hands, played for the break's timer and ended by a
+wave. Two ship with crest (Current and Tidepool), built into one "Play a quick game" break. They are
+lazy-loaded, a few KB each, with no scores and no losing. How they work, how to add one and how to
+test one on its own (the game lab): [docs/games.md](docs/games.md).
+
 ### Notifications
 
 Check-backs ("how did it go?") reach you in the open app, as browser notifications, or through
@@ -196,12 +248,24 @@ Apprise (email, chat and more). How it works, setup and settings:
 - **Modes** (`CREST_CONFIG_MODE`, default `auto`): `files` when a config directory is found,
   otherwise `app`, where everything (name, greetings and all) is made in Shape. `CREST_EDITOR_WRITES=false`
   makes a file-driven deployment strictly read-only.
-- **Bring it ashore.** The download is a zip of your whole config as YAML files, with step-by-step
+- **Add a break you already have.** "Add a break" (on the overview, on a swell page, or in a swell's
+  form) opens one sheet: pick a break from yours, your files or the built-ins, or make a new one
+  (a break's principles work the same way). Joining two locked items (a built-in break on a file
+  swell) is stored as an *app link*, a `config_item` row of kind `link` with id `lnk-<16 hex>`; with
+  an app item at either end the link is written into that item instead. App links add to the
+  effective links, can be removed in the app (links written in files can't), and export folds them
+  into the owner: `scope=all` puts them in its file, `scope=app` puts them in an app item when
+  there is one, else replaces the owner's file (it says which) or writes a built-in as an override.
+- **Bring it ashore.** The download is a zip of your whole config as YAML files (or, with
+  `scope=app` / "Only what I made here", just the items made in the app, numbered to follow the
+  files already there, and `crest.yaml` only if the app owns it). It comes with step-by-step
   directions worked out for this server (container or not, where the config folder is, git). The app
   never writes the config folder itself. After you copy the files in and restart, those items come
   from your files.
 - API: `GET /api/v1/shape`, `POST|PUT|DELETE /shape/{kind}[/{id}]`, `POST /shape/{kind}/order`,
-  `POST /shape/preview`, `GET /shape/export` (JSON with `directions`) and `/shape/export.zip`.
+  `POST /shape/links` (`{from, to}` as `swell:<id>` / `break:<id>`) and `DELETE /shape/links?from=&to=`,
+  `POST /shape/preview`, `GET /shape/export?scope=all|app` (JSON with `directions`) and
+  `/shape/export.zip?scope=all|app`.
 
 ## Database changes
 

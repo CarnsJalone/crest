@@ -7,7 +7,8 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Engine
+from alembic.script import ScriptDirectory
+from sqlalchemy import Engine, inspect, text
 
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 
@@ -18,8 +19,23 @@ def alembic_config() -> Config:
     return cfg
 
 
+def _refuse_unknown_revision(engine: Engine, cfg: Config) -> None:
+    """A DB stamped by a revision this build doesn't have predates the pre-launch reset."""
+    if "alembic_version" not in inspect(engine).get_table_names():
+        return
+    with engine.connect() as conn:
+        stamped = {r[0] for r in conn.execute(text("SELECT version_num FROM alembic_version"))}
+    known = {r.revision for r in ScriptDirectory.from_config(cfg).walk_revisions()}
+    if stamped - known:
+        raise RuntimeError(
+            "this database was made before crest's migrations were reset (pre-launch). "
+            f"Move {engine.url.database} aside and start again; nothing in it can be upgraded."
+        )
+
+
 def upgrade_to_head(engine: Engine) -> None:
     cfg = alembic_config()
+    _refuse_unknown_revision(engine, cfg)
     with engine.begin() as conn:
         cfg.attributes["connection"] = conn
         command.upgrade(cfg, "head")

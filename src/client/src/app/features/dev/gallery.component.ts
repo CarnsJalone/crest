@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { Principle } from '../../core/api/models';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { ChoiceListComponent } from '../../shared/ui/choice-list/choice-list.component';
@@ -18,12 +19,15 @@ import { StatComponent } from '../../shared/ui/stat/stat.component';
 import { TextFieldComponent } from '../../shared/ui/text-field/text-field.component';
 import { ThemeToggleComponent } from '../../shared/ui/theme-toggle/theme-toggle.component';
 import { TypedTextComponent } from '../../shared/ui/typed-text/typed-text.component';
+import { WaveWashComponent } from '../../shared/ui/wave-wash/wave-wash.component';
 
 import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
 import { CodeBlockComponent } from '../../shared/ui/code-block/code-block.component';
 import { IconPickerComponent } from '../../shared/ui/icon-picker/icon-picker.component';
+import { FixBadgeComponent } from '../../shared/ui/fix-badge/fix-badge.component';
 import { LockBadgeComponent } from '../../shared/ui/lock-badge/lock-badge.component';
+import { ItemChooserComponent } from '../../shared/ui/item-chooser/item-chooser.component';
 import { OrderedPickerComponent } from '../../shared/ui/ordered-picker/ordered-picker.component';
 import { SwitchComponent } from '../../shared/ui/switch/switch.component';
 import { SHAPE_ICONS } from '../shape/shape-icons';
@@ -47,10 +51,13 @@ const PRINCIPLES: Principle[] = [
 @Component({
   selector: 'crest-gallery',
   imports: [
+    RouterLink,
     CodeBlockComponent,
     IconPickerComponent,
     LockBadgeComponent,
+    FixBadgeComponent,
     OrderedPickerComponent,
+    ItemChooserComponent,
     SwitchComponent,
     AlertComponent,
     ChoiceListComponent,
@@ -70,6 +77,7 @@ const PRINCIPLES: Principle[] = [
     TextFieldComponent,
     ThemeToggleComponent,
     TypedTextComponent,
+    WaveWashComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -84,12 +92,20 @@ const PRINCIPLES: Principle[] = [
         [(checked)]="on"
       />
       <crest-lock-badge />
+      <crest-lock-badge text="Built into crest" />
+      <crest-fix-badge />
       <crest-icon-picker [icons]="pickable" [(value)]="icon" />
       <crest-ordered-picker
         label="Breaks"
         addLabel="Add a break…"
         [options]="options"
         [(value)]="chosen"
+      />
+      <crest-item-chooser
+        [groups]="chooserGroups"
+        [disabled]="['walk']"
+        query=""
+        (choose)="picked.set($event)"
       />
       <crest-code-block text="id: stretch&#10;name: Stretch it out" label="Example" />
     </section>
@@ -174,12 +190,32 @@ const PRINCIPLES: Principle[] = [
       </crest-sheet>
     </section>
 
+    <section class="flex flex-col gap-3">
+      <h2 class="text-xl">Wave wash</h2>
+      <div class="relative h-40 overflow-hidden rounded-2xl bg-sand p-4 text-on-sand">
+        <p>A wave washes over this box, then the app moves on.</p>
+        <crest-wave-wash [play]="washing()" (done)="washDone.set(true)" />
+      </div>
+      <button crest-button variant="secondary" (click)="replayWash()">Replay</button>
+      @if (washDone()) {
+        <p class="text-sm text-muted">Done.</p>
+      }
+      <a routerLink="/dev/games" class="underline underline-offset-4">Open the game lab</a>
+    </section>
+
     <crest-bottom-bar>
       <button crest-button [full]="true">Bottom bar action</button>
     </crest-bottom-bar>
   `,
 })
 export class GalleryComponent {
+  protected readonly washing = signal(false);
+  protected readonly washDone = signal(false);
+  protected replayWash(): void {
+    this.washDone.set(false);
+    this.washing.set(false);
+    queueMicrotask(() => this.washing.set(true));
+  }
   protected readonly on = signal(true);
   protected readonly icon = signal('cloud');
   protected readonly pickable = Object.keys(CHOICE_ICONS).slice(0, 8);
@@ -187,6 +223,14 @@ export class GalleryComponent {
     { id: 'walk', name: 'Short walk' },
     { id: 'call', name: 'Call a friend' },
     { id: 'water', name: 'Cold water' },
+  ];
+  protected readonly picked = signal('');
+  protected readonly chooserGroups = [
+    {
+      label: 'Yours',
+      items: [{ id: 'walk', name: 'Short walk', description: 'Around the block' }],
+    },
+    { label: 'Built into crest', items: [{ id: 'water', name: 'Cold water', icon: 'waves' }] },
   ];
   protected readonly chosen = signal<readonly string[]>(['walk']);
   protected readonly intensity = signal<number | null>(null);

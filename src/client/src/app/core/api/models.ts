@@ -11,6 +11,7 @@ export type SwellDetail = S['SwellDetail'];
 export type Break = S['BreakOut'];
 export type BreakDetail = S['BreakDetail'];
 export type BreakType = S['BreakType'];
+export type GameId = S['GameId'];
 export type BreakStep = S['StepOut'];
 export type BreakRun = S['BreakRunOut'];
 export type BreakTypeInfo = S['BreakTypeOut'];

@@ -1666,8 +1666,24 @@
           "shape"
         ],
         "summary": "Export",
-        "description": "All files plus step-by-step directions for putting them in place.",
+        "description": "The files plus step-by-step directions for putting them in place. `scope=app` holds only\nwhat was made in the app.",
         "operationId": "export_api_v1_shape_export_get",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "app"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Scope"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1675,6 +1691,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ExportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1689,12 +1715,123 @@
         ],
         "summary": "Export Zip",
         "operationId": "export_zip_api_v1_shape_export_zip_get",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "app"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Scope"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shape/links": {
+      "post": {
+        "tags": [
+          "shape"
+        ],
+        "summary": "Link",
+        "description": "Join two items (`swell:<id>` takes `break:<id>`, `break:<id>` takes `principle:<id>`). The\nlink is written where it can be, so a swell or break from your files stays as it is.",
+        "operationId": "link_api_v1_shape_links_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShapeItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "shape"
+        ],
+        "summary": "Unlink",
+        "description": "Remove a link made in the app. One written in your config files is `read_only`.",
+        "operationId": "unlink_api_v1_shape_links_delete",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -2592,6 +2729,13 @@
             "type": "array",
             "title": "Steps"
           },
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/GameId"
+            },
+            "type": "array",
+            "title": "Games"
+          },
           "minutes": {
             "type": "integer",
             "title": "Minutes"
@@ -2611,6 +2755,7 @@
           "name",
           "type",
           "steps",
+          "games",
           "minutes",
           "start_label",
           "done_label"
@@ -2701,6 +2846,16 @@
               }
             ],
             "title": "Check Back Id"
+          },
+          "game": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameId"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -3108,6 +3263,15 @@
             ],
             "title": "Mode"
           },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "all",
+              "app"
+            ],
+            "title": "Scope",
+            "default": "all"
+          },
           "files": {
             "items": {
               "$ref": "#/components/schemas/ExportFile"
@@ -3135,6 +3299,15 @@
           "directions"
         ],
         "title": "ExportOut"
+      },
+      "GameId": {
+        "type": "string",
+        "enum": [
+          "current",
+          "tidepool"
+        ],
+        "title": "GameId",
+        "description": "Ids are permanent analytics keys: never rename one, add a new id instead.\n\nEvery id needs a game in the app (`GAMES` in `src/client/src/app/games/registry.ts`)."
       },
       "GreetingOut": {
         "properties": {
@@ -3578,6 +3751,27 @@
           "secrets"
         ],
         "title": "KindOut"
+      },
+      "LinkIn": {
+        "properties": {
+          "from": {
+            "type": "string",
+            "title": "From",
+            "description": "`swell:<id>` or `break:<id>`"
+          },
+          "to": {
+            "type": "string",
+            "title": "To",
+            "description": "`break:<id>` or `principle:<id>`"
+          }
+        },
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "title": "LinkIn",
+        "description": "Join two items: `from` (a swell or a break) takes `to` (a break or a principle)."
       },
       "OpenSessionOut": {
         "properties": {
@@ -4240,6 +4434,7 @@
           "origin": {
             "type": "string",
             "enum": [
+              "builtin",
               "file",
               "app"
             ],
@@ -4253,6 +4448,40 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Data"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "set_aside"
+            ],
+            "title": "Status",
+            "description": "`set_aside`: invalid right now, so it is not in use",
+            "default": "ok"
+          },
+          "links": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Links",
+            "description": "Effective outgoing links as `kind:id` (a swell's breaks, a break's principles), joined from both ends; empty when set aside"
+          },
+          "joined": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Joined",
+            "description": "The part of `links` added from the other end"
+          },
+          "removable": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Removable",
+            "description": "The part of `links` that can be removed in the app (links made here); the rest are written in your config files or built into crest"
           }
         },
         "type": "object",

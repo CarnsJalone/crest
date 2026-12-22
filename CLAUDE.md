@@ -23,6 +23,8 @@ tone is warm and never shaming. The headline stat is "waves ridden", not a strea
 requirement.
 **Language:** ocean/wave/surf themed. Use a theme word wherever the meaning survives (a craving is a
 wave, its cause a swell, a helper a break, getting through it riding it out, the editor is Shape).
+A **break** is always the surf sense: the reef, point, sandbar or jetty a wave breaks on. It never
+means a pause or rest; definitions, help text and wordplay follow that.
 Action buttons stay plain ("Save", "Download") when a theme word would hide what happens.
 Design: [PLAN.md](PLAN.md). Brief: [PROMPT.md](PROMPT.md) (wins on conflict; flag it).
 Status and commands: [README.md](README.md). Notifications (check-backs, push, Apprise, their settings): [docs/notifications.md](docs/notifications.md); keep notification details there, not in the README.
@@ -36,12 +38,26 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   `src/api/schema/*.schema.json`, synced into SQLite at startup (upsert by id, archive, never delete;
   links stored per config version). Regenerate schemas after changing `crest/config/model.py`; a
   test fails on drift. Layout and fields: README "The config".
+  **Built-ins** ship in `crest/builtin/` (same file format, no `crest.yaml`; loaded by
+  `crest/config/builtin.py`) as the bottom layer: files > built-ins > app items, shown files, app
+  items, then built-ins. They are synced at every startup (never seeded by a migration, which the
+  sync would archive), read-only, left out of export, and replaced by a file with the same id. Ids are
+  permanent analytics keys. Tests run on `tests/fixtures/config`, not `examples/config`.
   **Shape** (`/shape`, `services/shape.py`) makes items in the app: they live in `config_item`, are merged
   with the files at startup (the file wins on an id clash; the app copy is dropped), validated together,
   and synced as a new config version on every write. File items are read-only in the API and UI; the
-  app never writes the config dir (export is a download). Spec: `.rnd/06`.
-- SQLite + SQLAlchemy 2 + Alembic. Migrations run at startup, with foreign keys off (`migrations/env.py`;
-  batch mode drops tables, which would otherwise cascade-delete child rows). One instance only.
+  app never writes the config dir (export is a download; `scope=app` exports only app items). Spec: `.rnd/06`, `.rnd/11`.
+  **Files and the app side by side** (`.rnd/11`): ownership is per item. Links can be written from either
+  end (`Break.swells`, `Principle.breaks`; `validator.joined()` folds them, sync stores the joined links),
+  so an app break can join a locked file swell. Files stand alone (they never reference app items);
+  app items fit around the files (`effective.merge`): refs to gone ids are left out and an invalid app
+  item is set aside, never stopping startup; only the item being saved is strict. `crest.yaml` is optional
+  in a config dir; without it the settings are the app's (`items.crest.origin` decides the lock, not `mode`).
+  One "Add a break/principle" sheet (`.rnd/12`) picks an existing item or makes one; a link between two locked
+  items is a `config_item` row of kind `link` (`ShapeService.link`), and export folds it into an owner file.
+- SQLite + SQLAlchemy 2 + Alembic (history starts at a `baseline` revision from the pre-launch flatten on
+  2026-12-22, then normal linear revisions; a DB stamped by an older revision is refused, move it aside). Migrations run at startup, with foreign keys off
+  (`migrations/env.py`; batch mode drops tables, which would otherwise cascade-delete child rows). One instance only.
 - Layers: `repositories/` (SQL, return None) → `services/` (logic; each write method is one
   commit; raise `services.errors`) → `api/v1` (thin routes; errors map to 404/409/422). Services
   take `now`/`rng`; the app keeps them on `app.state` so tests can swap them.
@@ -66,6 +82,12 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   and three endings (rode it out / still riding = the same wave stays open and you pick another break /
   slipped). A wave holds many break runs, ordered by `position`, each keeping its swell and re-rate.
   The timer defaults to `break_minutes` in `crest.yaml` (Settings › General); a break's `minutes` overrides it.
+- **Games** (`.rnd/13`, details in `docs/games.md`): a game break (`type: game`) plays a TypeScript Canvas 2D
+  game behind `src/client/src/app/games/contract.ts` (`mount, start, pause, resume, stop, destroy`). The API's
+  `GameId` enum is the catalog and `GAMES` mirrors it; the server picks the game per run (`break_run.game`).
+  One lazy chunk per game, under a 16 KB gz budget in `check_budget.py`. Only `games/kit/` may touch frames,
+  timers, input, resize or randomness, and only `games/stage/` may import Angular (lint-enforced). When time is
+  up the stage stops the game and a wave washes it away. No scores, streaks or losing. `/dev/games` is the lab.
 - Build in milestone order (PLAN.md §9) and stop after each milestone with a short demo note.
   The full e2e device x theme matrix (`uv run pytest tests/e2e --matrix`) runs only by hand, at a
   milestone; everyday runs use one device and theme per matrix test (CI skips e2e).
@@ -75,7 +97,7 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   plan was dropped before anything was deployed. Hosting, login (the app has none) and production
   config storage are open (PLAN.md §10).
 - PLAN.md, PROMPT.md and `.rnd/` (design briefs and implementation plans) are local-only
-  (gitignored by the user's choice); they exist in the working copy but not on GitHub. `.rnd/NN.*.md` are numbered; the highest-numbered plan is the current spec (a later plan can be a detour; it says which plan resumes after it). Real name/email as commit author is fine; the privacy rule is about content.
+  (gitignored by the user's choice); they exist in the working copy but not on GitHub. `.rnd/NN.*.md` are numbered; the highest-numbered plan is the current spec (a later plan can be a detour; it says which plan resumes after it). Opus writes a plan; Sonnet implements it, with code and tests together, then runs every gate. Real name/email as commit author is fine; the privacy rule is about content.
 - Repo is public. CI/release live in `.github/`: `ci.yml` (api, client, image build) gates `release.yml`,
   which on a `vX.Y.Z` tag (must equal `src/api/pyproject.toml` version) pushes the amd64 image to
   `ghcr.io/<owner>/crest` and cuts a GitHub Release. MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).

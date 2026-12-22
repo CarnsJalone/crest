@@ -18,8 +18,8 @@ const crest = (origin: 'file' | 'app', over: object = {}) => ({
     ...over,
   },
 });
-const overview = (origin: 'file' | 'app', writable = true) => ({
-  mode: origin === 'file' ? 'files' : 'app',
+const overview = (origin: 'file' | 'app', writable = true, mode?: 'files' | 'app') => ({
+  mode: mode ?? (origin === 'file' ? 'files' : 'app'),
   writable,
   config_dir: '',
   using_examples: false,
@@ -28,14 +28,14 @@ const overview = (origin: 'file' | 'app', writable = true) => ({
   break_types: [],
 });
 
-async function setup(origin: 'file' | 'app', writable = true) {
+async function setup(origin: 'file' | 'app', writable = true, mode?: 'files' | 'app') {
   TestBed.configureTestingModule({
     providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
   });
   const http = TestBed.inject(HttpTestingController);
   const f = TestBed.createComponent(GeneralPage);
   await settle();
-  http.expectOne('/api/v1/shape').flush(overview(origin, writable));
+  http.expectOne('/api/v1/shape').flush(overview(origin, writable, mode));
   await settle();
   await f.whenStable();
   return { f, http };
@@ -64,19 +64,26 @@ describe('Settings › General', () => {
     });
     req.flush({});
     await settle();
+    await settle();
     http.expectOne('/api/v1/shape').flush(overview('app'));
   });
 
   it('is locked, with the files banner, when crest.yaml comes from files', async () => {
     const { f } = await setup('file');
-    expect(inputs(f).every((i) => i.disabled)).toBe(true);
+    expect(inputs(f).every((i) => i.matches(':disabled'))).toBe(true);
     expect(f.nativeElement.textContent).toContain('From your config files');
     expect(f.nativeElement.querySelector('button[type=submit]')).toBeNull();
+  });
+
+  it('is editable in files mode when the app owns crest.yaml (the dir has none)', async () => {
+    const { f } = await setup('app', true, 'files');
+    expect(inputs(f).some((i) => i.matches(':disabled'))).toBe(false);
+    expect(f.nativeElement.querySelector('button[type=submit]')).not.toBeNull();
   });
 
   it('says so when saving is turned off', async () => {
     const { f } = await setup('app', false);
     expect(f.nativeElement.textContent).toContain('Saving is turned off');
-    expect(inputs(f).every((i) => i.disabled)).toBe(true);
+    expect(inputs(f).every((i) => i.matches(':disabled'))).toBe(true);
   });
 });

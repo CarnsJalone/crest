@@ -48,7 +48,7 @@ let next = 0;
         </li>
       }
     </ol>
-    @if (remaining().length) {
+    @if (addable() && remaining().length) {
       <div class="flex gap-2">
         <label class="sr-only" [for]="id + '-add'">{{ addLabel() }}</label>
         <select
@@ -77,6 +77,8 @@ export class OrderedPickerComponent {
   readonly label = input.required<string>();
   readonly addLabel = input('Add one…');
   readonly empty = input('None yet.');
+  /** False when the parent adds items itself (a button that opens a chooser). */
+  readonly addable = input(true);
   readonly options = input.required<readonly PickOption[]>();
   readonly value = model<readonly string[]>([]);
 

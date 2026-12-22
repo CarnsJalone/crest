@@ -77,8 +77,17 @@ def test_schema_and_validate() -> None:
     assert ConfigService.schema("swell")["title"] == "Swell"
     with pytest.raises(NotFound):
         ConfigService.schema("nonsense")
-    bad = ConfigService.validate({"crest": {"profile": {"name": "A"}, "greetings": ["x"]}})
-    assert (not bad.valid and bad.errors[0].where == "(swells)") or not bad.valid
+    crest = {"profile": {"name": "A"}, "greetings": ["x"]}
+    bad = ConfigService.validate(
+        {"crest": crest, "swells": [{"id": "s", "name": "S", "breaks": [{"id": "nope"}]}]}
+    )
+    assert not bad.valid and "unknown break" in bad.errors[0].message
+    # No swells of your own is fine: the built-in ones fill in. They can be listed by id, too.
+    assert ConfigService.validate({"crest": crest}).valid
+    uses_builtin = ConfigService.validate(
+        {"crest": crest, "swells": [{"id": "s", "name": "S", "breaks": [{"id": "short-walk"}]}]}
+    )
+    assert uses_builtin.valid and uses_builtin.errors == []
     ok = ConfigService.validate(
         {
             "crest": {"profile": {"name": "A"}, "greetings": ["hi"]},

@@ -3,6 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from crest.models.enums.break_result import BreakResult
+from crest.models.enums.game_id import GameId
 
 
 class BreakRunOut(BaseModel):
@@ -20,3 +21,4 @@ class BreakRunOut(BaseModel):
     intensity_after: int | None = None  # the re-rating after this break
     # The pending break-timer check-back, so the page can mark it seen; null once finished.
     check_back_id: str | None
+    game: GameId | None = None  # the game this run plays; only for game breaks

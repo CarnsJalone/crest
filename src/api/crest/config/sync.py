@@ -15,7 +15,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from crest.config import model as cfg
-from crest.config.validator import ConfigBundle, LoadedConfig
+from crest.config.validator import ConfigBundle, LoadedConfig, joined
 from crest.models.base import utcnow
 from crest.models.break_ import Break
 from crest.models.break_principle import BreakPrinciple
@@ -76,6 +76,8 @@ def _break_settings(it: cfg.Break) -> dict[str, Any] | None:
         out["steps"] = [s.model_dump(mode="json") for s in it.steps]
     if it.minutes is not None:
         out["minutes"] = it.minutes
+    if it.games:
+        out["games"] = [g.value for g in it.games]
     if it.start_label:
         out["start_label"] = it.start_label
     if it.done_label:
@@ -125,7 +127,7 @@ def sync_config(
     now: datetime | None = None,
 ) -> SyncResult:
     now = now or utcnow()
-    bundle = loaded.bundle
+    bundle = joined(loaded.bundle)  # links are stored on the owning side, joiners included
 
     version = session.scalar(select(ConfigVersion).where(ConfigVersion.sha256 == loaded.sha256))
     created = version is None

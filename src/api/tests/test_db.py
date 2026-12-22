@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
 import pytest
 from alembic.autogenerate import compare_metadata
@@ -109,8 +109,20 @@ def test_naive_datetime_rejected(factory: sessionmaker[Session]) -> None:
             session.flush()
 
 
-def test_break_flow_migration_keeps_existing_rows(engine: Engine) -> None:
-    """Upgrade from the previous head with a session and a check-back already in the DB."""
+def test_one_linear_history() -> None:
+    """One baseline (no parent), then a straight line of revisions with a single head."""
+    from alembic.script import ScriptDirectory
+
+    from crest.migrate import alembic_config
+
+    script = ScriptDirectory.from_config(alembic_config())
+    revisions = list(script.walk_revisions())
+    assert sum(1 for r in revisions if r.down_revision is None) == 1
+    assert all(isinstance(r.down_revision, str | None) for r in revisions)
+    assert len(script.get_heads()) == 1
+
+
+def test_a_baseline_database_upgrades_and_gains_the_game_column(engine: Engine) -> None:
     from alembic import command
 
     from crest.migrate import alembic_config
@@ -118,87 +130,35 @@ def test_break_flow_migration_keeps_existing_rows(engine: Engine) -> None:
     cfg = alembic_config()
     with engine.begin() as conn:
         cfg.attributes["connection"] = conn
-        command.upgrade(cfg, "e5a7c9b1d3f4")
-    with engine.begin() as conn:
-        conn.execute(
-            text(
-                "INSERT INTO config_version (id, sha256, source, loaded_at, activated_at) "
-                "VALUES (1, 'x', 'file', '2026-01-01', '2026-01-01')"
-            )
-        )
-        conn.execute(
-            text(
-                "INSERT INTO profile (id, name, timezone, check_back_minutes) "
-                "VALUES (1, 'a', 'UTC', 15)"
-            )
-        )
-        conn.execute(
-            text(
-                "INSERT INTO session (id, started_at, entry, is_test, config_version_id) "
-                "VALUES ('s1', '2026-01-01', 'craving', 0, 1)"
-            )
-        )
-        conn.execute(
-            text(
-                "INSERT INTO check_back "
-                "(id, session_id, reason, due_at, created_at, status, snoozes) "
-                "VALUES ('c1', 's1', 'wave_open', '2026-01-01', '2026-01-01', 'pending', 0)"
-            )
-        )
+        command.upgrade(cfg, "9c2d46c674a5")
+    assert "game" not in {c["name"] for c in inspect(engine).get_columns("break_run")}
     upgrade_to_head(engine)
-    with engine.connect() as conn:
-        assert conn.execute(text("SELECT break_minutes FROM profile")).scalar_one() == 3
-        assert conn.execute(text("SELECT break_run_id FROM check_back")).scalar_one() is None
+    assert "game" in {c["name"] for c in inspect(engine).get_columns("break_run")}
 
 
-def test_break_run_order_migration_numbers_existing_runs(engine: Engine) -> None:
-    """Upgrade from the previous head with two runs that started at the same moment."""
-    from alembic import command
-
-    from crest.migrate import alembic_config
-
-    cfg = alembic_config()
-    with engine.begin() as conn:
-        cfg.attributes["connection"] = conn
-        command.upgrade(cfg, "f6b8d0a2c4e5")
-    with engine.begin() as conn:
-        conn.execute(
-            text(
-                "INSERT INTO config_version (id, sha256, source, loaded_at, activated_at) "
-                "VALUES (1, 'x', 'file', '2026-01-01', '2026-01-01')"
-            )
-        )
-        conn.execute(
-            text(
-                "INSERT INTO swell (id, name, intensity_enabled, position) "
-                "VALUES ('bored', 'Bored', 1, 0)"
-            )
-        )
-        conn.execute(
-            text(
-                "INSERT INTO brk (id, name, type, position) "
-                "VALUES ('walk', 'Walk', 'guided-instructions', 0)"
-            )
-        )
-        conn.execute(
-            text(
-                "INSERT INTO session (id, started_at, entry, is_test, config_version_id, swell_id)"
-                " VALUES ('s1', '2026-01-01', 'craving', 0, 1, 'bored')"
-            )
-        )
-        for run_id in ("r2", "r1"):  # same start time: the id breaks the tie
-            conn.execute(
-                text(
-                    "INSERT INTO break_run (id, session_id, break_id, started_at, ends_at, "
-                    "extended_minutes, finished_at, result) VALUES "
-                    "(:i, 's1', 'walk', '2026-01-01', '2026-01-01', 0, '2026-01-01', 'done')"
-                ),
-                {"i": run_id},
-            )
+def test_config_source_accepts_builtin(factory: sessionmaker[Session], engine: Engine) -> None:
     upgrade_to_head(engine)
+    with factory() as session:
+        session.add(
+            ConfigVersion(
+                sha256="b" * 64,
+                source=ConfigSource.BUILTIN,
+                loaded_at=datetime(2026, 1, 1, tzinfo=UTC),
+                activated_at=datetime(2026, 1, 1, tzinfo=UTC),
+            )
+        )
+        session.commit()
+
+
+def test_unknown_revision_is_refused(engine: Engine) -> None:
+    """A DB stamped by the old, pre-reset chain cannot be upgraded: say so instead of guessing."""
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)"))
+        conn.execute(text("INSERT INTO alembic_version VALUES ('a7c9e1b3d5f6')"))
+    with pytest.raises(RuntimeError, match="Move"):
+        upgrade_to_head(engine)
     with engine.connect() as conn:
-        rows = conn.execute(
-            text("SELECT id, position, swell_id, intensity_after FROM break_run ORDER BY position")
-        ).all()
-        assert [tuple(r) for r in rows] == [("r1", 1, "bored", None), ("r2", 2, "bored", None)]
-        assert "continued_from_id" not in {c["name"] for c in inspect(conn).get_columns("session")}
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
+            "a7c9e1b3d5f6"
+        )
+        assert "swell" not in inspect(conn).get_table_names()

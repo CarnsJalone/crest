@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=../../../../schema/break.schema.json
+id: cold-water
+name: Splash cold water on your face
+description: It's a quick reset for your nervous system.
+icon: droplet

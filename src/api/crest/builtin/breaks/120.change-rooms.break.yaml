@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../../../schema/break.schema.json
+id: change-rooms
+name: Move to another room
+description: A new space shifts the loop. Pick somewhere you do not usually do this.
+icon: door-open
+type: background-task
+minutes: 3
+start_label: Go
+done_label: I moved
+principles:
+  - id: change-the-scene
+  - id: just-this-wave

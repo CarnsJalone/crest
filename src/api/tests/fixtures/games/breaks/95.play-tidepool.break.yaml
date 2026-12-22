@@ -1,0 +1,9 @@
+id: play-tidepool
+name: Play Tidepool
+description: Slide the shells; two alike become one bigger.
+icon: gamepad-2
+type: game
+games: [tidepool]
+minutes: 1
+swells:
+  - id: playful

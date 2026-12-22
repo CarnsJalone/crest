@@ -6,6 +6,7 @@ check-back so a wave left on the re-rate page still gets asked about. Every writ
 commit, except `close_run`, which the session service calls inside its own unit of work.
 """
 
+import random
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
@@ -19,6 +20,7 @@ from crest.models.enums.break_result import BreakResult
 from crest.models.enums.check_back_reason import CheckBackReason
 from crest.models.enums.check_back_status import CheckBackStatus
 from crest.models.enums.event_type_code import EventTypeCode
+from crest.models.enums.game_id import GameId
 from crest.models.urge_session import UrgeSession
 from crest.repositories.break_run import BreakRunRepo
 from crest.repositories.config import ConfigRepo
@@ -34,8 +36,14 @@ MAX_RUN_MINUTES = 120  # a run can last at most this long from its start
 
 
 class BreakService:
-    def __init__(self, session: Session, now: Callable[[], datetime] = utcnow):
+    def __init__(
+        self,
+        session: Session,
+        now: Callable[[], datetime] = utcnow,
+        rng: random.Random | None = None,
+    ):
         self.s, self.now = session, now
+        self.rng = rng or random.Random()
         self.repo, self.runs = TrackingRepo(session), BreakRunRepo(session)
         self.config_repo = ConfigRepo(session)
         self.config = ConfigService(session, now)
@@ -57,6 +65,7 @@ class BreakService:
             result=run.result,
             intensity_after=run.intensity_after,
             check_back_id=timers[-1].id if timers else None,
+            game=GameId(run.game) if run.game in {g.value for g in GameId} else None,
         )
 
     def runs_out(self, session_id: str) -> list[BreakRunOut]:
@@ -101,7 +110,16 @@ class BreakService:
         if active is not None:
             raise BreakActive("a break is already running on this wave", active.break_id)
         now = self.now()
-        REGISTRY[brk.type].start(BreakContext(session=sess, brk=brk, now=now))
+        last = self.runs.last_game()
+        started = REGISTRY[brk.type].start(
+            BreakContext(
+                session=sess,
+                brk=brk,
+                now=now,
+                rng=self.rng,
+                last_game=GameId(last) if last in {g.value for g in GameId} else None,
+            )
+        )
         minutes = brk.minutes or self.config.break_minutes()
         run = BreakRun(
             session_id=sess.id,
@@ -111,6 +129,7 @@ class BreakService:
             started_at=now,
             ends_at=now + timedelta(minutes=minutes),
             extended_minutes=0,
+            game=started.game.value if started.game else None,
         )
         self.runs.add_run(run)
         self.s.flush()
@@ -122,7 +141,11 @@ class BreakService:
             now,
             swell_id=sess.swell_id,
             break_id=brk.id,
-            payload={"ends_at": run.ends_at.isoformat(), "position": run.position},
+            payload={
+                "ends_at": run.ends_at.isoformat(),
+                "position": run.position,
+                **({"game": run.game} if run.game else {}),
+            },
         )
         self._new_timer(sess, run, now)
         self.s.flush()

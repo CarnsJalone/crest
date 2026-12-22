@@ -8,6 +8,5 @@ import type { BreakType } from '../../../core/api/models';
 export const BREAK_VIEWS: Record<BreakType, () => Promise<Type<unknown>>> = {
   'guided-instructions': () => import('./guided-break.view').then((m) => m.GuidedBreakView),
   'background-task': () => import('./background-break.view').then((m) => m.BackgroundBreakView),
-  // Games are not built yet and the config refuses them; read it like any guided break.
-  game: () => import('./guided-break.view').then((m) => m.GuidedBreakView),
+  game: () => import('./game-break.view').then((m) => m.GameBreakView),
 };

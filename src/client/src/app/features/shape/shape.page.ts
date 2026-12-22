@@ -14,12 +14,16 @@ import { PAGE_WIDE } from '../../shared/page';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
 import { CodeBlockComponent } from '../../shared/ui/code-block/code-block.component';
+import { ChoiceListComponent } from '../../shared/ui/choice-list/choice-list.component';
 import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
+import { FixBadgeComponent } from '../../shared/ui/fix-badge/fix-badge.component';
 import { IconComponent } from '../../shared/ui/icon/icon.component';
 import { LockBadgeComponent } from '../../shared/ui/lock-badge/lock-badge.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
 import { SheetComponent } from '../../shared/ui/sheet/sheet.component';
+import { AddLinkSheetComponent } from './add-link/add-link-sheet.component';
 import { splitStep } from './directions';
+import { isReadOnly, lockText } from './origin';
 import { ShapeStore } from './shape.store';
 
 interface Section {
@@ -31,8 +35,7 @@ interface Section {
 }
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-const listLen = (i: ShapeItem, key: string) =>
-  ((i.data[key] as unknown[] | undefined) ?? []).length;
+const linkCount = (i: ShapeItem) => (i.links ?? []).length;
 
 const SECTIONS: readonly Section[] = [
   {
@@ -40,14 +43,14 @@ const SECTIONS: readonly Section[] = [
     title: 'Swells',
     blurb: 'What makes a wave rise.',
     add: 'Add a swell',
-    sub: (i) => count(listLen(i, 'breaks'), 'break'),
+    sub: (i) => count(linkCount(i), 'break'),
   },
   {
     kind: 'break',
     title: 'Breaks',
-    blurb: 'One thing that helps.',
+    blurb: 'What a wave breaks on. One thing that helps.',
     add: 'Add a break',
-    sub: (i) => (listLen(i, 'principles') ? count(listLen(i, 'principles'), 'principle') : ''),
+    sub: (i) => (linkCount(i) ? count(linkCount(i), 'principle') : ''),
   },
   {
     kind: 'principle',
@@ -58,13 +61,21 @@ const SECTIONS: readonly Section[] = [
   },
 ];
 
+const SCOPES = [
+  { id: 'all', label: 'Everything' },
+  { id: 'app', label: 'Only what I made here' },
+] as const;
+
 @Component({
   selector: 'crest-shape-page',
   imports: [
+    AddLinkSheetComponent,
     AlertComponent,
     ButtonComponent,
+    ChoiceListComponent,
     CodeBlockComponent,
     EmptyStateComponent,
+    FixBadgeComponent,
     IconComponent,
     LockBadgeComponent,
     PageTitleComponent,
@@ -85,13 +96,14 @@ const SECTIONS: readonly Section[] = [
           @if (o.using_examples) {
             It is using the example files that come with it.
           }
-          What you save here lives only in this app's database until you bring it ashore: download
-          it, add it to your files and restart. Items from your files are locked.
+          Items from your config files and the ones built into crest are locked. You can still add
+          your own here and link them to any swell or break. They live in this app's database until
+          you bring them ashore.
         </p>
       } @else {
         <p class="rounded-2xl bg-primary-soft p-4 text-on-primary-soft">
-          There are no config files, so everything here is made in the app. Download it any time to
-          keep it in files.
+          There are no config files, so what you make here is kept in the app, next to the items
+          built into crest. Download it any time to keep it in files.
         </p>
       }
       @if (saved(); as s) {
@@ -147,7 +159,7 @@ const SECTIONS: readonly Section[] = [
               <li
                 class="flex items-center gap-1 rounded-2xl border"
                 [class]="
-                  (i.origin === 'file'
+                  (readOnly(i)
                     ? 'border-dashed border-line-strong bg-raised'
                     : 'border-line bg-surface') +
                   (saved() === name(i) ? ' ring-2 ring-primary' : '')
@@ -164,15 +176,15 @@ const SECTIONS: readonly Section[] = [
                   </span>
                   <span class="flex min-w-0 flex-col gap-0.5">
                     <span class="font-semibold wrap-break-word">{{ name(i) }}</span>
-                    @if (i.origin === 'file') {
-                      <crest-lock-badge />
+                    @if (readOnly(i)) {
+                      <crest-lock-badge [text]="lockText(i)" />
                     }
-                    @if (s.sub(i)) {
-                      <span
-                        class="text-sm"
-                        [class]="i.origin === 'file' ? 'text-ink' : 'text-muted'"
-                        >{{ s.sub(i) }}</span
-                      >
+                    @if (i.status === 'set_aside') {
+                      <crest-fix-badge />
+                    } @else if (s.sub(i)) {
+                      <span class="text-sm" [class]="readOnly(i) ? 'text-ink' : 'text-muted'">{{
+                        s.sub(i)
+                      }}</span>
                     }
                   </span>
                 </a>
@@ -196,9 +208,15 @@ const SECTIONS: readonly Section[] = [
             }
           </ul>
           @if (o.writable) {
-            <a crest-button variant="secondary" icon="plus" [routerLink]="[s.kind, 'new']">{{
-              s.add
-            }}</a>
+            @if (s.kind === 'swell') {
+              <a crest-button variant="secondary" icon="plus" [routerLink]="[s.kind, 'new']">{{
+                s.add
+              }}</a>
+            } @else {
+              <button crest-button variant="secondary" icon="plus" (click)="openAdd(s.kind)">
+                {{ s.add }}
+              </button>
+            }
           }
         </section>
       }
@@ -207,14 +225,28 @@ const SECTIONS: readonly Section[] = [
       <crest-alert message="We couldn't load your config. Try again in a moment." />
     }
 
+    <crest-add-link-sheet #addBreak target="break" mode="browse" />
+    <crest-add-link-sheet #addPrinciple target="principle" mode="browse" />
+
     <crest-sheet
       #sheet
       heading="Bring it ashore"
       (opened)="wanted.set(true)"
       (closed)="wanted.set(false)"
     >
+      @if (overview.value()?.mode === 'files') {
+        <crest-choice-list
+          legend="What to bring"
+          [options]="scopes"
+          [value]="scope()"
+          (valueChange)="setScope($event)"
+        />
+      }
       @if (exported.value(); as e) {
-        <p>Your whole config, ready as files. {{ e.files.length }} files in one zip.</p>
+        <p>
+          {{ e.scope === 'app' ? 'What you made here' : 'Your whole config' }}, ready as files.
+          {{ e.files.length }} {{ e.files.length === 1 ? 'file' : 'files' }} in one zip.
+        </p>
         <a
           crest-button
           icon="download"
@@ -243,6 +275,8 @@ const SECTIONS: readonly Section[] = [
     </crest-sheet>`,
 })
 export class ShapePage {
+  protected readonly readOnly = isReadOnly;
+  protected readonly lockText = lockText;
   protected readonly store = inject(ShapeStore);
   private readonly api = inject(ShapeApi);
   protected readonly overview = this.store.overview;
@@ -253,14 +287,29 @@ export class ShapePage {
   readonly saved = input<string | undefined>();
 
   protected readonly sheet = viewChild.required<SheetComponent>('sheet');
+  private readonly addBreak = viewChild.required<AddLinkSheetComponent>('addBreak');
+  private readonly addPrinciple = viewChild.required<AddLinkSheetComponent>('addPrinciple');
   protected readonly wanted = signal(false);
+  protected readonly scopes = SCOPES;
+  protected readonly scope = signal<'all' | 'app'>('all');
   protected readonly exported = rxResource({
-    params: () => (this.wanted() ? true : undefined),
-    stream: () => this.api.shapeExport(),
+    params: () => (this.wanted() ? this.scope() : undefined),
+    stream: ({ params }) => this.api.shapeExport(params),
   });
 
+  /** "Add a break" / "Add a principle": pick one you have, or make a new one. */
+  protected openAdd(kind: ShapeKind): void {
+    (kind === 'break' ? this.addBreak() : this.addPrinciple()).open();
+  }
+
   protected openExport(): void {
+    this.scope.set('all');
     this.sheet().open();
+  }
+
+  /** The choice list can clear its value; "everything" is what no choice means. */
+  protected setScope(id: string | null): void {
+    this.scope.set(id === 'app' ? 'app' : 'all');
   }
 
   protected name(i: ShapeItem): string {

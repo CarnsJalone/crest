@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict
 
 from crest.models.enums.break_type import BreakType
+from crest.models.enums.game_id import GameId
 from crest.models.enums.principle_scope import PrincipleScope
 
 
@@ -46,6 +47,7 @@ class BreakOut(BaseModel):
     icon: str | None = None
     type: BreakType
     steps: list[StepOut]  # guided-instructions; empty when the break has none
+    games: list[GameId]  # game breaks: the pool to pick from; empty = any game
     minutes: int  # the timer: this break's own, else the global default (always set)
     start_label: str  # always set: the break's own, else its type's default
     done_label: str  # always set: the break's own, else its type's default

@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../../../schema/break.schema.json
+id: play-a-game
+name: Play a quick game
+description: A small puzzle for your eyes and hands. Play until the wave washes it away.
+icon: gamepad-2
+type: game
+minutes: 3
+start_label: Play
+done_label: I'm done
+principles:
+  - id: just-this-wave

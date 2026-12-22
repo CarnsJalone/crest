@@ -16,7 +16,7 @@ let next = 0;
     #dialog
     [attr.aria-labelledby]="id"
     class="m-0 mt-auto w-full max-w-none rounded-t-3xl bg-surface p-0 text-ink backdrop:bg-ink/40 sm:m-auto sm:max-w-md sm:rounded-3xl"
-    (click)="$event.target === dialog && close()"
+    (click)="onBackdrop($event, dialog)"
     (close)="closed.emit()"
   >
     <div
@@ -45,6 +45,12 @@ export class SheetComponent {
 
   protected readonly id = `crest-sheet-${next++}`;
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+
+  /** A click on the backdrop closes. Must return nothing: a template listener that returns
+   * `false` (as `a && b` can) gets `preventDefault()`, which un-checks radios and blocks links. */
+  protected onBackdrop(event: Event, dialog: HTMLDialogElement): void {
+    if (event.target === dialog) this.close();
+  }
 
   open(): void {
     this.dialog().nativeElement.showModal();

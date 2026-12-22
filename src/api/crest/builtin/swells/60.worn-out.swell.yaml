@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../../schema/swell.schema.json
+id: worn-out
+name: Worn out
+description: Tired enough that the urge sounds easier than rest.
+icon: battery-low
+breaks:
+  - id: glass-of-water
+  - id: stretch
+  - id: hunger-check

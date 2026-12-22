@@ -77,12 +77,14 @@ def test_first_load_budget() -> None:
     assert check_budget.main() == 0
 
 
-def test_example_config_icons_are_all_in_the_icon_set() -> None:
+def test_example_and_builtin_icons_are_all_in_the_icon_set() -> None:
+    from crest.config.builtin import load_builtin
     from crest.config.validator import validate_dir
     from tests.conftest import EXAMPLE
 
-    b = validate_dir(EXAMPLE).bundle
-    used = {i.icon for i in (*b.swells, *b.breaks) if i.icon}
+    b = validate_dir(EXAMPLE, load_builtin()).bundle
+    shipped = load_builtin()
+    used = {i.icon for i in (*b.swells, *b.breaks, *shipped.swells, *shipped.breaks) if i.icon}
     available = {
         a or b or c
         for a, b, c in re.findall(r"""^  (?:"([\w-]+)"|'([\w-]+)'|(\w+)):""", ICON_SET, re.M)

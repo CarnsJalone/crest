@@ -4,14 +4,16 @@ from pathlib import Path
 import pytest
 import yaml
 
+from crest.config.builtin import BUILTIN_DIR
 from crest.config.model import KINDS, json_schema
 from crest.config.validator import (
     ConfigValidationError,
     Severity,
+    joined,
     validate_dir,
     validate_payload,
 )
-from tests.conftest import EXAMPLE, SRC, patch, put
+from tests.conftest import EXAMPLE, FIXTURE, SRC, patch, put
 
 
 def errors(root: Path) -> list[str]:
@@ -20,8 +22,8 @@ def errors(root: Path) -> list[str]:
     return [str(i) for i in e.value.issues]
 
 
-def test_example_is_valid_and_clean() -> None:
-    loaded = validate_dir(EXAMPLE)
+def test_fixture_is_valid_and_clean() -> None:
+    loaded = validate_dir(FIXTURE)
     assert (len(loaded.bundle.swells), len(loaded.bundle.breaks)) == (4, 8)
     assert loaded.warnings == []
     assert any(not s.intensity for s in loaded.bundle.swells)  # one swell turns intensity off
@@ -100,7 +102,7 @@ def test_structure_errors(config_dir: Path) -> None:
         f.unlink()
     assert any("at least one swell is required" in m for m in errors(config_dir))
     put(config_dir, "swell", "lonely", {"name": "Lonely", "breaks": []})
-    assert any("/breaks:" in m for m in errors(config_dir))
+    assert any("needs at least one break" in m for m in errors(config_dir))
     (config_dir / "crest.yaml").unlink()
     assert any("crest.yaml: missing" in m for m in errors(config_dir))
 
@@ -167,8 +169,79 @@ def test_committed_schemas_are_current() -> None:
 
 
 def test_example_files_point_at_their_schema() -> None:
-    for path in EXAMPLE.rglob("*.yaml"):
+    for path in [*EXAMPLE.rglob("*.yaml"), *BUILTIN_DIR.rglob("*.yaml")]:
         first = path.read_text().splitlines()[0]
         kind = "crest" if path.name == "crest.yaml" else path.name.split(".")[-2]
         assert first.endswith(f"/schema/{kind}.schema.json"), path
         assert yaml.safe_load(path.read_text())  # and it parses
+
+
+# ---- links written from either end -------------------------------------------------------------
+
+
+def test_break_can_join_a_swell_from_its_own_side(config_dir: Path) -> None:
+    put(config_dir, "break", "porch", {"name": "Porch", "swells": [{"id": "bored"}]})
+    loaded = validate_dir(config_dir)
+    authored = next(s for s in loaded.bundle.swells if s.id == "bored")
+    assert "porch" not in [r.id for r in authored.breaks]  # the swell file is untouched
+    swell = next(s for s in joined(loaded.bundle).swells if s.id == "bored")
+    assert [r.id for r in swell.breaks] == [*(r.id for r in authored.breaks), "porch"]
+    assert not any("porch" in str(w) for w in loaded.warnings)
+
+
+def test_joined_order_own_first_then_joiners_in_display_order(config_dir: Path) -> None:
+    put(config_dir, "break", "aa", {"name": "A", "swells": [{"id": "bored"}]}, prefix=1)
+    put(config_dir, "break", "zz", {"name": "Z", "swells": [{"id": "bored"}]})
+    put(config_dir, "principle", "p-extra", {"name": "Extra", "breaks": [{"id": "aa"}]})
+    bundle = validate_dir(config_dir).bundle
+    out = joined(bundle)
+    bored = next(s for s in out.swells if s.id == "bored")
+    ids = [r.id for r in bored.breaks]
+    own = [r.id for r in next(s for s in bundle.swells if s.id == "bored").breaks]
+    assert ids == [*own, "aa", "zz"]
+    assert [r.id for r in next(b for b in out.breaks if b.id == "aa").principles] == ["p-extra"]
+    # authored fields stay on the joining items
+    assert [r.id for r in next(b for b in out.breaks if b.id == "aa").swells] == ["bored"]
+
+
+def test_joined_drops_duplicates_keeping_first(config_dir: Path) -> None:
+    patch(
+        config_dir / "breaks/10.short-walk.break.yaml", lambda d: d.update(swells=[{"id": "bored"}])
+    )
+    loaded = validate_dir(config_dir)
+    ids = [r.id for r in next(s for s in joined(loaded.bundle).swells if s.id == "bored").breaks]
+    assert ids.count("short-walk") == 1
+    assert any("already lists this break" in str(w) for w in loaded.warnings)
+
+
+def test_swell_with_no_breaks_needs_a_joiner(config_dir: Path) -> None:
+    put(config_dir, "swell", "bare", {"name": "Bare"})
+    assert any("needs at least one break" in m and "bare" in m for m in errors(config_dir))
+    put(config_dir, "break", "joiner", {"name": "Joiner", "swells": [{"id": "bare"}]})
+    assert validate_dir(config_dir).bundle.swells[-1].id == "bare"
+
+
+def test_new_link_refs_must_resolve(config_dir: Path) -> None:
+    put(config_dir, "break", "lost", {"name": "Lost", "swells": [{"id": "nowhere"}]})
+    put(config_dir, "principle", "lost-p", {"name": "Lost", "breaks": [{"id": "nothing"}]})
+    msgs = errors(config_dir)
+    assert any("unknown swell 'nowhere'" in m for m in msgs)
+    assert any("unknown break 'nothing'" in m for m in msgs)
+
+
+def test_global_principle_cannot_name_breaks(config_dir: Path) -> None:
+    put(
+        config_dir,
+        "principle",
+        "everywhere",
+        {"name": "E", "scope": "global", "breaks": [{"id": "cold-water"}]},
+    )
+    assert any("a global principle already shows everywhere" in m for m in errors(config_dir))
+
+
+def test_dir_without_crest_yaml_and_swells_is_valid_when_not_required(config_dir: Path) -> None:
+    (config_dir / "crest.yaml").unlink()
+    for f in (config_dir / "swells").iterdir():
+        f.unlink()
+    loaded = validate_dir(config_dir, require_crest=False, require_swell=False)
+    assert loaded.has_crest is False and loaded.bundle.swells == []

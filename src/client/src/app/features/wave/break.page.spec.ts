@@ -1,11 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { signal, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { settle } from '../../../testing';
 import { ApiClient } from '../../core/api/api-client';
 import type { BreakDetail, BreakRun, Session } from '../../core/api/models';
+import type { Game } from '../../games/contract';
+import { GAME_LOADER, GameStageComponent } from '../../games/stage/game-stage.component';
 import { BreakApi } from './breaks/break-api';
 import { BreakPage } from './break.page';
 import { WaveStore } from './wave.store';
@@ -16,6 +19,7 @@ const detail = (type: BreakDetail['chosen']['type'], steps = false): BreakDetail
     name: 'Take a walk',
     type,
     steps: steps ? [{ text: 'One' }, { text: 'Two' }] : [],
+    games: [],
     minutes: 3,
     start_label: 'Head out',
     done_label: "I'm back",
@@ -34,7 +38,7 @@ const run = (endsInMs: number): BreakRun => ({
   check_back_id: 'cb1',
 });
 
-function setup(d: BreakDetail, active: BreakRun | null) {
+function setup(d: BreakDetail, active: BreakRun | null, extra: Provider[] = []) {
   const session = signal<Session | null>(null);
   const activeBreak = signal<BreakRun | null>(active);
   const store = {
@@ -56,6 +60,7 @@ function setup(d: BreakDetail, active: BreakRun | null) {
       { provide: WaveStore, useValue: store },
       { provide: ApiClient, useValue: { break: () => of(d) } },
       { provide: BreakApi, useValue: { seen } },
+      ...extra,
     ],
   });
   const f = TestBed.createComponent(BreakPage);
@@ -90,6 +95,7 @@ describe('break page', () => {
     await settle();
     await f.whenStable();
     expect(text(f)).not.toContain('Try another');
+    expect(text(f)).toContain('Time left');
     expect(text(f)).toMatch(/[12]:\d\d/);
     expect(byLabel(f, 'Head out')).toBeUndefined();
     byLabel(f, '+5 min')!.click();
@@ -134,5 +140,71 @@ describe('break page', () => {
     await settle();
     await f.whenStable();
     expect(seen).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('break page: a game fills it', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const game = (): Game => ({
+    mount: () => undefined,
+    start: () => undefined,
+    pause: () => undefined,
+    resume: () => undefined,
+    stop: () => Promise.resolve(),
+    destroy: () => undefined,
+  });
+  const loader = { provide: GAME_LOADER, useValue: () => Promise.resolve(game) };
+  const playing = (): BreakRun => ({ ...run(120_000), game: 'current' });
+  const gameDetail = (): BreakDetail => {
+    const d = detail('game');
+    return {
+      chosen: { ...d.chosen, description: 'A small puzzle.', done_label: "I'm done" },
+      principles: [{ id: 'p', name: 'Be kind', description: 'Gently.', scope: 'break' }],
+    };
+  };
+
+  it('before it starts it is a normal break page: start, description, keep in mind', async () => {
+    const { f } = setup(gameDetail(), null, [loader]);
+    await settle();
+    await f.whenStable();
+    expect(text(f)).toContain('A small puzzle.');
+    expect(text(f)).toContain('Keep in mind');
+    expect(byLabel(f, 'Head out')).toBeDefined();
+  });
+
+  it('while it plays: a quiet tide line instead of digits, and nothing else to tap but Done', async () => {
+    const { f, store } = setup(gameDetail(), playing(), [loader]);
+    await settle();
+    await f.whenStable();
+    const tide = f.nativeElement.querySelector('[role="timer"]') as HTMLElement;
+    expect(tide.getAttribute('aria-label')).toMatch(/^Time left [12]:\d\d$/);
+    expect(text(f)).not.toContain('Time left');
+    expect(text(f)).not.toContain('A small puzzle.');
+    expect(text(f)).not.toContain('Keep in mind');
+    expect(byLabel(f, '+5 min')).toBeUndefined();
+    expect(f.nativeElement.querySelector('crest-game-stage')).not.toBeNull();
+    const done = byLabel(f, "I'm done")!;
+    expect(done.className).not.toContain('w-full'); // not an easy stray tap
+    expect(f.nativeElement.querySelector('crest-safety-footer')).not.toBeNull();
+    done.click();
+    await f.whenStable();
+    const stage = f.debugElement.query(By.directive(GameStageComponent)).componentInstance;
+    stage.finished.emit();
+    expect(store.finishBreak).toHaveBeenCalledTimes(1);
+  });
+
+  it('if the game fails, the usual timer, Extend and Done come back', async () => {
+    const { f } = setup(gameDetail(), playing(), [loader]);
+    await settle();
+    await f.whenStable();
+    f.debugElement
+      .query(By.directive(GameStageComponent))
+      .componentInstance.failed.emit(new Error('boom'));
+    await f.whenStable();
+    expect(f.nativeElement.querySelector('[role="timer"]')).toBeNull();
+    expect(text(f)).toContain('Time left');
+    expect(byLabel(f, '+5 min')).toBeDefined();
+    expect(byLabel(f, "I'm done")).toBeDefined();
   });
 });

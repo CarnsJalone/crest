@@ -64,7 +64,8 @@ def test_openapi_covers_the_whole_api(client: TestClient) -> None:
 def test_craving_journey(client: TestClient, clock: FakeClock) -> None:
     assert "." in client.get(f"{V1}/greeting").json()["text"]
     swells = client.get(f"{V1}/swells").json()["swells"]
-    assert swells[0]["id"] == "bored" and swells[-1]["intensity"] is False
+    assert swells[0]["id"] == "bored"
+    assert next(s for s in swells if s["id"] == "caught-off-guard")["intensity"] is False
 
     sid = client.post(f"{V1}/sessions", json={"entry": "craving"}).json()["id"]
     assert client.get(f"{V1}/sessions/open").json()["session"]["id"] == sid

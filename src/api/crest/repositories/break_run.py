@@ -44,6 +44,15 @@ class BreakRunRepo:
             )
         )
 
+    def last_game(self) -> str | None:
+        """The game of the most recently started run that had one, across all waves."""
+        return self.s.scalar(
+            select(BreakRun.game)
+            .where(BreakRun.game.is_not(None))
+            .order_by(BreakRun.started_at.desc(), BreakRun.position.desc())
+            .limit(1)
+        )
+
     def latest_finished(self, session_id: str) -> BreakRun | None:
         return self.s.scalar(
             select(BreakRun)

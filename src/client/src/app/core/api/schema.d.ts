@@ -676,7 +676,8 @@ export interface paths {
         };
         /**
          * Export
-         * @description All files plus step-by-step directions for putting them in place.
+         * @description The files plus step-by-step directions for putting them in place. `scope=app` holds only
+         *     what was made in the app.
          */
         get: operations["export_api_v1_shape_export_get"];
         put?: never;
@@ -699,6 +700,31 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shape/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link
+         * @description Join two items (`swell:<id>` takes `break:<id>`, `break:<id>` takes `principle:<id>`). The
+         *     link is written where it can be, so a swell or break from your files stays as it is.
+         */
+        post: operations["link_api_v1_shape_links_post"];
+        /**
+         * Unlink
+         * @description Remove a link made in the app. One written in your config files is `read_only`.
+         */
+        delete: operations["unlink_api_v1_shape_links_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -935,6 +961,8 @@ export interface components {
             type: components["schemas"]["BreakType"];
             /** Steps */
             steps: components["schemas"]["StepOut"][];
+            /** Games */
+            games: components["schemas"]["GameId"][];
             /** Minutes */
             minutes: number;
             /** Start Label */
@@ -979,6 +1007,7 @@ export interface components {
             intensity_after?: number | null;
             /** Check Back Id */
             check_back_id: string | null;
+            game?: components["schemas"]["GameId"] | null;
         };
         /**
          * BreakType
@@ -1130,6 +1159,12 @@ export interface components {
              * @enum {string}
              */
             mode: "files" | "app";
+            /**
+             * Scope
+             * @default all
+             * @enum {string}
+             */
+            scope?: "all" | "app";
             /** Files */
             files: components["schemas"]["ExportFile"][];
             /** Zip Url */
@@ -1137,6 +1172,14 @@ export interface components {
             /** Directions */
             directions: string[];
         };
+        /**
+         * GameId
+         * @description Ids are permanent analytics keys: never rename one, add a new id instead.
+         *
+         *     Every id needs a game in the app (`GAMES` in `src/client/src/app/games/registry.ts`).
+         * @enum {string}
+         */
+        GameId: "current" | "tidepool";
         /** GreetingOut */
         GreetingOut: {
             /** Text */
@@ -1287,6 +1330,22 @@ export interface components {
             };
             /** Secrets */
             secrets: string[];
+        };
+        /**
+         * LinkIn
+         * @description Join two items: `from` (a swell or a break) takes `to` (a break or a principle).
+         */
+        LinkIn: {
+            /**
+             * From
+             * @description `swell:<id>` or `break:<id>`
+             */
+            from: string;
+            /**
+             * To
+             * @description `break:<id>` or `principle:<id>`
+             */
+            to: string;
         };
         /** OpenSessionOut */
         OpenSessionOut: {
@@ -1517,13 +1576,35 @@ export interface components {
              * Origin
              * @enum {string}
              */
-            origin: "file" | "app";
+            origin: "builtin" | "file" | "app";
             /** Position */
             position: number;
             /** Data */
             data: {
                 [key: string]: unknown;
             };
+            /**
+             * Status
+             * @description `set_aside`: invalid right now, so it is not in use
+             * @default ok
+             * @enum {string}
+             */
+            status?: "ok" | "set_aside";
+            /**
+             * Links
+             * @description Effective outgoing links as `kind:id` (a swell's breaks, a break's principles), joined from both ends; empty when set aside
+             */
+            links?: string[];
+            /**
+             * Joined
+             * @description The part of `links` added from the other end
+             */
+            joined?: string[];
+            /**
+             * Removable
+             * @description The part of `links` that can be removed in the app (links made here); the rest are written in your config files or built into crest
+             */
+            removable?: string[];
         };
         /** ShapeItems */
         ShapeItems: {
@@ -2868,7 +2949,9 @@ export interface operations {
     };
     export_api_v1_shape_export_get: {
         parameters: {
-            query?: never;
+            query?: {
+                scope?: "all" | "app";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2884,11 +2967,22 @@ export interface operations {
                     "application/json": components["schemas"]["ExportOut"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     export_zip_api_v1_shape_export_zip_get: {
         parameters: {
-            query?: never;
+            query?: {
+                scope?: "all" | "app";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2902,6 +2996,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_api_v1_shape_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShapeItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlink_api_v1_shape_links_delete: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

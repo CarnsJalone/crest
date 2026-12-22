@@ -70,9 +70,9 @@ def test_removed_items_are_archived_then_revived(db: Session, config_dir: Path) 
     assert result.archived == {"swells": 1, "breaks": 1, "principles": 0}
     db.expire_all()
     assert db.get(Swell, "caught-off-guard").archived_at is not None  # type: ignore[union-attr]
-    from tests.conftest import EXAMPLE
+    from tests.conftest import FIXTURE
 
-    sync_config(db, validate_dir(EXAMPLE))
+    sync_config(db, validate_dir(FIXTURE))
     db.expire_all()
     assert db.get(Swell, "caught-off-guard").archived_at is None  # type: ignore[union-attr]
     assert db.get(Break, "name-five-things").archived_at is None  # type: ignore[union-attr]

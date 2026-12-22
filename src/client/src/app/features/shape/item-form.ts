@@ -1,9 +1,10 @@
-import type { BreakType, ShapeKind } from '../../core/api/models';
+import type { BreakType, GameId, ShapeKind } from '../../core/api/models';
 
-/** The break types the form offers (games are not built yet). */
+/** The break types the form offers. */
 export const BREAK_TYPES: readonly { id: BreakType; label: string }[] = [
   { id: 'guided-instructions', label: 'Read it, or follow steps' },
   { id: 'background-task', label: 'Go do it, with a timer' },
+  { id: 'game', label: 'Play a game' },
 ];
 
 /** What the form edits. One shape for all three kinds; `toData` keeps only what the kind uses. */
@@ -15,10 +16,14 @@ export interface Draft {
   intensity: boolean;
   scope: 'break' | 'global';
   refs: readonly string[];
+  /** Breaks: the swells it joins (`swells`). Principles: the breaks it shows with (`breaks`). */
+  joins: readonly string[];
   /** Breaks only. */
   type: BreakType;
   /** Breaks: one step per line, `text` or `text | seconds`. */
   steps: string;
+  /** Game breaks: the games to pick from; none ticked = a different game each time. */
+  games: readonly GameId[];
   /** Breaks: the timer in minutes; blank = the global default. */
   minutes: string;
   /** Breaks: button texts; blank = the break type's default. */
@@ -34,8 +39,10 @@ export const emptyDraft = (): Draft => ({
   intensity: true,
   scope: 'break',
   refs: [],
+  joins: [],
   type: 'guided-instructions',
   steps: '',
+  games: [],
   minutes: '',
   startLabel: '',
   doneLabel: '',
@@ -62,6 +69,29 @@ export const REF_KEY: Partial<Record<ShapeKind, 'breaks' | 'principles'>> = {
   break: 'principles',
 };
 
+/** The key under which a break or principle names the things it joins from its own side. */
+export const JOIN_KEY: Partial<Record<ShapeKind, 'swells' | 'breaks'>> = {
+  break: 'swells',
+  principle: 'breaks',
+};
+
+/** The query param a "new" form is opened with to join an existing item (`?swell=` / `?break=`). */
+export const JOIN_PARAM: Partial<Record<ShapeKind, 'swell' | 'break'>> = {
+  break: 'swell',
+  principle: 'break',
+};
+
+/** `break:short-walk` -> its kind and id (links come from the API as `kind:id`). */
+export function linkParts(link: string): { kind: ShapeKind; id: string } {
+  const [kind = '', ...rest] = link.split(':');
+  return { kind: kind as ShapeKind, id: rest.join(':') };
+}
+
+/** A new draft that already joins the item named in the query (blank = none). */
+export function prefilled(kind: ShapeKind, joinId: string | undefined): Draft {
+  return { ...emptyDraft(), joins: joinId && JOIN_KEY[kind] ? [joinId] : [] };
+}
+
 /** `Breathe in | 4` -> `{text, seconds}`; blank lines are skipped. */
 export function parseSteps(text: string): { text: string; seconds?: number }[] {
   return text
@@ -75,6 +105,11 @@ export function parseSteps(text: string): { text: string; seconds?: number }[] {
         ? { text: body, seconds }
         : { text: line.split('|')[0]!.trim() };
     });
+}
+
+/** A saved type back into the form; anything unknown reads as the default. */
+function breakTypeOf(v: unknown): BreakType {
+  return BREAK_TYPES.find((t) => t.id === v)?.id ?? 'guided-instructions';
 }
 
 export function stepsToText(steps: readonly { text: string; seconds?: number | null }[]): string {
@@ -92,6 +127,7 @@ export function toData(kind: ShapeKind, d: Draft): Record<string, unknown> {
     const steps = parseSteps(d.steps);
     if (steps.length) data['steps'] = steps;
   }
+  if (kind === 'break' && d.type === 'game' && d.games.length) data['games'] = [...d.games];
   if (kind === 'break') {
     const minutes = parseInt(d.minutes, 10);
     if (Number.isFinite(minutes)) data['minutes'] = minutes;
@@ -100,12 +136,17 @@ export function toData(kind: ShapeKind, d: Draft): Record<string, unknown> {
   }
   const key = REF_KEY[kind];
   if (key) data[key] = d.refs.map((id) => ({ id }));
+  const join = JOIN_KEY[kind];
+  const wanted = kind !== 'principle' || d.scope === 'break'; // a global principle shows everywhere
+  if (join && wanted && d.joins.length) data[join] = d.joins.map((id) => ({ id }));
   return data;
 }
 
 export function fromData(kind: ShapeKind, data: Record<string, unknown>): Draft {
   const key = REF_KEY[kind];
   const refs = key ? ((data[key] as { id: string }[] | undefined) ?? []).map((r) => r.id) : [];
+  const join = JOIN_KEY[kind];
+  const joins = join ? ((data[join] as { id: string }[] | undefined) ?? []).map((r) => r.id) : [];
   return {
     id: String(data['id'] ?? ''),
     name: String(data['name'] ?? ''),
@@ -114,7 +155,9 @@ export function fromData(kind: ShapeKind, data: Record<string, unknown>): Draft 
     intensity: data['intensity'] !== false,
     scope: data['scope'] === 'global' ? 'global' : 'break',
     refs,
-    type: data['type'] === 'background-task' ? 'background-task' : 'guided-instructions',
+    joins,
+    type: breakTypeOf(data['type']),
+    games: (data['games'] as GameId[] | undefined) ?? [],
     steps: stepsToText((data['steps'] as { text: string; seconds?: number }[] | undefined) ?? []),
     minutes: data['minutes'] === undefined ? '' : String(data['minutes']),
     startLabel: String(data['start_label'] ?? ''),

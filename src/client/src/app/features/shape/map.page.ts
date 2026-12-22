@@ -17,7 +17,9 @@ import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
 import { LockBadgeComponent } from '../../shared/ui/lock-badge/lock-badge.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
+import { linkParts } from './item-form';
 import { curve, mapLinks, type Link } from './map';
+import { isReadOnly, lockText } from './origin';
 import { ShapeStore } from './shape.store';
 
 interface Path {
@@ -53,6 +55,7 @@ const COLUMNS = [
               fill="none"
               stroke-width="2"
               [attr.stroke]="lit(p.link) ? 'var(--primary)' : 'var(--line-strong)'"
+              [attr.stroke-dasharray]="p.link.joined ? '6 5' : null"
               [attr.opacity]="active() && !lit(p.link) ? 0.25 : 1"
             />
           }
@@ -66,7 +69,7 @@ const COLUMNS = [
                 [attr.data-card]="col.kind + ':' + i.id"
                 class="tap flex flex-col gap-1 rounded-2xl border p-3"
                 [class]="
-                  i.origin === 'file'
+                  readOnly(i)
                     ? 'border-dashed border-line-strong bg-raised'
                     : 'border-line bg-surface'
                 "
@@ -78,8 +81,8 @@ const COLUMNS = [
                 (blur)="active.set(null)"
               >
                 <span class="font-semibold wrap-break-word">{{ name(i) }}</span>
-                @if (i.origin === 'file') {
-                  <crest-lock-badge />
+                @if (readOnly(i)) {
+                  <crest-lock-badge [text]="lockText(i)" />
                 }
                 <span class="sr-only">{{ leadsTo(i) }}</span>
               </a>
@@ -99,12 +102,12 @@ const COLUMNS = [
               >
             </h2>
             <ul class="flex flex-col gap-1 pl-4">
-              @for (b of children(s, 'breaks', 'break'); track b.id) {
+              @for (b of children(s); track b.id) {
                 <li>
                   <a [routerLink]="['/settings/shape', 'break', b.id]" class="tap flex items-center"
                     >→ {{ name(b) }}</a
                   >
-                  @for (p of children(b, 'principles', 'principle'); track p.id) {
+                  @for (p of children(b); track p.id) {
                     <a
                       [routerLink]="['/settings/shape', 'principle', p.id]"
                       class="tap ml-6 flex items-center text-muted"
@@ -122,6 +125,8 @@ const COLUMNS = [
     }`,
 })
 export class MapPage {
+  protected readonly readOnly = isReadOnly;
+  protected readonly lockText = lockText;
   protected readonly store = inject(ShapeStore);
   protected readonly columns = COLUMNS;
   protected readonly active = signal<string | null>(null);
@@ -156,19 +161,17 @@ export class MapPage {
     return a === l.from || a === l.to;
   }
 
-  protected children(item: ShapeItem, key: string, kind: ShapeItem['kind']): ShapeItem[] {
-    const ids = ((item.data[key] as { id: string }[] | undefined) ?? []).map((r) => r.id);
-    return ids.flatMap((id) =>
-      this.store.items(kind as 'break' | 'principle').filter((i) => i.id === id),
-    );
+  /** The items an item leads to, from its effective links (so joined ones are there too). */
+  protected children(item: ShapeItem): ShapeItem[] {
+    return (item.links ?? []).flatMap((link) => {
+      const { kind, id } = linkParts(link);
+      return this.store.items(kind).filter((i) => i.id === id);
+    });
   }
 
   /** The text equivalent of the drawn links, for screen readers. */
   protected leadsTo(i: ShapeItem): string {
-    const key = i.kind === 'swell' ? 'breaks' : i.kind === 'break' ? 'principles' : '';
-    if (!key) return '';
-    const target = i.kind === 'swell' ? 'break' : 'principle';
-    const names = this.children(i, key, target).map((c) => this.name(c));
+    const names = this.children(i).map((c) => this.name(c));
     return names.length ? `Leads to ${names.join(', ')}` : '';
   }
 

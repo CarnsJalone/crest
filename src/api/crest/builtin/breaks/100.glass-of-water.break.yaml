@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../../../../schema/break.schema.json
+id: glass-of-water
+name: Drink a glass of water
+description: Pour it, sit down, and drink it slowly. Thirst often hides in a craving.
+icon: glass-water
+type: background-task
+minutes: 2
+done_label: Done, glass empty
+principles:
+  - id: needs-first

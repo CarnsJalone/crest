@@ -6,3 +6,4 @@ from enum import StrEnum
 class ConfigSource(StrEnum):
     FILE = "file"
     EDITOR_EXPORT = "editor-export"
+    BUILTIN = "builtin"

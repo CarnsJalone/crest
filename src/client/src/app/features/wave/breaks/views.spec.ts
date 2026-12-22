@@ -11,6 +11,7 @@ const detail = (over: Partial<BreakDetail['chosen']>): BreakDetail => ({
     name: 'B',
     type: 'guided-instructions',
     steps: [],
+    games: [],
     minutes: 3,
     start_label: 'Start',
     done_label: 'Done',
@@ -21,9 +22,14 @@ const detail = (over: Partial<BreakDetail['chosen']>): BreakDetail => ({
 
 function setup() {
   const primary = signal<PrimaryAction | null>(null);
-  TestBed.configureTestingModule({
-    providers: [{ provide: BREAK_HOST, useValue: { primary } satisfies BreakHost }],
-  });
+  const host: BreakHost = {
+    primary,
+    immersive: signal(false),
+    run: signal(null),
+    phase: signal('before'),
+    finish: () => Promise.resolve(),
+  };
+  TestBed.configureTestingModule({ providers: [{ provide: BREAK_HOST, useValue: host }] });
   return { primary };
 }
 

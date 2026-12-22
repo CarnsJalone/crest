@@ -1,11 +1,13 @@
 """A break type's server side: one strategy per `BreakType`, found in `crest.breaks.REGISTRY`."""
 
+import random
 from dataclasses import dataclass
 from datetime import datetime
 from typing import ClassVar, Protocol
 
 from crest.models.break_ import Break
 from crest.models.enums.break_type import BreakType
+from crest.models.enums.game_id import GameId
 from crest.models.urge_session import UrgeSession
 
 
@@ -14,11 +16,15 @@ class BreakContext:
     session: UrgeSession
     brk: Break
     now: datetime
+    rng: random.Random
+    last_game: GameId | None = None
 
 
 @dataclass(frozen=True)
 class BreakStart:
-    """What starting a break produces. The service sets the timer; a type may add more later."""
+    """What starting a break produces. The service sets the timer; a type may add more."""
+
+    game: GameId | None = None  # the game a game break picked
 
 
 class BreakStrategy(Protocol):
