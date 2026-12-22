@@ -1,0 +1,9 @@
+id: play-drift
+name: Play Drift
+description: A short puzzle to hold your attention.
+icon: gamepad-2
+type: game
+games: [drift]
+minutes: 1
+swells:
+  - id: playful

@@ -36,6 +36,7 @@ const run = (game: string | null): BreakRun =>
     intensity_after: null,
     check_back_id: null,
     game,
+    game_plays: 0,
   }) as BreakRun;
 
 const fakeGame = (): Game => ({
@@ -44,6 +45,8 @@ const fakeGame = (): Game => ({
   pause: () => undefined,
   resume: () => undefined,
   stop: () => Promise.resolve(),
+  hint: vi.fn(),
+  inspect: () => ({ tier: 0, value: 0, minTargetPx: 44, status: 'playing', hash: '', log: [] }),
   destroy: () => undefined,
 });
 
@@ -87,7 +90,8 @@ describe('game break view', () => {
     const { f, render } = setup();
     await render(detail(['tidepool']), false);
     expect(f.nativeElement.textContent).toContain(GAMES.tidepool.title);
-    expect(f.nativeElement.textContent).toContain(GAMES.tidepool.howTo);
+    expect(f.nativeElement.textContent).toContain(GAMES.tidepool.goal);
+    expect(f.nativeElement.textContent).toContain(GAMES.tidepool.seeIt);
     expect(f.nativeElement.textContent).toContain('3 minutes');
   });
 
@@ -117,7 +121,8 @@ describe('game break view', () => {
     expect(s?.seed()).toBe(stage()?.seed());
     expect(host.immersive()).toBe(true);
     expect(host.primary()?.label).toBe("I'm done");
-    expect(f.nativeElement.textContent).toContain(GAMES.current.howTo);
+    expect(f.nativeElement.textContent).toContain(GAMES.current.goal);
+    expect(stage()?.plays()).toBe(0); // a first play opens the tutorial board
   });
 
   it('the same run always opens the same board (the seed comes from the run id)', async () => {
@@ -190,5 +195,27 @@ describe('game break view', () => {
     expect(host.immersive()).toBe(true);
     f.destroy();
     expect(host.immersive()).toBe(false);
+  });
+
+  it('has a "How to play" button that opens the how-to, and "Show me" asks the game for its hint', async () => {
+    const { f, render, stage } = setup({ run: run('current'), phase: 'running' });
+    await render(detail(), true);
+    const button = f.nativeElement.querySelector(
+      'button[aria-label="How to play"]',
+    ) as HTMLButtonElement;
+    expect(button).toBeTruthy();
+    expect(f.nativeElement.querySelector('section[aria-label="How to play"]')).toBeNull();
+    button.click();
+    f.detectChanges();
+    const panel = f.nativeElement.querySelector('section[aria-label="How to play"]') as HTMLElement;
+    expect(panel.textContent).toContain(GAMES.current.seeIt);
+    const hint = vi.spyOn(stage() as GameStageComponent, 'hint');
+    const show = [...panel.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Show me'),
+    );
+    show?.click();
+    f.detectChanges();
+    expect(hint).toHaveBeenCalled();
+    expect(f.nativeElement.querySelector('section[aria-label="How to play"]')).toBeNull();
   });
 });

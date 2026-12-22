@@ -1,6 +1,6 @@
 """Read/write access to break runs and the check-back that belongs to one."""
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from crest.models.break_run import BreakRun
@@ -53,6 +53,28 @@ class BreakRunRepo:
         return self.s.scalar(
             q.order_by(BreakRun.started_at.desc(), BreakRun.position.desc()).limit(1)
         )
+
+    def game_plays(self, run: BreakRun) -> int:
+        """How many runs of the same game this user started before this one (this one excluded)."""
+        if run.game is None:
+            return 0
+        q = (
+            select(func.count())
+            .select_from(BreakRun)
+            .where(
+                BreakRun.game == run.game,
+                BreakRun.id != run.id,
+                or_(
+                    BreakRun.started_at < run.started_at,
+                    and_(BreakRun.started_at == run.started_at, BreakRun.id < run.id),
+                ),
+            )
+        )
+        if self.user_id is not None:
+            q = q.join(UrgeSession, UrgeSession.id == BreakRun.session_id).where(
+                UrgeSession.user_id == self.user_id
+            )
+        return self.s.scalar(q) or 0
 
     def latest_finished(self, session_id: str) -> BreakRun | None:
         return self.s.scalar(

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { PREFERS_REDUCED_MOTION } from '../../core/tokens';
-import type { Game, GameContext, GameFactory } from '../contract';
+import type { Game, GameContext, GameFactory, GameInspect } from '../contract';
 import { GAME_LOADER, GameStageComponent } from './game-stage.component';
 
 class FakeGame implements Game {
@@ -30,6 +30,12 @@ class FakeGame implements Game {
   stop(): Promise<void> {
     this.hit('stop');
     return this.stopResult;
+  }
+  hint(): void {
+    this.hit('hint');
+  }
+  inspect(): GameInspect {
+    return { tier: 1, value: 0, minTargetPx: 44, status: 'playing', hash: '', log: [] };
   }
   destroy(): void {
     this.hit('destroy');
@@ -195,5 +201,25 @@ describe('GameStageComponent', () => {
     set('paused', false);
     await settle();
     expect(game.calls).toEqual(['mount', 'start', 'pause', 'resume']);
+  });
+
+  it('tells the game how many times it was played, and passes the ghost hand on once it runs', async () => {
+    const { f, game, settle, set } = setup();
+    set('plays', 0);
+    f.detectChanges();
+    await settle();
+    expect(game.ctx?.plays).toBe(0);
+    f.componentInstance.hint(); // not started yet: nothing happens
+    expect(game.calls).not.toContain('hint');
+    set('running', true);
+    await settle();
+    f.componentInstance.hint();
+    expect(game.calls).toContain('hint');
+    expect(f.componentInstance.inspect()?.minTargetPx).toBe(44);
+    set('ending', true);
+    await settle();
+    const hints = game.calls.filter((c) => c === 'hint').length;
+    f.componentInstance.hint(); // ending: the game is on its way out
+    expect(game.calls.filter((c) => c === 'hint')).toHaveLength(hints);
   });
 });

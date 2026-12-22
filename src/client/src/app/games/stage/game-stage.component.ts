@@ -15,7 +15,7 @@ import type { ElementRef } from '@angular/core';
 import type { GameId } from '../../core/api/models';
 import { PREFERS_REDUCED_MOTION } from '../../core/tokens';
 import { WaveWashComponent } from '../../shared/ui/wave-wash/wave-wash.component';
-import type { Game, GameFactory } from '../contract';
+import type { Game, GameFactory, GameInspect } from '../contract';
 import { readPalette } from '../kit/palette';
 import { GAMES } from '../registry';
 
@@ -74,6 +74,8 @@ export interface StageReady {
 export class GameStageComponent {
   readonly game = input.required<GameId>();
   readonly seed = input.required<number>();
+  /** Earlier runs of this game the person started. 0 opens the tutorial board with the ghost hand. */
+  readonly plays = input(1);
   /** Start (and keep going) while true. */
   readonly running = input(false);
   /** Turns true when time is up or the person is done: stop, wash, then `ended`. */
@@ -206,6 +208,7 @@ export class GameStageComponent {
         host,
         seed,
         reducedMotion: this.reduced(),
+        plays: this.plays(),
         palette: readPalette(host),
         announce: (text) => this.live.set(text),
       });
@@ -215,6 +218,24 @@ export class GameStageComponent {
     } catch (e) {
       clearTimeout(timer);
       if (mine === this.token) this.fail(e);
+    }
+  }
+
+  /** Show the ghost hand acting out a good next move (the "Show me" button). */
+  hint(): void {
+    const g = this.instance;
+    if (!g || !this.started || this.finishing) return;
+    this.safely(() => g.hint());
+  }
+
+  /** What the lab reads. Null before a game is mounted. */
+  inspect(): GameInspect | null {
+    const g = this.instance;
+    if (!g) return null;
+    try {
+      return g.inspect();
+    } catch {
+      return null;
     }
   }
 

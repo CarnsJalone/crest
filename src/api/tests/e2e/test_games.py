@@ -19,7 +19,13 @@ from tests.e2e.test_journey import _check, _context, _serve, sync_api
 browser = journey.browser  # the same fixtures as the journey tests
 shots = journey.shots
 
-GAMES = [("current", "play-current"), ("tidepool", "play-tidepool")]
+GAMES = [
+    ("current", "play-current"),
+    ("tidepool", "play-tidepool"),
+    ("drift", "play-drift"),
+    ("cove", "play-cove"),
+    ("untangle", "play-untangle"),
+]
 CLOSE = "How's the wave now?"
 
 
@@ -239,6 +245,6 @@ def test_the_built_in_game_break_picks_a_known_game(browser: Any, built_in_url: 
     page.get_by_role("button", name="Play", exact=True).click()
     sync_api.expect(page.locator("crest-game-stage canvas")).to_be_visible()
     game = ctx.request.get(f"{api}/sessions/{sid}").json()["active_break"]["game"]
-    assert re.fullmatch(r"current|tidepool", game)
+    assert re.fullmatch(r"current|tidepool|drift|cove|untangle", game)
     assert not errors, errors
     ctx.close()

@@ -8,11 +8,15 @@ import {
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import type { BreakDetail, GameId } from '../../../core/api/models';
+import type { GameInfo } from '../../../games/contract';
 import { GAMES } from '../../../games/registry';
 import { seedFrom } from '../../../games/kit/rng';
 import { GameStageComponent } from '../../../games/stage/game-stage.component';
+import { ButtonComponent } from '../../../shared/ui/button/button.component';
+import { IconComponent } from '../../../shared/ui/icon/icon.component';
 import { BREAK_HOST } from './break-host';
 
 /**
@@ -23,25 +27,53 @@ import { BREAK_HOST } from './break-host';
  */
 @Component({
   selector: 'crest-game-break',
-  imports: [GameStageComponent],
+  imports: [ButtonComponent, GameStageComponent, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `@if (!running()) {
       @if (pinned(); as g) {
         <p class="font-serif text-xl">{{ g.title }}</p>
-        <p class="text-muted">{{ g.howTo }}</p>
+        <p class="text-ink">{{ g.goal }}</p>
+        <p class="text-muted">{{ g.seeIt }}</p>
+        <p class="text-sm text-muted">{{ controls(g) }}</p>
       } @else {
-        <p class="text-lg">A different game each time.</p>
+        <p class="text-lg">A different game each time. Each one shows you how.</p>
       }
       <p class="text-muted">About {{ minutes() }} {{ minutes() === 1 ? 'minute' : 'minutes' }}.</p>
     } @else if (playing(); as p) {
-      <p class="text-sm text-muted">
-        <span class="font-serif text-base text-ink">{{ p.info.title }}</span>
-        {{ p.info.howTo }}
-      </p>
+      <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 text-sm text-muted">
+          <span class="font-serif text-base text-ink">{{ p.info.title }}</span>
+          {{ p.info.goal }}
+        </p>
+        <button
+          type="button"
+          class="tap inline-flex shrink-0 items-center justify-center rounded-full border border-line text-ink"
+          style="min-width: 44px; min-height: 44px"
+          aria-label="How to play"
+          [attr.aria-expanded]="help()"
+          (click)="help.set(!help())"
+        >
+          <crest-icon name="circle-help" [size]="22" />
+        </button>
+      </div>
+      @if (help()) {
+        <section
+          class="rounded-2xl border border-line bg-surface p-4 text-sm"
+          aria-label="How to play"
+        >
+          <p>{{ p.info.goal }}</p>
+          <p class="mt-1 text-muted">{{ p.info.seeIt }}</p>
+          <p class="mt-1 text-muted">{{ controls(p.info) }}</p>
+          <button crest-button variant="secondary" class="mt-3" icon="play" (click)="showMe()">
+            Show me
+          </button>
+        </section>
+      }
       <div class="w-full" style="height: clamp(280px, calc(100dvh - 22rem), 125vw)">
         <crest-game-stage
           [game]="p.id"
           [seed]="p.seed"
+          [plays]="p.plays"
           [running]="true"
           [ending]="ending()"
           (finished)="over()"
@@ -59,6 +91,8 @@ export class GameBreakView {
   readonly running = input(false);
   private readonly host = inject(BREAK_HOST);
 
+  private readonly stage = viewChild(GameStageComponent);
+  protected readonly help = signal(false);
   protected readonly failed = signal(false);
   protected readonly ending = signal(false);
   private readonly visible = signal(document.visibilityState === 'visible');
@@ -75,7 +109,7 @@ export class GameBreakView {
     const run = this.host.run();
     const id = run?.game;
     if (!run || !id || !(id in GAMES) || this.failed()) return null;
-    return { id, info: GAMES[id], seed: seedFrom(run.id) };
+    return { id, info: GAMES[id], seed: seedFrom(run.id), plays: run.game_plays ?? 1 };
   });
 
   constructor() {
@@ -120,6 +154,21 @@ export class GameBreakView {
       document.removeEventListener('visibilitychange', onVisible);
       this.host.immersive.set(false);
     });
+  }
+
+  /** The controls that fit the device: touch on a phone, keys on a desktop, both on a hybrid. */
+  protected controls(info: GameInfo): string {
+    const touch = matchMedia('(pointer: coarse)').matches;
+    const fine = matchMedia('(pointer: fine)').matches;
+    if (touch && !fine) return info.controls.touch;
+    if (fine && !touch) return `${info.controls.keys} ${info.controls.touch}`;
+    return `${info.controls.touch} ${info.controls.keys}`;
+  }
+
+  /** The ghost hand acts out a good next move, and the how-to folds away. */
+  protected showMe(): void {
+    this.help.set(false);
+    this.stage()?.hint();
   }
 
   protected over(): void {

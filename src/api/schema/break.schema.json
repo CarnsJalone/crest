@@ -15,7 +15,10 @@
       "description": "Ids are permanent analytics keys: never rename one, add a new id instead.\n\nEvery id needs a game in the app (`GAMES` in `src/client/src/app/games/registry.ts`).",
       "enum": [
         "current",
-        "tidepool"
+        "tidepool",
+        "drift",
+        "cove",
+        "untangle"
       ],
       "title": "GameId",
       "type": "string"

@@ -6,9 +6,11 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { GameId } from '../../core/api/models';
+import type { GameInspect } from '../../games/contract';
 import { GAMES } from '../../games/registry';
 import { leaks, type DebugCounters } from '../../games/kit/debug';
 import { GameStageComponent, type StageReady } from '../../games/stage/game-stage.component';
@@ -136,6 +138,22 @@ export function percentile(sorted: readonly number[], p: number): number {
       >
         Time's up
       </button>
+      <button
+        crest-button
+        variant="secondary"
+        [disabled]="!running() || paused() || ending()"
+        (click)="hint()"
+      >
+        Hint
+      </button>
+      <label class="flex items-center gap-2 text-sm font-medium">
+        <input
+          type="checkbox"
+          [checked]="firstPlay()"
+          (change)="firstPlay.set($any($event.target).checked)"
+        />
+        First play (tutorial board)
+      </label>
       <button crest-button variant="ghost" (click)="restart()">Restart</button>
       <button crest-button variant="ghost" (click)="newBoard()">New board</button>
       @if (left() !== null) {
@@ -151,6 +169,7 @@ export function percentile(sorted: readonly number[], p: number): number {
           <crest-game-stage
             [game]="gameId()"
             [seed]="seedNo()"
+            [plays]="firstPlay() ? 0 : 1"
             [running]="running()"
             [paused]="paused()"
             [ending]="ending()"
@@ -183,6 +202,16 @@ export function percentile(sorted: readonly number[], p: number): number {
         </p>
         <p class="text-sm">After Restart or the wash, all four go back to what they were.</p>
       </div>
+    </section>
+
+    <section class="rounded-2xl bg-sand p-4 text-on-sand" aria-label="Game state">
+      <h2 class="text-lg">Game state</h2>
+      <p>
+        Tier {{ state()?.tier ?? '–' }} · value {{ state()?.value ?? '–' }} ·
+        {{ state()?.status ?? '–' }} · smallest target {{ state()?.minTargetPx ?? '–' }} px ·
+        {{ state()?.log?.length ?? 0 }} moves logged
+      </p>
+      <p class="break-all font-mono text-sm">{{ state()?.hash ?? '' }}</p>
     </section>
 
     <section class="flex flex-col gap-2" aria-label="Log">
@@ -226,6 +255,9 @@ export class GameLabPage {
   protected readonly gameId = signal<GameId>('current');
   protected readonly seedNo = signal(1);
   protected readonly seconds = signal(60);
+  protected readonly firstPlay = signal(false);
+  private readonly stage = viewChild(GameStageComponent);
+  protected readonly state = signal<GameInspect | null>(null);
   protected readonly frame = signal<FrameKey>('phone');
   protected readonly motion = signal<Motion>('auto');
   protected readonly reduced = computed(() =>
@@ -340,6 +372,7 @@ export class GameLabPage {
       slow: sorted.filter((d) => d > 33).length,
     });
     this.counters.set(leaks());
+    this.state.set(this.stage()?.inspect() ?? null);
     const c = document.querySelector('crest-game-stage canvas') as HTMLCanvasElement | null;
     this.canvas.set({
       label: c
@@ -406,6 +439,11 @@ export class GameLabPage {
     this.key.update((k) => k + 1);
     this.note('restart (same seed)');
     queueMicrotask(() => this.start());
+  }
+
+  protected hint(): void {
+    this.stage()?.hint();
+    this.note('hint');
   }
 
   protected newBoard(): void {

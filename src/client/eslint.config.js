@@ -75,6 +75,59 @@ module.exports = defineConfig([
     },
   },
   {
+    // The calm rules (.rnd/15 §4): no score, streak or losing in a game, and a game never keeps
+    // anything between plays or talks to the network. Only the kit, stage and quality suite may.
+    files: ['src/app/games/**/*.ts'],
+    ignores: [
+      'src/app/games/kit/**',
+      'src/app/games/stage/**',
+      'src/app/games/quality/**',
+      '**/*.spec.ts',
+      'src/app/games/test-env.ts',
+    ],
+    rules: {
+      'id-denylist': [
+        'error',
+        'score',
+        'points',
+        'highScore',
+        'best',
+        'streak',
+        'lives',
+        'gameOver',
+        'lost',
+        'lose',
+      ],
+      'no-restricted-globals': [
+        'error',
+        ...[
+          'requestAnimationFrame',
+          'cancelAnimationFrame',
+          'setTimeout',
+          'clearTimeout',
+          'setInterval',
+          'clearInterval',
+          'ResizeObserver',
+        ].map((name) => ({ name, message: 'Use the game kit (games/kit).' })),
+        ...[
+          'localStorage',
+          'sessionStorage',
+          'indexedDB',
+          'fetch',
+          'XMLHttpRequest',
+          'WebSocket',
+        ].map((name) => ({
+          name,
+          message: 'A game keeps nothing and calls nothing (.rnd/15 §4).',
+        })),
+        ...['Date', 'performance'].map((name) => ({
+          name,
+          message: 'Time comes from the frame loop (games/kit), so replays are exact.',
+        })),
+      ],
+    },
+  },
+  {
     // Rules stay pure and testable without a screen.
     files: ['src/app/games/**/logic.ts'],
     rules: {

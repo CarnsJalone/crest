@@ -11,3 +11,6 @@ class GameId(StrEnum):
 
     CURRENT = "current"  # turn tiles so a current reaches every tile
     TIDEPOOL = "tidepool"  # slide shells; two alike become one bigger
+    DRIFT = "drift"  # slide and turn falling stones to fill and lift a row
+    COVE = "cove"  # fit every stone into a rock pool exactly
+    UNTANGLE = "untangle"  # drag floats until no ropes cross

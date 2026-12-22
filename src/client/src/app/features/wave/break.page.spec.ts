@@ -152,6 +152,8 @@ describe('break page: a game fills it', () => {
     pause: () => undefined,
     resume: () => undefined,
     stop: () => Promise.resolve(),
+    hint: () => undefined,
+    inspect: () => ({ tier: 0, value: 0, minTargetPx: 44, status: 'playing', hash: '', log: [] }),
     destroy: () => undefined,
   });
   const loader = { provide: GAME_LOADER, useValue: () => Promise.resolve(game) };
