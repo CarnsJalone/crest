@@ -16,7 +16,8 @@ from crest.migrate import upgrade_to_head
 from crest.settings import Settings
 
 SRC = Path(__file__).resolve().parent.parent
-EXAMPLE = SRC / "examples" / "config"
+EXAMPLE = SRC / "examples" / "config"  # the demo that ships
+FIXTURE = SRC / "tests" / "fixtures" / "config"  # the files the tests run on
 
 
 @pytest.fixture
@@ -25,7 +26,7 @@ def settings(tmp_path: Path) -> Settings:
         env="test",
         database_path=tmp_path / "crest.db",
         config_dir=tmp_path / "no-config-here",  # missing: dev/test fall back to the example
-        config_example_dir=EXAMPLE,
+        config_example_dir=FIXTURE,
         backup_dir=tmp_path / "backups",
         scheduler_enabled=False,  # tests call the dispatcher themselves
     )
@@ -33,9 +34,9 @@ def settings(tmp_path: Path) -> Settings:
 
 @pytest.fixture
 def config_dir(tmp_path: Path) -> Path:
-    """A private, editable copy of the example config."""
+    """A private, editable copy of the fixture config."""
     dest = tmp_path / "cfg"
-    shutil.copytree(EXAMPLE, dest)
+    shutil.copytree(FIXTURE, dest)
     return dest
 
 
@@ -92,9 +93,9 @@ def clock() -> FakeClock:
 
 @pytest.fixture
 def db(factory: sessionmaker[Session]) -> Iterator[Session]:
-    """A session on a DB with the example config synced."""
+    """A session on a DB with the fixture config synced (files only, no built-ins)."""
     with session_scope(factory) as s:
-        sync_config(s, validate_dir(EXAMPLE))
+        sync_config(s, validate_dir(FIXTURE))
     s = factory()
     yield s
     s.close()

@@ -14,7 +14,8 @@ import { PageTitleComponent } from '../../shared/ui/page-title/page-title.compon
 const DESCRIPTIONS: Record<string, string> = {
   '/settings/general': 'Your default break timer and when crest checks back in.',
   '/settings/integrations': 'Services that can nudge you when a wave has been open a while.',
-  '/settings/shape': 'Swells, breaks and principles: what makes a wave rise, and what helps.',
+  '/settings/shape':
+    'Swells, breaks and principles: what makes a wave rise, and what it breaks on.',
 };
 
 @Component({

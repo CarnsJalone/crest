@@ -71,7 +71,7 @@ type Phase = 'before' | 'running' | 'over';
         class="flex flex-col items-center gap-2 rounded-2xl bg-sand p-6 text-on-sand"
         aria-label="Break timer"
       >
-        <p class="text-sm font-medium">{{ phase() === 'over' ? 'Time is up' : 'Back in' }}</p>
+        <p class="text-sm font-medium">{{ phase() === 'over' ? 'Time is up' : 'Time left' }}</p>
         <p class="font-serif text-5xl font-semibold tabular-nums">{{ remaining() }}</p>
       </section>
     }

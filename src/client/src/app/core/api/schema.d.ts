@@ -1517,7 +1517,7 @@ export interface components {
              * Origin
              * @enum {string}
              */
-            origin: "file" | "app";
+            origin: "builtin" | "file" | "app";
             /** Position */
             position: number;
             /** Data */

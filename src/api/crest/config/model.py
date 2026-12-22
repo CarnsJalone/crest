@@ -86,7 +86,7 @@ ButtonLabel = Annotated[str, Field(min_length=1, max_length=40)]
 
 
 class Break(_Strict):
-    """One thing that helps a rising wave.
+    """Something solid for a rising wave to break on: one thing that helps.
 
     `type` decides how it is done: `guided-instructions` (the default; optional `steps`),
     `background-task` (go do it away from the screen) or `game` (not available yet). Every break

@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../../../../schema/principle.schema.json
+id: curious-not-critical
+name: Curious, not critical
+description: Watch the urge like weather. Watching it is not the same as obeying it.

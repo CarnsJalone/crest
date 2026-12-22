@@ -23,6 +23,8 @@ tone is warm and never shaming. The headline stat is "waves ridden", not a strea
 requirement.
 **Language:** ocean/wave/surf themed. Use a theme word wherever the meaning survives (a craving is a
 wave, its cause a swell, a helper a break, getting through it riding it out, the editor is Shape).
+A **break** is always the surf sense: the reef, point, sandbar or jetty a wave breaks on. It never
+means a pause or rest; definitions, help text and wordplay follow that.
 Action buttons stay plain ("Save", "Download") when a theme word would hide what happens.
 Design: [PLAN.md](PLAN.md). Brief: [PROMPT.md](PROMPT.md) (wins on conflict; flag it).
 Status and commands: [README.md](README.md). Notifications (check-backs, push, Apprise, their settings): [docs/notifications.md](docs/notifications.md); keep notification details there, not in the README.
@@ -36,12 +38,18 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   `src/api/schema/*.schema.json`, synced into SQLite at startup (upsert by id, archive, never delete;
   links stored per config version). Regenerate schemas after changing `crest/config/model.py`; a
   test fails on drift. Layout and fields: README "The config".
+  **Built-ins** ship in `crest/builtin/` (same file format, no `crest.yaml`; loaded by
+  `crest/config/builtin.py`) as the bottom layer: files > built-ins > app items, shown files, app
+  items, then built-ins. They are synced at every startup (never seeded by a migration, which the
+  sync would archive), read-only, left out of export, and replaced by a file with the same id. Ids are
+  permanent analytics keys. Tests run on `tests/fixtures/config`, not `examples/config`.
   **Shape** (`/shape`, `services/shape.py`) makes items in the app: they live in `config_item`, are merged
   with the files at startup (the file wins on an id clash; the app copy is dropped), validated together,
   and synced as a new config version on every write. File items are read-only in the API and UI; the
   app never writes the config dir (export is a download). Spec: `.rnd/06`.
-- SQLite + SQLAlchemy 2 + Alembic. Migrations run at startup, with foreign keys off (`migrations/env.py`;
-  batch mode drops tables, which would otherwise cascade-delete child rows). One instance only.
+- SQLite + SQLAlchemy 2 + Alembic (one `baseline` revision: history was flattened pre-launch on
+  2026-12-22; a DB stamped by an older revision is refused, move it aside). Migrations run at startup, with foreign keys off
+  (`migrations/env.py`; batch mode drops tables, which would otherwise cascade-delete child rows). One instance only.
 - Layers: `repositories/` (SQL, return None) → `services/` (logic; each write method is one
   commit; raise `services.errors`) → `api/v1` (thin routes; errors map to 404/409/422). Services
   take `now`/`rng`; the app keeps them on `app.state` so tests can swap them.

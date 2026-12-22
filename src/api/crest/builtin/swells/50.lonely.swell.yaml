@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../../schema/swell.schema.json
+id: lonely
+name: Lonely or left out
+description: The room feels too quiet, and the urge is offering company.
+icon: users
+breaks:
+  - id: call-a-friend
+  - id: surf-the-urge
+  - id: write-it-down

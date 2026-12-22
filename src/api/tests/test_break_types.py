@@ -20,7 +20,7 @@ from crest.services.breaks import BreakService
 from crest.services.config import ConfigService
 from crest.services.errors import Invalid, NotFound, SessionClosed
 from crest.services.sessions import SessionService
-from tests.conftest import FakeClock, patch
+from tests.conftest import FIXTURE, FakeClock, patch
 from tests.test_api import V1, client  # noqa: F401  (the `client` fixture)
 from tests.test_services_sessions import events
 
@@ -36,7 +36,7 @@ def break_errors(root: Path, break_id: str, fn) -> list[str]:  # type: ignore[no
 
 
 def test_a_break_without_a_type_is_guided_instructions() -> None:
-    loaded = validate_dir(Path(__file__).parent.parent / "examples/config")
+    loaded = validate_dir(FIXTURE)
     plain = next(b for b in loaded.bundle.breaks if b.id == "cold-water")
     assert plain.type is BreakType.GUIDED_INSTRUCTIONS and plain.steps == []
     types = {b.type for b in loaded.bundle.breaks}

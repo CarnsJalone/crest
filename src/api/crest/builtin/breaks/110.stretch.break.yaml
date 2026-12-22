@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../../schema/break.schema.json
+id: stretch
+name: Stretch it out
+description: Let your body unclench. Go gently; nothing here is a test.
+icon: person-standing
+type: guided-instructions
+minutes: 2
+start_label: Start stretching
+steps:
+  - text: Reach both arms up as high as feels good.
+    seconds: 20
+  - text: Fold forward and let your head hang heavy.
+    seconds: 20
+  - text: Roll your shoulders back, slowly.
+    seconds: 15
+  - text: Shake out your hands and arms.
+    seconds: 15
+principles:
+  - id: change-the-scene

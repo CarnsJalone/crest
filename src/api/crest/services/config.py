@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from crest.breaks import REGISTRY
+from crest.config.builtin import load_builtin
 from crest.config.model import KINDS, json_schema
 from crest.config.validator import Severity, validate_payload
 from crest.models.base import utcnow
@@ -144,7 +145,7 @@ class ConfigService:
     @staticmethod
     def validate(data: Any) -> ValidationOut:
         """Validate a config payload `{crest, swells, breaks, principles}`. Never raises."""
-        bundle, issues = validate_payload(data)
+        bundle, issues = validate_payload(data, base=load_builtin())
         errs = [
             IssueOut(where=i.where, message=i.message)
             for i in issues

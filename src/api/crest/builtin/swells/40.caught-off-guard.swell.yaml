@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../../schema/swell.schema.json
+id: caught-off-guard
+name: Something caught you off guard
+description: A sudden cue, and the wave came out of nowhere.
+icon: circle-alert
+intensity: false   # no 1-10 rating for this one: just get to a break fast
+breaks:
+  - id: cold-water
+  - id: name-five-things

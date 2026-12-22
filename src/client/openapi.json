@@ -4240,6 +4240,7 @@
           "origin": {
             "type": "string",
             "enum": [
+              "builtin",
               "file",
               "app"
             ],

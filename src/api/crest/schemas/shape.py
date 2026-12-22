@@ -18,7 +18,7 @@ class ShapeIssue(BaseModel):
 class ShapeItem(BaseModel):
     kind: Kind
     id: str
-    origin: Literal["file", "app"]
+    origin: Literal["builtin", "file", "app"]
     position: int
     data: dict[str, Any]
 

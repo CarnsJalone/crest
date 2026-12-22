@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../../schema/swell.schema.json
+id: riding-high
+name: Riding a high
+description: Something went well, and the urge wants to join the celebration.
+icon: sparkles
+breaks:
+  - id: change-rooms
+  - id: call-a-friend
+  - id: surf-the-urge

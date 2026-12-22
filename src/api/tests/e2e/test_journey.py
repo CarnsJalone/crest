@@ -19,6 +19,7 @@ import uvicorn
 
 from crest.main import create_app
 from crest.settings import Settings
+from tests.conftest import FIXTURE
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
@@ -88,6 +89,7 @@ def _settings(tmp: Path, **extra: Any) -> Settings:
         env="test",
         database_path=tmp / "crest.db",
         config_dir=tmp / "no-config-here",
+        config_example_dir=FIXTURE,  # the files the tests run on; the built-ins sit underneath
         backup_dir=tmp / "backups",
         **extra,
     )
@@ -702,16 +704,24 @@ def test_shape_in_app_mode_builds_everything(browser: Any, app_url: str, shots: 
     page.goto(app_url + "/shape")
     expect(page.get_by_text("There are no config files")).to_be_visible()
     expect(page.get_by_text("From your config files")).to_have_count(0)
+    # What ships with crest is there from the start, marked and locked.
+    expect(page.get_by_text("Built into crest").first).to_be_visible()
     _check(page, shots, "shape-app", "1-empty")
 
-    _add_break(page, "Short walk")  # no confirmation question in app mode
+    _add_break(page, "Hum a tune")  # no confirmation question in app mode
     page.get_by_role("link", name="Add a swell").click()
-    _fill(page, "Name", "Bored")
-    page.get_by_label("Add a break…").select_option(label="Short walk")
+    _fill(page, "Name", "Winding down")
+    page.get_by_label("Add a break…").select_option(label="Hum a tune")
     page.get_by_role("button", name="Add", exact=True).click()
     page.get_by_role("button", name="Save").click()
-    expect(page.get_by_role("status")).to_contain_text("Saved Bored")
+    expect(page.get_by_role("status")).to_contain_text("Saved Winding down")
 
+    # A built-in opens read-only, with a way to change it.
+    page.goto(app_url + "/settings/shape/swell/lonely")
+    expect(page.get_by_text("Built into crest. To change it")).to_be_visible()
+    expect(page.get_by_role("button", name="Save")).to_have_count(0)
+
+    page.goto(app_url + "/shape")
     # The settings are editable here, and the greeting uses them.
     page.get_by_role("link", name="Name, greetings and check-ins").click()
     _fill(page, "Your name", "Sam")
@@ -720,7 +730,8 @@ def test_shape_in_app_mode_builds_everything(browser: Any, app_url: str, shots: 
 
     page.goto(app_url + "/")
     page.get_by_role("button", name="Riding a wave").click()
-    expect(page.get_by_role("button", name="Bored")).to_be_visible()
+    expect(page.get_by_role("button", name="Winding down")).to_be_visible()
+    expect(page.get_by_role("button", name="Riding a high")).to_be_visible()  # built in
     _check(page, shots, "shape-app", "2-flow")
     ctx.close()
 
@@ -766,12 +777,12 @@ def test_a_timed_break_counts_down_and_asks_how_it_went(
     expect(page.get_by_text("About 3 minutes")).to_be_visible()
     _check(page, shots, "timed-break", "1-before")
     page.get_by_role("button", name="Head out").click()
-    expect(page.get_by_text("Back in")).to_be_visible()
+    expect(page.get_by_text("Time left")).to_be_visible()
     expect(page.get_by_text(re.compile(r"^[0-3]:\d\d$"))).to_be_visible()
     _check(page, shots, "timed-break", "2-counting")
 
     page.reload()  # the countdown is picked up again, not restarted
-    expect(page.get_by_text("Back in")).to_be_visible()
+    expect(page.get_by_text("Time left")).to_be_visible()
 
     page.get_by_role("button", name="I'm back").click()
     expect(page.get_by_role("heading", name="How's the wave now?")).to_be_visible()
@@ -833,7 +844,7 @@ def test_the_break_flow_locks_extends_and_carries_on(
     page.get_by_role("button", name="Head out").click()
 
     # Started: locked in, with a countdown and more time on offer.
-    expect(page.get_by_text("Back in")).to_be_visible()
+    expect(page.get_by_text("Time left")).to_be_visible()
     expect(page.get_by_role("link", name="Try another")).to_have_count(0)
     _check(page, shots, "flow", "running")
     wave_url = page.url.split("/b/")[0]
@@ -862,7 +873,7 @@ def test_the_break_flow_locks_extends_and_carries_on(
     # A second break on the same wave, then the wave ends.
     walk.click()
     page.get_by_role("button", name="Head out").click()
-    expect(page.get_by_text("Back in")).to_be_visible()
+    expect(page.get_by_text("Time left")).to_be_visible()
     page.get_by_role("button", name="I'm back").click()
     expect(page.get_by_role("heading", name="How's the wave now?")).to_be_visible()
     page.locator("label.tap", has_text="2").first.click()
@@ -890,7 +901,7 @@ def test_when_the_timer_runs_out_the_page_says_so_and_done_stays(
     _new_wave_on_bored(ctx, page, base_url)
     page.get_by_role("link", name="Take a short walk").click()
     page.get_by_role("button", name="Head out").click()
-    expect(page.get_by_text("Back in")).to_be_visible()
+    expect(page.get_by_text("Time left")).to_be_visible()
 
     with page.expect_response(lambda r: r.url.endswith("/seen")) as seen:
         page.clock.fast_forward("05:00")  # past the 3 minutes

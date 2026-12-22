@@ -46,7 +46,7 @@ def parse_yaml(text: str) -> Any:
     return yaml.load(text, Loader=_UniqueKeyLoader)
 
 
-def load_dir(root: Path) -> tuple[list[RawDoc], list[LoadProblem]]:
+def load_dir(root: Path, *, require_crest: bool = True) -> tuple[list[RawDoc], list[LoadProblem]]:
     docs: list[RawDoc] = []
     problems: list[LoadProblem] = []
 
@@ -68,7 +68,7 @@ def load_dir(root: Path) -> tuple[list[RawDoc], list[LoadProblem]]:
         ok, data = read(top, "crest.yaml")
         if ok:
             docs.append(RawDoc("crest", "crest.yaml", (0, "crest"), "crest", data))
-    else:
+    elif require_crest:
         problems.append(LoadProblem("crest.yaml", "missing"))
 
     for kind in KINDS:

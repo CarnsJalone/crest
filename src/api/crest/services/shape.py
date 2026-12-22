@@ -22,7 +22,7 @@ from crest.config.effective import ITEM_KINDS, AppItem, Effective, Placed, merge
 from crest.config.export import export_files, filename, to_yaml
 from crest.config.model import KINDS
 from crest.config.sync import sync_config
-from crest.config.validator import ConfigIssue, LoadedConfig, Severity
+from crest.config.validator import ConfigBundle, ConfigIssue, LoadedConfig, Severity
 from crest.models.base import utcnow
 from crest.models.config_item import ConfigItem
 from crest.models.enums.config_source import ConfigSource
@@ -81,7 +81,7 @@ class ShapeService:
         return [AppItem(r.kind, r.id, r.position, r.data) for r in rows]
 
     def _merge(self, app: list[AppItem]) -> Effective:
-        return merge(self.ctx.file_bundle, app, require_swell=self.ctx.mode == "files")
+        return merge(self.ctx.file_bundle, app, require_swell=True, builtin=self.ctx.builtin)
 
     def overview(self) -> ShapeOverview:
         eff = self._merge(self._app())
@@ -133,6 +133,13 @@ class ShapeService:
         if not self.ctx.writes_enabled:
             raise ReadOnly("saving is turned off on this server")
 
+    @staticmethod
+    def _refuse_shipped(placed: Placed) -> None:
+        if placed.origin == "builtin":
+            raise ReadOnly(f"{placed.kind} {placed.id!r} is built into crest")
+        if placed.origin == "file":
+            raise ReadOnly(f"{placed.kind} {placed.id!r} comes from your config files")
+
     def _find(self, kind: str, item_id: str) -> Placed | None:
         eff = self._merge(self._app())
         return next((p for p in eff.items if p.kind == kind and p.id == item_id), None)
@@ -169,8 +176,9 @@ class ShapeService:
             raise Invalid(f"cannot create a {kind}")
         self._check_data(kind, data)
         item_id = data["id"]
-        if self._find(kind, item_id) is not None:
-            raise Conflict(f"there is already a {kind} with the id {item_id!r}")
+        if (found := self._find(kind, item_id)) is not None:
+            built_in = "built-in " if found.origin == "builtin" else ""
+            raise Conflict(f"there is already a {built_in}{kind} with the id {item_id!r}")
         rows = self._rows()
         position = 1 + max((r.position for r in rows if r.kind == kind), default=-1)
         row = ConfigItem(kind=kind, id=item_id, position=position, data=data)
@@ -203,8 +211,7 @@ class ShapeService:
         placed = self._find(kind, item_id)
         if placed is None:
             raise NotFound(f"no {kind} {item_id!r}")
-        if placed.origin == "file":
-            raise ReadOnly(f"{kind} {item_id!r} comes from your config files")
+        self._refuse_shipped(placed)
         row = self.session.get(ConfigItem, (kind, item_id))
         assert row is not None
         row.data = data
@@ -218,8 +225,7 @@ class ShapeService:
         placed = self._find(kind, item_id)
         if placed is None:
             raise NotFound(f"no {kind} {item_id!r}")
-        if placed.origin == "file":
-            raise ReadOnly(f"{kind} {item_id!r} comes from your config files")
+        self._refuse_shipped(placed)
         eff = self._merge(self._app())
         referrers = self._referrers(eff, kind, item_id)
         if referrers:
@@ -289,11 +295,19 @@ class ShapeService:
         path = "crest.yaml" if kind == "crest" else filename(kind, item_id or "new", rank)
         return PreviewOut(path=path, yaml=to_yaml(kind, data, schema_base), issues=issues)
 
-    def _bundle(self):
+    def _bundle(self) -> ConfigBundle:
+        """What an export holds: everything except built-ins that no file replaces (they ship)."""
         eff = self._merge(self._app())
         if eff.bundle is None:
             raise InvalidConfig([_issue(i) for i in eff.errors])
-        return eff.bundle
+        shipped = {(p.kind, p.id) for p in eff.items if p.origin == "builtin"}
+        b = eff.bundle
+        return ConfigBundle(
+            crest=b.crest,
+            swells=[x for x in b.swells if ("swell", x.id) not in shipped],
+            breaks=[x for x in b.breaks if ("break", x.id) not in shipped],
+            principles=[x for x in b.principles if ("principle", x.id) not in shipped],
+        )
 
     def export(self, schema_base: str, zip_url: str) -> ExportOut:
         files = export_files(self._bundle(), schema_base)

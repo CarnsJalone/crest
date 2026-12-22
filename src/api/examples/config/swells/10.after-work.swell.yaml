@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../../../schema/swell.schema.json
+# A swell of your own. It lists breaks that ship with crest (and one overridden below).
+id: after-work
+name: Just got home from work
+description: The day is done, the door is closed, and the urge is waiting.
+icon: house
+breaks:
+  - id: short-walk
+  - id: cold-water
+  - id: glass-of-water

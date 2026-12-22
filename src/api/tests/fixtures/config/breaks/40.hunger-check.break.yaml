@@ -1,0 +1,6 @@
+id: hunger-check
+name: Check in with HALT
+description: Hungry, angry, lonely or tired? Notice which one fits, then take care of that first.
+icon: scan-heart
+principles:
+  - id: needs-first

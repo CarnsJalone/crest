@@ -1,6 +1,8 @@
 """The config the app runs on: the files plus whatever was made in the app (Shape).
 
-Files win. Items made in the app sort after the file items of the same kind, by their position.
+Three layers. Files win over built-ins (a file with a built-in's id replaces it), and built-ins win
+over app items (an app item with a taken id is skipped). Display order is files, then items made in
+the app (by position), then the built-ins that were not replaced.
 The merged result goes through the same validator as a config directory, so references can cross
 origins (an app swell can list a file break).
 """
@@ -11,9 +13,15 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from crest.config.loader import FOLDERS
-from crest.config.validator import ConfigBundle, ConfigIssue, Severity, validate_payload
+from crest.config.validator import (
+    ConfigBundle,
+    ConfigIssue,
+    ItemSet,
+    Severity,
+    validate_payload,
+)
 
-Origin = Literal["file", "app"]
+Origin = Literal["builtin", "file", "app"]
 Mode = Literal["files", "app"]
 ITEM_KINDS = ("swell", "break", "principle")
 
@@ -65,7 +73,11 @@ def _dump(model: Any, *, full: bool = False) -> dict[str, Any]:
 
 
 def merge(
-    file_bundle: ConfigBundle | None, app_items: Iterable[AppItem], *, require_swell: bool
+    file_bundle: ConfigBundle | None,
+    app_items: Iterable[AppItem],
+    *,
+    require_swell: bool,
+    builtin: ItemSet | None = None,
 ) -> Effective:
     """Merge, validate, and translate issue pointers to `kind:id` + a field path."""
     app = list(app_items)
@@ -81,11 +93,19 @@ def merge(
         "break": file_bundle.breaks if file_bundle else [],
         "principle": file_bundle.principles if file_bundle else [],
     }
+    shipped = {
+        "swell": builtin.swells if builtin else [],
+        "break": builtin.breaks if builtin else [],
+        "principle": builtin.principles if builtin else [],
+    }
     for kind in ITEM_KINDS:
         placed += [Placed(kind, it.id, "file", _dump(it)) for it in files[kind]]
+        from_files = {it.id for it in files[kind]}
+        built = [it for it in shipped[kind] if it.id not in from_files]
         mine = sorted((a for a in app if a.kind == kind), key=lambda a: (a.position, a.id))
-        taken = {p.id for p in placed if p.kind == kind}
+        taken = from_files | {it.id for it in built}
         placed += [Placed(kind, a.id, "app", a.data) for a in mine if a.id not in taken]
+        placed += [Placed(kind, it.id, "builtin", _dump(it)) for it in built]
 
     payload: dict[str, Any] = {"crest": crest}
     for kind in ITEM_KINDS:

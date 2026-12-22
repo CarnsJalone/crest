@@ -6,6 +6,7 @@ from typing import Annotated
 
 import typer
 
+from crest.config.builtin import load_builtin
 from crest.config.model import KINDS, json_schema
 from crest.config.validator import ConfigValidationError, validate_dir
 
@@ -84,7 +85,7 @@ def validate(dirs: Annotated[list[Path], typer.Argument(help="config directory(i
     failed = False
     for path in dirs:
         try:
-            loaded = validate_dir(path)
+            loaded = validate_dir(path, load_builtin())
         except ConfigValidationError as e:
             failed = True
             typer.echo(f"✗ {path}: {len(e.issues)} error(s)", err=True)

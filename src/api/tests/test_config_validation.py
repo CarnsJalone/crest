@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from crest.config.builtin import BUILTIN_DIR
 from crest.config.model import KINDS, json_schema
 from crest.config.validator import (
     ConfigValidationError,
@@ -11,7 +12,7 @@ from crest.config.validator import (
     validate_dir,
     validate_payload,
 )
-from tests.conftest import EXAMPLE, SRC, patch, put
+from tests.conftest import EXAMPLE, FIXTURE, SRC, patch, put
 
 
 def errors(root: Path) -> list[str]:
@@ -20,8 +21,8 @@ def errors(root: Path) -> list[str]:
     return [str(i) for i in e.value.issues]
 
 
-def test_example_is_valid_and_clean() -> None:
-    loaded = validate_dir(EXAMPLE)
+def test_fixture_is_valid_and_clean() -> None:
+    loaded = validate_dir(FIXTURE)
     assert (len(loaded.bundle.swells), len(loaded.bundle.breaks)) == (4, 8)
     assert loaded.warnings == []
     assert any(not s.intensity for s in loaded.bundle.swells)  # one swell turns intensity off
@@ -167,7 +168,7 @@ def test_committed_schemas_are_current() -> None:
 
 
 def test_example_files_point_at_their_schema() -> None:
-    for path in EXAMPLE.rglob("*.yaml"):
+    for path in [*EXAMPLE.rglob("*.yaml"), *BUILTIN_DIR.rglob("*.yaml")]:
         first = path.read_text().splitlines()[0]
         kind = "crest" if path.name == "crest.yaml" else path.name.split(".")[-2]
         assert first.endswith(f"/schema/{kind}.schema.json"), path

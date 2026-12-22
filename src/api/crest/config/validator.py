@@ -12,7 +12,7 @@ from pydantic import BaseModel, ValidationError
 
 from crest.config.loader import FOLDERS, load_dir
 from crest.config.loader import KINDS as ITEM_KINDS
-from crest.config.model import KINDS, Break, CrestFile, Principle, Swell
+from crest.config.model import KINDS, Break, CrestFile, Principle, Profile, Swell
 
 
 class Severity(StrEnum):
@@ -43,6 +43,36 @@ class ConfigBundle(BaseModel):
         return hashlib.sha256(blob.encode()).hexdigest()
 
 
+@dataclass(frozen=True)
+class ItemSet:
+    """Items without a `crest.yaml`: the built-ins that sit under every config."""
+
+    swells: list[Swell]
+    breaks: list[Break]
+    principles: list[Principle]
+
+
+# Stands in for crest.yaml when a directory holds only items (the built-ins).
+PLACEHOLDER_CREST = CrestFile(profile=Profile(name="builtin"), greetings=["builtin"])
+
+
+def layer(bundle: ConfigBundle, base: ItemSet | None) -> ConfigBundle:
+    """The bundle with `base` underneath: a base item is dropped when the bundle has its id."""
+    if base is None:
+        return bundle
+
+    def under[T: (Swell, Break, Principle)](upper: list[T], lower: list[T]) -> list[T]:
+        have = {i.id for i in upper}
+        return [*upper, *(i for i in lower if i.id not in have)]
+
+    return ConfigBundle(
+        crest=bundle.crest,
+        swells=under(bundle.swells, base.swells),
+        breaks=under(bundle.breaks, base.breaks),
+        principles=under(bundle.principles, base.principles),
+    )
+
+
 @dataclass
 class LoadedConfig:
     bundle: ConfigBundle
@@ -61,7 +91,7 @@ Locate = Callable[[str, int], str]  # (kind, index) -> where
 
 
 def _build(
-    entries: dict[str, list[Entry]], *, pointers: bool
+    entries: dict[str, list[Entry]], *, pointers: bool, require_crest: bool = True
 ) -> tuple[ConfigBundle | None, list[ConfigIssue]]:
     """Structural validation of every raw document -> a bundle, or all structural issues."""
     issues: list[ConfigIssue] = []
@@ -81,10 +111,10 @@ def _build(
                         )
     if issues:
         return None, issues
-    if not built["crest"]:
+    if not built["crest"] and require_crest:
         return None, [ConfigIssue("crest.yaml", "missing")]
     bundle = ConfigBundle(
-        crest=built["crest"][0],
+        crest=built["crest"][0] if built["crest"] else PLACEHOLDER_CREST,
         swells=built["swell"],
         breaks=built["break"],
         principles=built["principle"],
@@ -157,8 +187,24 @@ def warnings_for(bundle: ConfigBundle, locate: Locate) -> list[ConfigIssue]:
     return out
 
 
-def validate_dir(root: Path) -> LoadedConfig:
-    docs, problems = load_dir(root)
+def _locator(own: dict[str, list[str]], combined: ConfigBundle, base: ItemSet | None) -> Locate:
+    """Where item `i` of the layered bundle lives: its own location, or `builtin:<id>`."""
+    lists = {"swell": combined.swells, "break": combined.breaks, "principle": combined.principles}
+
+    def locate(kind: str, i: int) -> str:
+        return own[kind][i] if i < len(own[kind]) else f"builtin:{lists[kind][i].id}"
+
+    return locate
+
+
+def validate_dir(
+    root: Path, base: ItemSet | None = None, *, require_crest: bool = True
+) -> LoadedConfig:
+    """Validate a config directory. `base` (the built-ins) lets its items reference those too.
+
+    The returned bundle holds only what the directory defines; layering happens in `effective`.
+    """
+    docs, problems = load_dir(root, require_crest=require_crest)
     issues = [ConfigIssue(p.path, p.message) for p in problems]
 
     entries: dict[str, list[Entry]] = {k: [] for k in KINDS}
@@ -172,18 +218,18 @@ def validate_dir(root: Path) -> LoadedConfig:
         paths[d.kind].append(d.path)
         stems[d.path] = d.stem
 
-    bundle, structural = _build(entries, pointers=False)
+    bundle, structural = _build(entries, pointers=False, require_crest=require_crest)
     issues.extend(structural)
     if bundle is None:
         raise ConfigValidationError(issues)
 
-    def locate(kind: str, i: int) -> str:
-        return paths[kind][i]
-
-    issues.extend(semantic_issues(bundle, locate))
+    combined = layer(bundle, base)
+    locate = _locator(paths, combined, base)
+    issues.extend(semantic_issues(combined, locate, require_swell=require_crest))
     if issues:
         raise ConfigValidationError(issues)
-    warnings = warnings_for(bundle, locate)
+    # Built-ins have their own tests; only report what the directory itself caused.
+    warnings = [w for w in warnings_for(combined, locate) if not w.where.startswith("builtin:")]
     for kind, items in (
         ("swell", bundle.swells),
         ("break", bundle.breaks),
@@ -197,7 +243,7 @@ def validate_dir(root: Path) -> LoadedConfig:
 
 
 def validate_payload(
-    data: Any, *, require_swell: bool = True
+    data: Any, *, require_swell: bool = True, base: ItemSet | None = None
 ) -> tuple[ConfigBundle | None, list[ConfigIssue]]:
     """Validate `{crest, swells[], breaks[], principles[]}`; issues carry JSON pointers."""
     if not isinstance(data, dict):
@@ -214,9 +260,15 @@ def validate_payload(
     if bundle is None:
         return None, issues
 
-    def locate(kind: str, i: int) -> str:
-        return f"/{FOLDERS[kind]}/{i}"
+    combined = layer(bundle, base)
+    lists = {"swell": combined.swells, "break": combined.breaks, "principle": combined.principles}
+    own = {"swell": bundle.swells, "break": bundle.breaks, "principle": bundle.principles}
 
-    issues = semantic_issues(bundle, locate, require_swell=require_swell)
-    ok = not issues
-    return (bundle if ok else None), issues + warnings_for(bundle, locate)
+    def locate(kind: str, i: int) -> str:
+        if i < len(own[kind]):
+            return f"/{FOLDERS[kind]}/{i}"
+        return f"builtin:{lists[kind][i].id}"
+
+    issues = semantic_issues(combined, locate, require_swell=require_swell)
+    warnings = [w for w in warnings_for(combined, locate) if not w.where.startswith("builtin:")]
+    return (combined if not issues else None), issues + warnings

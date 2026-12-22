@@ -12,6 +12,7 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { of, switchMap, timer } from 'rxjs';
+import { isReadOnly, lockText } from './origin';
 import { ShapeApi } from './shape-api';
 import type { ShapeIssue, ShapeKind } from '../../core/api/models';
 import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
@@ -89,11 +90,18 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
           <div
             class="flex flex-col gap-2 rounded-2xl border border-dashed border-line-strong bg-raised p-4"
           >
-            <crest-lock-badge />
-            <p>
-              This one comes from your config files. Change it in its YAML file; it will show up
-              here after a restart.
-            </p>
+            <crest-lock-badge [text]="lock()" />
+            @if (builtIn()) {
+              <p>
+                Built into crest. To change it, add a file with the same id to your config; yours
+                will replace it.
+              </p>
+            } @else {
+              <p>
+                This one comes from your config files. Change it in its YAML file; it will show up
+                here after a restart.
+              </p>
+            }
           </div>
         }
       }
@@ -371,6 +379,11 @@ export class ItemFormPage {
     return k === 'crest' ? 'crest' : isKind(k) ? k : 'swell';
   });
   protected readonly isNew = computed(() => this.id() === undefined);
+  protected readonly lock = computed(() => {
+    const found = this.existing();
+    return found ? lockText(found) : '';
+  });
+  protected readonly builtIn = computed(() => this.existing()?.origin === 'builtin');
   protected readonly missing = computed(
     () =>
       (this.kind() !== 'crest' && !isKind(this.kind())) ||
@@ -379,7 +392,8 @@ export class ItemFormPage {
   private readonly existing = computed(() => this.store.item(this.which(), this.id() ?? 'crest'));
   protected readonly readonly = computed(() => {
     if (!this.store.writable()) return true;
-    return !this.isNew() && this.existing()?.origin === 'file';
+    const found = this.existing();
+    return !this.isNew() && found !== undefined && isReadOnly(found);
   });
   protected readonly title = computed(() => {
     const [fresh, name] = TITLES[this.which()];

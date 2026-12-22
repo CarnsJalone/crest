@@ -18,6 +18,7 @@ import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component
 import { LockBadgeComponent } from '../../shared/ui/lock-badge/lock-badge.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
 import { curve, mapLinks, type Link } from './map';
+import { isReadOnly, lockText } from './origin';
 import { ShapeStore } from './shape.store';
 
 interface Path {
@@ -66,7 +67,7 @@ const COLUMNS = [
                 [attr.data-card]="col.kind + ':' + i.id"
                 class="tap flex flex-col gap-1 rounded-2xl border p-3"
                 [class]="
-                  i.origin === 'file'
+                  readOnly(i)
                     ? 'border-dashed border-line-strong bg-raised'
                     : 'border-line bg-surface'
                 "
@@ -78,8 +79,8 @@ const COLUMNS = [
                 (blur)="active.set(null)"
               >
                 <span class="font-semibold wrap-break-word">{{ name(i) }}</span>
-                @if (i.origin === 'file') {
-                  <crest-lock-badge />
+                @if (readOnly(i)) {
+                  <crest-lock-badge [text]="lockText(i)" />
                 }
                 <span class="sr-only">{{ leadsTo(i) }}</span>
               </a>
@@ -122,6 +123,8 @@ const COLUMNS = [
     }`,
 })
 export class MapPage {
+  protected readonly readOnly = isReadOnly;
+  protected readonly lockText = lockText;
   protected readonly store = inject(ShapeStore);
   protected readonly columns = COLUMNS;
   protected readonly active = signal<string | null>(null);

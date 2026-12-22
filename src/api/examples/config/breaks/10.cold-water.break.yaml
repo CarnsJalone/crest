@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../../schema/break.schema.json
+# The same id as a built-in break: this file replaces it. Delete the file and the built-in returns.
+id: cold-water
+name: Splash cold water on your face
+description: Thirty seconds at the sink is enough to reset.
+icon: droplet
+minutes: 1

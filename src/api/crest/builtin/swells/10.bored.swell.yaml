@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../../../../schema/swell.schema.json
+id: bored
+name: Bored and restless
+description: Nothing to do, and the urge is filling the gap.
+icon: cloud
+breaks:
+  - id: short-walk
+  - id: call-a-friend
+  - id: tidy-one-thing
+  - id: hunger-check

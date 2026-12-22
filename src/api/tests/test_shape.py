@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from crest.config.builtin import load_builtin
 from crest.config.directions import Probe, build_directions
 from crest.config.validator import validate_dir
 from crest.main import create_app
@@ -17,11 +18,11 @@ from crest.settings import Settings
 
 V1 = "/api/v1"
 
-BREAK = {"id": "stretch", "name": "Stretch it out", "description": "Two slow minutes."}
+BREAK = {"id": "sway", "name": "Sway side to side", "description": "Two slow minutes."}
 SWELL = {
     "id": "restless",
     "name": "Restless legs",
-    "breaks": [{"id": "stretch"}, {"id": "short-walk"}],  # one made here, one from the files
+    "breaks": [{"id": "sway"}, {"id": "short-walk"}],  # one made here, one from the files
 }
 
 
@@ -62,12 +63,16 @@ def ids(c: TestClient, key: str) -> list[str]:
 # ---- reading ---------------------------------------------------------------------------------
 
 
-def test_overview_in_files_mode_marks_everything_as_from_the_files(client: TestClient) -> None:
+def test_overview_in_files_mode_marks_files_and_what_ships_with_crest(client: TestClient) -> None:
     body = client.get(f"{V1}/shape").json()
     assert body["mode"] == "files" and body["writable"] is True
     items = [i for k in ("swells", "breaks", "principles") for i in body["items"][k]]
-    assert items and {i["origin"] for i in items} == {"file"}
+    assert {i["origin"] for i in items} == {"file", "builtin"}
+    by_id = {i["id"]: i["origin"] for i in body["items"]["swells"]}
+    assert by_id["bored"] == "file"  # a file with a built-in's id replaces it
+    assert by_id["riding-high"] == "builtin"
     assert body["items"]["crest"]["origin"] == "file"
+    assert list(by_id)[:4] == ["bored", "late-night", "stressed", "caught-off-guard"]  # files first
 
 
 # ---- writing ---------------------------------------------------------------------------------
@@ -81,8 +86,10 @@ def test_made_items_are_live_at_once_and_can_use_file_items(client: TestClient) 
     swells = {s["id"] for s in client.get(f"{V1}/swells").json()["swells"]}
     assert "restless" in swells  # the normal flow sees it immediately
     detail = client.get(f"{V1}/swells/restless").json()
-    assert [b["id"] for b in detail["breaks"]] == ["stretch", "short-walk"]
-    assert ids(client, "swells")[-1] == "restless"  # after the file swells
+    assert [b["id"] for b in detail["breaks"]] == ["sway", "short-walk"]
+    order = ids(client, "swells")
+    assert order[4] == "restless"  # after the file swells, before the built-in ones
+    assert order[5:] == ["lonely", "worn-out", "riding-high"]
 
 
 def test_it_cannot_change_what_comes_from_the_files(client: TestClient) -> None:
@@ -113,13 +120,13 @@ def test_problems_come_back_per_item_and_field_and_nothing_is_saved(client: Test
 
 def test_update_keeps_the_id_and_changes_the_rest(client: TestClient) -> None:
     post(client, "break", BREAK)
-    ok = client.put(f"{V1}/shape/break/stretch", json={**BREAK, "name": "Gentle stretch"})
-    assert ok.status_code == 200 and ok.json()["data"]["name"] == "Gentle stretch"
+    ok = client.put(f"{V1}/shape/break/sway", json={**BREAK, "name": "Gentle sway"})
+    assert ok.status_code == 200 and ok.json()["data"]["name"] == "Gentle sway"
     saved = next(
-        i for i in client.get(f"{V1}/shape").json()["items"]["breaks"] if i["id"] == "stretch"
+        i for i in client.get(f"{V1}/shape").json()["items"]["breaks"] if i["id"] == "sway"
     )
-    assert saved["data"]["name"] == "Gentle stretch"
-    renamed = client.put(f"{V1}/shape/break/stretch", json={**BREAK, "id": "other"})
+    assert saved["data"]["name"] == "Gentle sway"
+    renamed = client.put(f"{V1}/shape/break/sway", json={**BREAK, "id": "other"})
     assert renamed.status_code == 422
     assert (
         client.put(f"{V1}/shape/break/missing", json={**BREAK, "id": "missing"}).status_code == 404
@@ -129,12 +136,12 @@ def test_update_keeps_the_id_and_changes_the_rest(client: TestClient) -> None:
 def test_delete_is_refused_while_something_uses_it(client: TestClient) -> None:
     post(client, "break", BREAK)
     post(client, "swell", SWELL)
-    refused = client.delete(f"{V1}/shape/break/stretch")
+    refused = client.delete(f"{V1}/shape/break/sway")
     assert refused.status_code == 409 and refused.json()["code"] == "in_use"
     assert refused.json()["referrers"] == ["swell:restless"]
 
     assert client.delete(f"{V1}/shape/swell/restless").status_code == 204
-    assert client.delete(f"{V1}/shape/break/stretch").status_code == 204
+    assert client.delete(f"{V1}/shape/break/sway").status_code == 204
     assert "restless" not in {s["id"] for s in client.get(f"{V1}/swells").json()["swells"]}
 
 
@@ -142,19 +149,20 @@ def test_deleting_archives_it_so_history_still_resolves(
     client: TestClient, files_settings: Settings
 ) -> None:
     post(client, "break", BREAK)
-    client.delete(f"{V1}/shape/break/stretch")
+    client.delete(f"{V1}/shape/break/sway")
     with client.app.state.session_factory() as db:  # type: ignore[attr-defined]
-        row = db.get(Break, "stretch")
+        row = db.get(Break, "sway")
         assert row is not None and row.archived_at is not None
 
 
 def test_reorder_only_moves_what_you_made(client: TestClient) -> None:
     post(client, "break", BREAK)
     post(client, "break", {"id": "hum", "name": "Hum a tune"})
-    assert ids(client, "breaks")[-2:] == ["stretch", "hum"]
-    ok = client.post(f"{V1}/shape/break/order", json={"ids": ["hum", "stretch"]})
+    mine = lambda: [i for i in ids(client, "breaks") if i in ("sway", "hum")]  # noqa: E731
+    assert mine() == ["sway", "hum"]
+    ok = client.post(f"{V1}/shape/break/order", json={"ids": ["hum", "sway"]})
     assert ok.status_code == 204
-    assert ids(client, "breaks")[-2:] == ["hum", "stretch"]
+    assert mine() == ["hum", "sway"]
     short = client.post(f"{V1}/shape/break/order", json={"ids": ["hum"]})
     assert short.status_code == 422
 
@@ -181,13 +189,13 @@ def test_the_config_dir_is_never_written(client: TestClient, config_dir: Path) -
 
 def test_preview_shows_the_yaml_and_saves_nothing(client: TestClient) -> None:
     res = client.post(f"{V1}/shape/preview", json={"kind": "break", "data": BREAK}).json()
-    assert res["path"].startswith("breaks/") and res["path"].endswith(".stretch.break.yaml")
+    assert res["path"].startswith("breaks/") and res["path"].endswith(".sway.break.yaml")
     assert (
-        "id: stretch" in res["yaml"]
+        "id: sway" in res["yaml"]
         and "$schema=" in res["yaml"]
         and not [i for i in res["issues"] if i["severity"] == "error"]
     )
-    assert "stretch" not in ids(client, "breaks")
+    assert "sway" not in ids(client, "breaks")
 
     bad = client.post(
         f"{V1}/shape/preview", json={"kind": "swell", "data": {**SWELL, "breaks": [{"id": "x"}]}}
@@ -209,13 +217,35 @@ def test_export_round_trips_through_the_validator(client: TestClient, tmp_path: 
     for f in body["files"]:
         (out / f["path"]).parent.mkdir(parents=True, exist_ok=True)
         (out / f["path"]).write_text(f["yaml"])
-    exported = validate_dir(out)
+    exported = validate_dir(out, load_builtin())
     names = {p.name for p in out.rglob("*.yaml")}
     assert any(n.endswith(".restless.swell.yaml") for n in names)
     assert [s.id for s in exported.bundle.swells][-1] == "restless"
-    assert [b.id for b in exported.bundle.breaks][-1] == "stretch"
+    assert [b.id for b in exported.bundle.breaks][-1] == "sway"
     # and the numbering is 10, 20, 30 ... in order
     assert sorted(p.name[:2] for p in (out / "swells").iterdir()) == ["10", "20", "30", "40", "50"]
+
+
+def test_export_leaves_out_what_ships_with_crest(client: TestClient) -> None:
+    files = {f["path"] for f in client.get(f"{V1}/shape/export").json()["files"]}
+    assert any(p.endswith(".bored.swell.yaml") for p in files)  # a file override is exported
+    assert not any(p.endswith(".riding-high.swell.yaml") for p in files)
+    assert not any(p.endswith(".surf-the-urge.break.yaml") for p in files)
+
+
+def test_built_in_items_are_read_only_and_their_ids_are_taken(client: TestClient) -> None:
+    item = next(
+        i for i in client.get(f"{V1}/shape").json()["items"]["swells"] if i["id"] == "lonely"
+    )
+    assert item["origin"] == "builtin"
+    put = client.put(f"{V1}/shape/swell/lonely", json=item["data"])
+    assert put.status_code == 409 and put.json()["code"] == "read_only"
+    assert "built into crest" in put.json()["detail"]
+    gone = client.delete(f"{V1}/shape/swell/lonely")
+    assert gone.status_code == 409 and gone.json()["code"] == "read_only"
+    clash = post(client, "swell", {**item["data"]})
+    assert clash.status_code == 409 and clash.json()["code"] == "conflict"
+    assert "built-in" in clash.json()["detail"]
 
 
 def test_zip_download(client: TestClient) -> None:
@@ -232,13 +262,12 @@ def test_zip_download(client: TestClient) -> None:
 def test_app_mode_starts_empty_and_is_built_from_nothing(app_client: TestClient) -> None:
     body = app_client.get(f"{V1}/shape").json()
     assert body["mode"] == "app" and body["items"]["crest"]["origin"] == "app"
-    assert body["items"]["swells"] == []
+    # Nothing of your own yet: what ships with crest is all there is.
+    assert {i["origin"] for i in body["items"]["swells"]} == {"builtin"}
 
-    assert post(app_client, "swell", SWELL).status_code == 422  # no such breaks yet
-    assert (
-        post(app_client, "break", {**BREAK, "id": "short-walk", "name": "Walk"}).status_code == 201
-    )
-    assert post(app_client, "swell", {**SWELL, "breaks": [{"id": "short-walk"}]}).status_code == 201
+    assert post(app_client, "swell", SWELL).status_code == 422  # no such break yet
+    assert post(app_client, "break", BREAK).status_code == 201
+    assert post(app_client, "swell", SWELL).status_code == 201  # and it can use a built-in break
     saved = app_client.put(
         f"{V1}/shape/crest/crest",
         json={
@@ -257,13 +286,11 @@ def test_a_file_that_ships_an_app_item_wins_on_the_next_start(
 ) -> None:
     with client_for(files_settings) as c:
         post(c, "break", BREAK)
-    (config_dir / "breaks" / "90.stretch.break.yaml").write_text(
-        "id: stretch\nname: Stretch (from the file)\n"
+    (config_dir / "breaks" / "90.sway.break.yaml").write_text(
+        "id: sway\nname: Stretch (from the file)\n"
     )
     with client_for(files_settings) as c:
-        item = next(
-            i for i in c.get(f"{V1}/shape").json()["items"]["breaks"] if i["id"] == "stretch"
-        )
+        item = next(i for i in c.get(f"{V1}/shape").json()["items"]["breaks"] if i["id"] == "sway")
         assert item["origin"] == "file" and item["data"]["name"] == "Stretch (from the file)"
         with c.app.state.session_factory() as db:  # type: ignore[attr-defined]
             assert db.scalars(select(ConfigItem)).all() == []

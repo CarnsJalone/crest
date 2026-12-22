@@ -20,6 +20,7 @@ import { LockBadgeComponent } from '../../shared/ui/lock-badge/lock-badge.compon
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
 import { SheetComponent } from '../../shared/ui/sheet/sheet.component';
 import { splitStep } from './directions';
+import { isReadOnly, lockText } from './origin';
 import { ShapeStore } from './shape.store';
 
 interface Section {
@@ -45,7 +46,7 @@ const SECTIONS: readonly Section[] = [
   {
     kind: 'break',
     title: 'Breaks',
-    blurb: 'One thing that helps.',
+    blurb: 'What a wave breaks on. One thing that helps.',
     add: 'Add a break',
     sub: (i) => (listLen(i, 'principles') ? count(listLen(i, 'principles'), 'principle') : ''),
   },
@@ -86,12 +87,13 @@ const SECTIONS: readonly Section[] = [
             It is using the example files that come with it.
           }
           What you save here lives only in this app's database until you bring it ashore: download
-          it, add it to your files and restart. Items from your files are locked.
+          it, add it to your files and restart. Items from your files, and the ones built into
+          crest, are locked.
         </p>
       } @else {
         <p class="rounded-2xl bg-primary-soft p-4 text-on-primary-soft">
-          There are no config files, so everything here is made in the app. Download it any time to
-          keep it in files.
+          There are no config files, so what you make here is kept in the app, next to the items
+          built into crest. Download it any time to keep it in files.
         </p>
       }
       @if (saved(); as s) {
@@ -147,7 +149,7 @@ const SECTIONS: readonly Section[] = [
               <li
                 class="flex items-center gap-1 rounded-2xl border"
                 [class]="
-                  (i.origin === 'file'
+                  (readOnly(i)
                     ? 'border-dashed border-line-strong bg-raised'
                     : 'border-line bg-surface') +
                   (saved() === name(i) ? ' ring-2 ring-primary' : '')
@@ -164,15 +166,13 @@ const SECTIONS: readonly Section[] = [
                   </span>
                   <span class="flex min-w-0 flex-col gap-0.5">
                     <span class="font-semibold wrap-break-word">{{ name(i) }}</span>
-                    @if (i.origin === 'file') {
-                      <crest-lock-badge />
+                    @if (readOnly(i)) {
+                      <crest-lock-badge [text]="lockText(i)" />
                     }
                     @if (s.sub(i)) {
-                      <span
-                        class="text-sm"
-                        [class]="i.origin === 'file' ? 'text-ink' : 'text-muted'"
-                        >{{ s.sub(i) }}</span
-                      >
+                      <span class="text-sm" [class]="readOnly(i) ? 'text-ink' : 'text-muted'">{{
+                        s.sub(i)
+                      }}</span>
                     }
                   </span>
                 </a>
@@ -243,6 +243,8 @@ const SECTIONS: readonly Section[] = [
     </crest-sheet>`,
 })
 export class ShapePage {
+  protected readonly readOnly = isReadOnly;
+  protected readonly lockText = lockText;
   protected readonly store = inject(ShapeStore);
   private readonly api = inject(ShapeApi);
   protected readonly overview = this.store.overview;

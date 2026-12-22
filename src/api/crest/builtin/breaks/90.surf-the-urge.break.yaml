@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=../../../../schema/break.schema.json
+id: surf-the-urge
+name: Surf the urge
+description: Stay with the wave and watch it rise, crest and fall, without acting on it.
+icon: waves
+type: guided-instructions
+minutes: 3
+start_label: Paddle out
+steps:
+  - text: Notice where you feel the urge in your body.
+    seconds: 15
+  - text: Give it a size from 1 to 10, without judging it.
+    seconds: 10
+  - text: Breathe slowly into that spot.
+    seconds: 30
+  - text: Watch it rise, crest and start to fall.
+    seconds: 60
+  - text: Notice it is a little smaller than when you started.
+    seconds: 15
+principles:
+  - id: curious-not-critical
+  - id: just-this-wave

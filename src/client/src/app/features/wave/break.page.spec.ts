@@ -90,6 +90,7 @@ describe('break page', () => {
     await settle();
     await f.whenStable();
     expect(text(f)).not.toContain('Try another');
+    expect(text(f)).toContain('Time left');
     expect(text(f)).toMatch(/[12]:\d\d/);
     expect(byLabel(f, 'Head out')).toBeUndefined();
     byLabel(f, '+5 min')!.click();

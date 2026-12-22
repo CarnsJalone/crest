@@ -62,7 +62,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "One thing that helps a rising wave.\n\n`type` decides how it is done: `guided-instructions` (the default; optional `steps`),\n`background-task` (go do it away from the screen) or `game` (not available yet). Every break\nis started, timed (`minutes`) and ended with a Done button; the labels are configurable.",
+  "description": "Something solid for a rising wave to break on: one thing that helps.\n\n`type` decides how it is done: `guided-instructions` (the default; optional `steps`),\n`background-task` (go do it away from the screen) or `game` (not available yet). Every break\nis started, timed (`minutes`) and ended with a Done button; the labels are configurable.",
   "properties": {
     "id": {
       "description": "Stable id (lowercase-kebab). It is the analytics key: renaming = a new item.",

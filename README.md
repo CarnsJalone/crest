@@ -7,7 +7,7 @@ Get over the crest of a craving, and track every wave. Design: [PLAN.md](PLAN.md
 | Milestone | State |
 |---|---|
 | M0 skeleton (settings, app factory, `/health` `/ready` `/metrics`, Dockerfile, lint/type/test) | done |
-| M1 data layer (SQLAlchemy models, Alembic baseline, SQLite pragmas) | done |
+| M1 data layer (SQLAlchemy models, one Alembic baseline, SQLite pragmas) | done |
 | M2 config (Pydantic models → `schema/*.schema.json`, validator, sync, `crest` CLI, example config) | done; reshaped into swells / breaks / principles (below) |
 | M3 repositories, services + API v1 (`/api/v1`, OpenAPI at `/api/docs`) | done |
 | M4 design system (tokens, shared components, gallery at `/dev/components`, dev only) | done |
@@ -72,7 +72,8 @@ uv run pytest tests/e2e --matrix
 What guides the app is a folder of small YAML files, not one big file. Three kinds of thing:
 
 - a **swell** is what is making the wave rise ("bored and restless", "late and can't switch off");
-- a **break** is one thing that helps ("take a short walk", "splash cold water on your face");
+- a **break** is what a wave breaks on, like a reef or a jetty: one thing that helps ("take a short
+  walk", "splash cold water on your face");
 - a **principle** is an idea to keep in mind along the way ("urges pass").
 
 You see the swells; each swell offers some breaks; each break can carry principles. A break can be
@@ -87,9 +88,11 @@ config/                      # CREST_CONFIG_DIR (default: config/). Personal: ne
   principles/  10.urges-pass.principle.yaml
 ```
 
-A complete, generic example lives in [src/api/examples/config/](src/api/examples/config). Copy it to
-`src/api/config/` and rewrite the words. If `config/` has no `crest.yaml`, dev and test fall back to the
-example; prod (`CREST_ENV=prod`) refuses to start instead.
+A small example lives in [src/api/examples/config/](src/api/examples/config): a swell of its own
+that lists built-in breaks, and a file that replaces a built-in break. Copy it to `src/api/config/`
+and rewrite the words. If `config/` has no `crest.yaml`, dev and test fall back to the example; with
+`CREST_ENV=prod` the app runs on the built-ins plus what you make in Shape (or refuses to start when
+`CREST_CONFIG_MODE=files`).
 
 **Files.** `[N.]name.<kind>.yaml` inside the matching folder. The optional number sets display order
 (lowest first; unnumbered files come after, by name). The `id` *inside* the file is the real key;
@@ -161,6 +164,16 @@ description: A new place or a new rhythm interrupts the loop.
 scope: break                # break (default) = only with breaks that list it
                             # global = also behind "Remember why" on every swell and break page
 ```
+
+**Built-in items**
+
+Every install ships with a set of swells, breaks and principles (`src/api/crest/builtin/`, see its
+README), so crest is useful with no config files at all. They sit underneath your own:
+
+- your files come first, then what you make in Shape, then the built-ins;
+- a file with the same `id` as a built-in **replaces** it; remove the file and the built-in returns;
+- you can't make an item in Shape with a built-in's `id`, and built-ins are read-only;
+- export leaves out built-ins that nothing replaces (they ship with crest).
 
 **Checking and tooling**
 

@@ -11,7 +11,10 @@ from crest.models.enums.break_type import BreakType
 
 
 class Break(Base):
-    """One thing that helps a rising wave. Table is `brk`: `break` is an SQL reserved word."""
+    """Something solid for a rising wave to break on: one thing that helps.
+
+    Table is `brk`: `break` is an SQL reserved word.
+    """
 
     __tablename__ = "brk"
 

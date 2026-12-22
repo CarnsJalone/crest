@@ -84,6 +84,7 @@ const PRINCIPLES: Principle[] = [
         [(checked)]="on"
       />
       <crest-lock-badge />
+      <crest-lock-badge text="Built into crest" />
       <crest-icon-picker [icons]="pickable" [(value)]="icon" />
       <crest-ordered-picker
         label="Breaks"

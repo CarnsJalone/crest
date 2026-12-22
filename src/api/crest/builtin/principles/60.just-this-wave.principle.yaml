@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../../../../schema/principle.schema.json
+id: just-this-wave
+name: Only this wave
+description: You do not have to decide forever. Only for the next few minutes.

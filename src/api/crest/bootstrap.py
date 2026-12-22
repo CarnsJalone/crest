@@ -7,12 +7,14 @@ from pathlib import Path
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from crest.config.builtin import load_builtin
 from crest.config.effective import AppItem, Mode, merge
 from crest.config.sync import SyncResult, sync_config
 from crest.config.validator import (
     ConfigBundle,
     ConfigIssue,
     ConfigValidationError,
+    ItemSet,
     LoadedConfig,
     validate_dir,
 )
@@ -37,6 +39,7 @@ class ShapeContext:
     config_dir: Path  # the configured directory (where files belong), loaded or not
     active_dir: Path | None  # the directory actually loaded (the example in dev), if any
     file_bundle: ConfigBundle | None
+    builtin: ItemSet
     writes_enabled: bool
 
     @property
@@ -85,16 +88,21 @@ def _app_items(session: Session) -> list[AppItem]:
     return [AppItem(r.kind, r.id, r.position, r.data) for r in rows]
 
 
-def _adopt(session: Session, file_bundle: ConfigBundle) -> None:
-    """An item that now exists in the files was shipped: the file wins, the app copy goes."""
+def _adopt(session: Session, file_bundle: ConfigBundle | None, builtin: ItemSet) -> None:
+    """An item that now exists in the files or ships with crest is taken: the app copy goes."""
     file_ids = {
-        "swell": {s.id for s in file_bundle.swells},
-        "break": {b.id for b in file_bundle.breaks},
-        "principle": {p.id for p in file_bundle.principles},
+        "swell": {s.id for s in builtin.swells},
+        "break": {b.id for b in builtin.breaks},
+        "principle": {p.id for p in builtin.principles},
     }
+    if file_bundle is not None:
+        file_ids["swell"] |= {s.id for s in file_bundle.swells}
+        file_ids["break"] |= {b.id for b in file_bundle.breaks}
+        file_ids["principle"] |= {p.id for p in file_bundle.principles}
     for row in session.scalars(select(ConfigItem)).all():
-        if row.kind == "crest" or row.id in file_ids.get(row.kind, set()):
-            log.info("adopted app item %s/%s from the config files", row.kind, row.id)
+        files_own_crest = row.kind == "crest" and file_bundle is not None
+        if files_own_crest or row.id in file_ids.get(row.kind, set()):
+            log.info("adopted app item %s/%s from the config files or built-ins", row.kind, row.id)
             session.delete(row)
     session.flush()
 
@@ -103,24 +111,24 @@ def boot(settings: Settings, engine: Engine, factory: sessionmaker[Session]) -> 
     """Raises ConfigValidationError / ConfigNotFound; callers decide how to fail."""
     upgrade_to_head(engine)
     mode, path = resolve_mode(settings)
+    builtin = load_builtin()
     file_bundle: ConfigBundle | None = None
     loaded: LoadedConfig | None = None
     warnings: list[ConfigIssue] = []
     if path is not None:
-        loaded = validate_dir(path)
+        loaded = validate_dir(path, builtin)
         file_bundle, warnings = loaded.bundle, loaded.warnings
     with session_scope(factory) as session:
-        if file_bundle is not None:
-            _adopt(session, file_bundle)
+        _adopt(session, file_bundle, builtin)
         app = _app_items(session)
-        if loaded is not None and not app:
-            effective, source = loaded, ConfigSource.FILE  # nothing merged: exactly the files
+        merged = merge(file_bundle, app, require_swell=True, builtin=builtin)
+        if merged.bundle is None or merged.errors:
+            raise ConfigValidationError(merged.errors)
+        effective = LoadedConfig(merged.bundle, merged.bundle.canonical_sha256(), warnings)
+        if app:
+            source = ConfigSource.EDITOR_EXPORT
         else:
-            merged = merge(file_bundle, app, require_swell=mode == "files")
-            if merged.bundle is None or merged.errors:
-                raise ConfigValidationError(merged.errors)
-            effective = LoadedConfig(merged.bundle, merged.bundle.canonical_sha256(), warnings)
-            source = ConfigSource.EDITOR_EXPORT if app else ConfigSource.FILE
+            source = ConfigSource.FILE if file_bundle is not None else ConfigSource.BUILTIN
         for warning in effective.warnings:
             log.warning("config %s", warning)
         result = sync_config(session, effective, source)
@@ -137,6 +145,7 @@ def boot(settings: Settings, engine: Engine, factory: sessionmaker[Session]) -> 
         config_dir=settings.config_dir,
         active_dir=path,
         file_bundle=file_bundle,
+        builtin=builtin,
         writes_enabled=settings.editor_writes,
     )
     return BootResult(config_dir=path, sync=result, shape=shape)
