@@ -508,7 +508,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/sessions/{session_id}/continue": {
+    "/api/v1/sessions/{session_id}/still-riding": {
         parameters: {
             query?: never;
             header?: never;
@@ -518,10 +518,12 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Continue Wave
-         * @description "I'm still riding": this wave counts as ridden and a new, linked one begins.
+         * Still Riding
+         * @description "I'm still riding": the wave stays open; pick another break.
+         *
+         *     The rating belongs to the break just finished.
          */
-        post: operations["continue_wave_api_v1_sessions__session_id__continue_post"];
+        post: operations["still_riding_api_v1_sessions__session_id__still_riding_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -941,14 +943,23 @@ export interface components {
             done_label: string;
         };
         /**
+         * BreakResult
+         * @enum {string}
+         */
+        BreakResult: "done" | "skipped" | "stopped";
+        /**
          * BreakRunOut
-         * @description A break that was started. While it is unfinished it locks the wave.
+         * @description A break that was started on a wave. While it is unfinished it locks the wave.
          */
         BreakRunOut: {
             /** Id */
             id: string;
             /** Break Id */
             break_id: string;
+            /** Swell Id */
+            swell_id: string;
+            /** Position */
+            position: number;
             /**
              * Started At
              * Format: date-time
@@ -961,6 +972,11 @@ export interface components {
             ends_at: string;
             /** Extended Minutes */
             extended_minutes: number;
+            /** Finished At */
+            finished_at?: string | null;
+            result?: components["schemas"]["BreakResult"] | null;
+            /** Intensity After */
+            intensity_after?: number | null;
             /** Check Back Id */
             check_back_id: string | null;
         };
@@ -1007,14 +1023,6 @@ export interface components {
          * @enum {string}
          */
         CheckBackReason: "break_timer" | "wave_open";
-        /**
-         * ContinueIn
-         * @description "I'm still riding": how strong the wave is now, if it was rated.
-         */
-        ContinueIn: {
-            /** Intensity End */
-            intensity_end?: number | null;
-        };
         /** CrestOut */
         CrestOut: {
             /** N */
@@ -1444,8 +1452,8 @@ export interface components {
             config_version_id: number;
             /** Is Test */
             is_test: boolean;
-            /** Continued From Id */
-            continued_from_id?: string | null;
+            /** Break Runs */
+            break_runs?: components["schemas"]["BreakRunOut"][];
             active_break?: components["schemas"]["BreakRunOut"] | null;
         };
         /**
@@ -1568,6 +1576,14 @@ export interface components {
             text: string;
             /** Seconds */
             seconds?: number | null;
+        };
+        /**
+         * StillRidingIn
+         * @description "I'm still riding": how strong the wave is now, after the latest break, if it was rated.
+         */
+        StillRidingIn: {
+            /** Intensity */
+            intensity?: number | null;
         };
         /** SummaryOut */
         SummaryOut: {
@@ -2608,7 +2624,7 @@ export interface operations {
             };
         };
     };
-    continue_wave_api_v1_sessions__session_id__continue_post: {
+    still_riding_api_v1_sessions__session_id__still_riding_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -2619,12 +2635,12 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["ContinueIn"] | null;
+                "application/json": components["schemas"]["StillRidingIn"] | null;
             };
         };
         responses: {
             /** @description Successful Response */
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

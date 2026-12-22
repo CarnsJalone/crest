@@ -60,6 +60,13 @@ Checks (all must pass before a milestone is done):
 uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest
 ```
 
+By default each e2e test that loops over devices and themes runs once, on the first device and theme
+it lists. At a milestone, run the full device x theme matrix by hand (it takes several minutes):
+
+```bash
+uv run pytest tests/e2e --matrix
+```
+
 ## The config
 
 What guides the app is a folder of small YAML files, not one big file. Three kinds of thing:
@@ -126,7 +133,8 @@ Every break is started (the start button locks you into it), timed, and ended wi
 `minutes`, `start_label` and `done_label` work on every type. The start and done texts default to
 what the type says (guided: Start / Done; background task: Start / I'm back). While it runs you can
 add +1, +3, +5 or +10 minutes. After Done you re-rate the wave and pick one of three endings: I rode
-it out, I'm still riding (this wave counts as ridden and a new, linked one opens), or I slipped.
+it out, I'm still riding (the wave stays open and you pick another break; a wave keeps its breaks in
+order, each with its own re-rating), or I slipped. Only "I rode it out" counts a wave as ridden.
 `break_minutes` in `crest.yaml` (Settings › General in the app) is the default timer.
 
 A break's `type` decides how it is done:
@@ -169,7 +177,7 @@ scope: break                # break (default) = only with breaks that list it
 - Over HTTP: `GET /api/v1/swells`, `/swells/{id}`, `/swells/{id}/random`, `/breaks/{id}`,
   `/principles?scope=global`, `POST /api/v1/sessions/{id}/breaks/{break}/start` (answers with the run and its
   `ends_at`; 409 `break_active` if one is running), `.../breaks/active/extend`, `.../breaks/active/finish`,
-  `POST /api/v1/sessions/{id}/continue` ("I'm still riding"), and `POST /api/v1/config/validate` to check a config
+  `POST /api/v1/sessions/{id}/still-riding` ("I'm still riding": same wave, the rating goes on the break just finished), and `POST /api/v1/config/validate` to check a config
   without saving it. Check-back routes are in [Notifications](docs/notifications.md#api).
 
 ### Notifications

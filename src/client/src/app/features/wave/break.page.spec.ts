@@ -26,6 +26,8 @@ const detail = (type: BreakDetail['chosen']['type'], steps = false): BreakDetail
 const run = (endsInMs: number): BreakRun => ({
   id: 'r1',
   break_id: 'walk',
+  swell_id: 'bored',
+  position: 1,
   started_at: new Date(Date.now() - 1000).toISOString(),
   ends_at: new Date(Date.now() + endsInMs).toISOString(),
   extended_minutes: 0,

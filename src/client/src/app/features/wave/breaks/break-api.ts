@@ -25,10 +25,10 @@ export class BreakApi {
     return this.http.post<void>(`${V1}/sessions/${sid}/breaks/active/finish`, { result: 'done' });
   }
 
-  /** "I'm still riding": close this wave as ridden and open a linked one. */
-  continueWave(sid: string, intensityEnd: number | null): Observable<Session> {
-    return this.http.post<Session>(`${V1}/sessions/${sid}/continue`, {
-      ...(intensityEnd !== null && { intensity_end: intensityEnd }),
+  /** "I'm still riding": the wave stays open; the rating belongs to the break just finished. */
+  stillRiding(sid: string, intensity: number | null): Observable<Session> {
+    return this.http.post<Session>(`${V1}/sessions/${sid}/still-riding`, {
+      ...(intensity !== null && { intensity }),
     });
   }
 

@@ -19,6 +19,12 @@ import { IconComponent } from '../icon/icon.component';
     }
     <span class="flex min-w-0 flex-1 flex-col gap-1">
       <span class="text-lg leading-snug font-semibold wrap-break-word">{{ heading() }}</span>
+      @if (tag()) {
+        <span
+          class="w-fit rounded-full bg-primary-soft px-2.5 py-0.5 text-sm font-medium text-on-primary-soft"
+          >{{ tag() }}</span
+        >
+      }
       @if (detail()) {
         <span class="text-muted">{{ detail() }}</span>
       }
@@ -29,4 +35,6 @@ export class OptionCardComponent {
   readonly heading = input.required<string>();
   readonly detail = input('');
   readonly icon = input('');
+  /** A small pill under the heading, e.g. "Tried this wave". */
+  readonly tag = input('');
 }

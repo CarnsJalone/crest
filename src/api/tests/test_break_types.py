@@ -110,7 +110,7 @@ def test_payload_validation_reports_type_errors_with_pointers() -> None:
 def test_sync_stores_type_and_settings(db: Session) -> None:
     walk = db.get(Break, "short-walk")
     assert walk is not None and walk.type is BreakType.BACKGROUND_TASK and walk.minutes == 3
-    assert walk.done_label is None
+    assert (walk.start_label, walk.done_label) == ("Head out", "I'm back")
     box = db.get(Break, "box-breathing")
     assert box is not None and next(s["text"] for s in box.steps).startswith("Breathe in")
     plain = db.get(Break, "cold-water")

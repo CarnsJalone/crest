@@ -119,6 +119,13 @@ const PRINCIPLES: Principle[] = [
       ></button>
       <button
         crest-option-card
+        heading="Take a short walk"
+        detail="Step outside for a few minutes."
+        icon="footprints"
+        tag="Tried this wave"
+      ></button>
+      <button
+        crest-option-card
         heading="A very long title that has to wrap onto several lines instead of being cut off at the edge"
       ></button>
     </section>

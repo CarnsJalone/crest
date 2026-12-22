@@ -2,10 +2,10 @@
 
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, String, text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from crest.models.base import Base, UTCDateTime, new_uuid, str_enum
+from crest.models.base import INTENSITY_CHECK, Base, UTCDateTime, new_uuid, str_enum
 from crest.models.enums.break_result import BreakResult
 
 
@@ -13,6 +13,9 @@ class BreakRun(Base):
     __tablename__ = "break_run"
     __table_args__ = (
         CheckConstraint("ends_at >= started_at", name="ends_after_start"),
+        CheckConstraint("position >= 1", name="position_positive"),
+        CheckConstraint(f"intensity_after {INTENSITY_CHECK}", name="intensity_after_range"),
+        UniqueConstraint("session_id", "position", name="uq_break_run_position"),
         CheckConstraint("(finished_at IS NULL) = (result IS NULL)", name="finished_has_result"),
         # One unfinished run per wave.
         Index(
@@ -28,8 +31,14 @@ class BreakRun(Base):
         ForeignKey("session.id", ondelete="CASCADE"), index=True
     )
     break_id: Mapped[str] = mapped_column(ForeignKey("brk.id"), index=True)
+    # The wave's breaks in the order they were started (1, 2, 3, ...).
+    position: Mapped[int] = mapped_column(Integer)
+    # The swell the wave had when this break started (a wave may change swell between breaks).
+    swell_id: Mapped[str] = mapped_column(ForeignKey("swell.id"), index=True)
     started_at: Mapped[datetime] = mapped_column(UTCDateTime)
     ends_at: Mapped[datetime] = mapped_column(UTCDateTime)  # moves on extend
     extended_minutes: Mapped[int] = mapped_column(Integer, default=0)  # total added
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     result: Mapped[BreakResult | None] = mapped_column(str_enum(BreakResult, "break_result"))
+    # The re-rating after this break ("How's the wave now?").
+    intensity_after: Mapped[int | None] = mapped_column(Integer)

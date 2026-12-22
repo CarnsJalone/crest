@@ -133,13 +133,14 @@ export class WaveStore {
     await this.router.navigate(['/s', this.sid, 'close']);
   }
 
-  /** "I'm still riding": this wave counts as ridden; carry on in a new one. */
-  async stillRiding(intensityEnd: number | null): Promise<void> {
-    const next = await this.act('close', () =>
-      firstValueFrom(this.breakApi.continueWave(this.sid, intensityEnd)),
+  /** "I'm still riding": the wave stays open; go pick another break for the same swell. */
+  async stillRiding(intensity: number | null): Promise<void> {
+    const session = await this.act('close', () =>
+      firstValueFrom(this.breakApi.stillRiding(this.sid, intensity)),
     );
-    if (!next) return;
-    await this.router.navigate(['/s', next.id]);
+    if (!session) return;
+    this.session.set(session);
+    await this.router.navigate(['/s', this.sid, 'w']);
   }
 
   /** "I slipped" from the close page: keep the rating they gave, then go to the slip screens. */

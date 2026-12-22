@@ -26,7 +26,7 @@ EXPECTED_PATHS = {
     "/sessions/{session_id}/breaks/{break_id}/start",
     "/sessions/{session_id}/breaks/active/extend",
     "/sessions/{session_id}/breaks/active/finish",
-    "/sessions/{session_id}/continue",
+    "/sessions/{session_id}/still-riding",
     "/sessions/{session_id}/slip",
     "/slips",
     "/check-backs/pending",

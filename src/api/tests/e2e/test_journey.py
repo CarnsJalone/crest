@@ -528,10 +528,8 @@ def test_open_wave_home_has_one_slip_link_and_a_sane_heading_order(
     assert page.get_by_role("link", name="I slipped").count() == 1
     order = page.evaluate("[...document.querySelectorAll('main h1, main h2')].map(e => e.tagName)")
     assert order[:2] == ["H1", "H2"], order
-    ctx.request.patch(  # tidy: close the wave so other tests start clean
-        f"{base_url}/api/v1/sessions/{ctx.request.get(f'{base_url}/api/v1/sessions/open').json()['session']['id']}",
-        data={"outcome": "abandoned"},
-    )
+    # Tidy: a check-in abandons the open wave, so other tests start clean.
+    ctx.request.post(f"{base_url}/api/v1/sessions", data={"entry": "ok_checkin"})
     ctx.close()
 
 
@@ -625,8 +623,7 @@ def test_make_a_swell_and_ride_it(browser: Any, base_url: str, shots: Path) -> N
     page.get_by_role("button", name="Restless legs").click()
     expect(page.get_by_role("heading", name="How strong is it right now?")).to_be_visible()
     api = f"{base_url}/api/v1"
-    open_id = ctx.request.get(f"{api}/sessions/open").json()["session"]["id"]
-    ctx.request.patch(f"{api}/sessions/{open_id}", data={"outcome": "abandoned"})
+    ctx.request.post(f"{api}/sessions", data={"entry": "ok_checkin"})  # abandons the open wave
 
     # It can't be deleted while a swell uses it; deleting the swell frees it.
     page.goto(base_url + "/settings/shape/break/stretch-it-out")
@@ -823,11 +820,30 @@ def test_the_break_flow_locks_extends_and_carries_on(
     expect(page.get_by_role("button", name="I slipped")).to_be_visible()
     page.get_by_role("button", name="I'm still riding").click()
 
-    expect(page.get_by_role("heading", name="What's stirring it up?")).to_be_visible()
-    new = ctx.request.get(f"{base_url}/api/v1/sessions/open").json()["session"]
-    assert new["continued_from_id"] and new["intensity_start"] == 4
-    old = ctx.request.get(f"{base_url}/api/v1/sessions/{new['continued_from_id']}").json()
-    assert old["outcome"] == "rode_it_out" and old["intensity_end"] == 4
+    # Same wave, same swell: straight back to its breaks, with the one just tried marked.
+    expect(page.get_by_text("Still riding. Pick one more thing to try:")).to_be_visible()
+    assert page.url.split("/s/")[1].split("/")[0] == wave_url.split("/s/")[1]
+    walk = page.get_by_role("link", name="Take a short walk")
+    expect(walk).to_contain_text("Tried this wave")
+    _check(page, shots, "flow", "still-riding-breaks")
+
+    # A second break on the same wave, then the wave ends.
+    walk.click()
+    page.get_by_role("button", name="Head out").click()
+    expect(page.get_by_text("Back in")).to_be_visible()
+    page.get_by_role("button", name="I'm back").click()
+    expect(page.get_by_role("heading", name="How's the wave now?")).to_be_visible()
+    page.locator("label.tap", has_text="2").first.click()
+    page.get_by_role("button", name="I rode it out").click()
+    page.wait_for_url("**/ridden")
+
+    sid = wave_url.split("/s/")[1]
+    done = ctx.request.get(f"{base_url}/api/v1/sessions/{sid}").json()
+    assert done["outcome"] == "rode_it_out" and done["intensity_end"] == 2
+    runs = done["break_runs"]
+    assert [r["position"] for r in runs] == [1, 2]
+    assert [r["intensity_after"] for r in runs] == [4, 2]
+    assert {r["swell_id"] for r in runs} == {done["swell_id"]}
     ctx.close()
 
 

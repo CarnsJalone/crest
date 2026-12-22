@@ -88,6 +88,8 @@ describe('wave guards', () => {
     const active_break = {
       id: 'r1',
       break_id: 'walk',
+      swell_id: 'bored',
+      position: 1,
       started_at: '2026-03-02T12:00:00Z',
       ends_at: '2026-03-02T12:03:00Z',
       extended_minutes: 0,

@@ -48,11 +48,19 @@ class BreakService:
         return BreakRunOut(
             id=run.id,
             break_id=run.break_id,
+            swell_id=run.swell_id,
+            position=run.position,
             started_at=run.started_at,
             ends_at=run.ends_at,
             extended_minutes=run.extended_minutes,
+            finished_at=run.finished_at,
+            result=run.result,
+            intensity_after=run.intensity_after,
             check_back_id=timers[-1].id if timers else None,
         )
+
+    def runs_out(self, session_id: str) -> list[BreakRunOut]:
+        return [self.run_out(r) for r in self.runs.runs(session_id)]
 
     def active_out(self, session_id: str) -> BreakRunOut | None:
         run = self.runs.active_run(session_id)
@@ -98,6 +106,8 @@ class BreakService:
         run = BreakRun(
             session_id=sess.id,
             break_id=brk.id,
+            position=self.runs.next_position(sess.id),
+            swell_id=require(sess.swell_id, "swell"),
             started_at=now,
             ends_at=now + timedelta(minutes=minutes),
             extended_minutes=0,
@@ -112,7 +122,7 @@ class BreakService:
             now,
             swell_id=sess.swell_id,
             break_id=brk.id,
-            payload={"ends_at": run.ends_at.isoformat()},
+            payload={"ends_at": run.ends_at.isoformat(), "position": run.position},
         )
         self._new_timer(sess, run, now)
         self.s.flush()
@@ -160,15 +170,26 @@ class BreakService:
         )
         return True
 
+    def after_finish(self, sess: UrgeSession, now: datetime) -> None:
+        """Make sure a wave whose break just ended still gets asked about (no commit)."""
+        if sess.is_test:
+            return
+        minutes = require(self.config_repo.profile(), "profile").check_back_minutes
+        self.check_backs.ask_later(
+            sess, CheckBackReason.WAVE_OPEN, now + timedelta(minutes=minutes), now
+        )
+
+    def rate_latest(self, sess: UrgeSession, value: int) -> None:
+        """Put the re-rating on the break that just finished, if there is one (no commit)."""
+        run = self.runs.latest_finished(sess.id)
+        if run is not None:
+            run.intensity_after = value
+
     def finish(self, session_id: str, data: BreakFinishIn) -> None:
         """Done: free the wave and make sure it still gets asked about (one commit)."""
         sess = open_session(self.repo, session_id)
         self._active(sess)
         now = self.now()
         self.close_run(sess, BreakResult(data.result), now)
-        if not sess.is_test:
-            minutes = require(self.config_repo.profile(), "profile").check_back_minutes
-            self.check_backs.ask_later(
-                sess, CheckBackReason.WAVE_OPEN, now + timedelta(minutes=minutes), now
-            )
+        self.after_finish(sess, now)
         self.s.commit()

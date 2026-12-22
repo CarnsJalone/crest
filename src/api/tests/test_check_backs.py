@@ -108,7 +108,8 @@ def test_closing_the_wave_resolves_them(sessions: SessionService, db: Session) -
     sessions.update(sid, SessionUpdate(outcome="rode_it_out"))  # type: ignore[arg-type]
     assert sessions.check_backs.pending() == []
     statuses = set(db.scalars(select(CheckBack.status)))
-    assert statuses == {CheckBackStatus.RESOLVED}
+    # Starting the break cancelled the wave's own check-back; closing resolved the timer.
+    assert statuses == {CheckBackStatus.RESOLVED, CheckBackStatus.CANCELLED}
 
 
 def test_a_slip_and_an_abandoned_wave_resolve_them_too(sessions: SessionService) -> None:

@@ -178,6 +178,8 @@ describe('WaveStore', () => {
   const RUN = {
     id: 'run1',
     break_id: 'walk',
+    swell_id: 'bored',
+    position: 1,
     started_at: '2026-03-02T12:00:00Z',
     ends_at: '2026-03-02T12:03:00Z',
     extended_minutes: 0,
@@ -254,19 +256,33 @@ describe('WaveStore', () => {
     expect(nav).toHaveBeenCalledWith(['/s', SID, 'close']);
   });
 
-  it('"I\'m still riding" opens the new wave', async () => {
+  it('"I\'m still riding" keeps this wave and goes back to its breaks', async () => {
     const { store, http, nav } = await setup();
     const done = store.stillRiding(4);
-    const req = http.expectOne(`/api/v1/sessions/${SID}/continue`);
-    expect(req.request.body).toEqual({ intensity_end: 4 });
-    req.flush(session({ id: 'next-wave', continued_from_id: SID, intensity_start: 4 }));
+    const req = http.expectOne(`/api/v1/sessions/${SID}/still-riding`);
+    expect(req.request.body).toEqual({ intensity: 4 });
+    req.flush(session());
     await done;
-    expect(nav).toHaveBeenCalledWith(['/s', 'next-wave']);
+    expect(store.session()?.id).toBe(SID);
+    expect(nav).toHaveBeenCalledWith(['/s', SID, 'w']);
 
     const again = store.stillRiding(null);
-    expect(http.expectOne(`/api/v1/sessions/${SID}/continue`).request.body).toEqual({});
-    http.match(`/api/v1/sessions/${SID}/continue`);
-    void again;
+    const second = http.expectOne(`/api/v1/sessions/${SID}/still-riding`);
+    expect(second.request.body).toEqual({});
+    second.flush(session());
+    await again;
+  });
+
+  it('"I\'m still riding" on a wave that already ended recovers instead of failing', async () => {
+    const { store, http, nav } = await setup();
+    const done = store.stillRiding(null);
+    http
+      .expectOne(`/api/v1/sessions/${SID}/still-riding`)
+      .flush({ detail: 'x', code: 'session_closed' }, { status: 409, statusText: 'x' });
+    await tick();
+    http.expectOne(`/api/v1/sessions/${SID}`).flush(session({ outcome: 'rode_it_out' }));
+    await done;
+    expect(nav).not.toHaveBeenCalledWith(['/s', SID, 'w']);
   });
 
   it('"I slipped" saves the rating first, then goes to the slip screens', async () => {

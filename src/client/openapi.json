@@ -1320,14 +1320,14 @@
         }
       }
     },
-    "/api/v1/sessions/{session_id}/continue": {
+    "/api/v1/sessions/{session_id}/still-riding": {
       "post": {
         "tags": [
           "sessions"
         ],
-        "summary": "Continue Wave",
-        "description": "\"I'm still riding\": this wave counts as ridden and a new, linked one begins.",
-        "operationId": "continue_wave_api_v1_sessions__session_id__continue_post",
+        "summary": "Still Riding",
+        "description": "\"I'm still riding\": the wave stays open; pick another break.\n\nThe rating belongs to the break just finished.",
+        "operationId": "still_riding_api_v1_sessions__session_id__still_riding_post",
         "parameters": [
           {
             "name": "session_id",
@@ -1345,7 +1345,7 @@
               "schema": {
                 "anyOf": [
                   {
-                    "$ref": "#/components/schemas/ContinueIn"
+                    "$ref": "#/components/schemas/StillRidingIn"
                   },
                   {
                     "type": "null"
@@ -1357,7 +1357,7 @@
           }
         },
         "responses": {
-          "201": {
+          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
@@ -2617,6 +2617,15 @@
         ],
         "title": "BreakOut"
       },
+      "BreakResult": {
+        "type": "string",
+        "enum": [
+          "done",
+          "skipped",
+          "stopped"
+        ],
+        "title": "BreakResult"
+      },
       "BreakRunOut": {
         "properties": {
           "id": {
@@ -2626,6 +2635,14 @@
           "break_id": {
             "type": "string",
             "title": "Break Id"
+          },
+          "swell_id": {
+            "type": "string",
+            "title": "Swell Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
           },
           "started_at": {
             "type": "string",
@@ -2640,6 +2657,39 @@
           "extended_minutes": {
             "type": "integer",
             "title": "Extended Minutes"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BreakResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "intensity_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intensity After"
           },
           "check_back_id": {
             "anyOf": [
@@ -2657,13 +2707,15 @@
         "required": [
           "id",
           "break_id",
+          "swell_id",
+          "position",
           "started_at",
           "ends_at",
           "extended_minutes",
           "check_back_id"
         ],
         "title": "BreakRunOut",
-        "description": "A break that was started. While it is unfinished it locks the wave."
+        "description": "A break that was started on a wave. While it is unfinished it locks the wave."
       },
       "BreakType": {
         "type": "string",
@@ -2760,26 +2812,6 @@
           "wave_open"
         ],
         "title": "CheckBackReason"
-      },
-      "ContinueIn": {
-        "properties": {
-          "intensity_end": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 10.0,
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Intensity End"
-          }
-        },
-        "type": "object",
-        "title": "ContinueIn",
-        "description": "\"I'm still riding\": how strong the wave is now, if it was rated."
       },
       "CrestOut": {
         "properties": {
@@ -4025,16 +4057,12 @@
             "type": "boolean",
             "title": "Is Test"
           },
-          "continued_from_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Continued From Id"
+          "break_runs": {
+            "items": {
+              "$ref": "#/components/schemas/BreakRunOut"
+            },
+            "type": "array",
+            "title": "Break Runs"
           },
           "active_break": {
             "anyOf": [
@@ -4396,6 +4424,26 @@
           "text"
         ],
         "title": "StepOut"
+      },
+      "StillRidingIn": {
+        "properties": {
+          "intensity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intensity"
+          }
+        },
+        "type": "object",
+        "title": "StillRidingIn",
+        "description": "\"I'm still riding\": how strong the wave is now, after the latest break, if it was rated."
       },
       "SummaryOut": {
         "properties": {

@@ -12,7 +12,7 @@ import { WaveStore } from './wave.store';
 /** How long to let the "I can't decide" result sit on screen before opening it. */
 const SETTLE_MS = 700;
 
-/** Step 3: the breaks for this swell, plus "I can't decide". */
+/** Step 3: the breaks for this swell, plus "I can't decide". Also where "still riding" lands. */
 @Component({
   selector: 'crest-swell-page',
   imports: [
@@ -32,7 +32,9 @@ const SETTLE_MS = 700;
     @if (detail.swell.description) {
       <p class="text-lg text-muted">{{ detail.swell.description }}</p>
     }
-    <p class="font-medium">Pick one thing to try:</p>
+    <p class="font-medium">
+      {{ tried().size ? 'Still riding. Pick one more thing to try:' : 'Pick one thing to try:' }}
+    </p>
     @if (picks().length > 1) {
       <crest-randomizer [items]="picks()" (chosen)="onPicked($event)" />
     }
@@ -44,6 +46,7 @@ const SETTLE_MS = 700;
           [heading]="b.name"
           [detail]="b.description ?? ''"
           [icon]="b.icon ?? 'circle'"
+          [tag]="tried().has(b.id) ? 'Tried this wave' : ''"
         ></a>
       }
     </div>
@@ -62,6 +65,11 @@ export class SwellPage {
   protected readonly store = inject(WaveStore);
   protected readonly picks = computed(
     () => this.store.swell()?.breaks.map((b) => ({ id: b.id, title: b.name })) ?? [],
+  );
+
+  /** The breaks this wave has already run (they stay selectable). */
+  protected readonly tried = computed(
+    () => new Set((this.store.session()?.break_runs ?? []).map((r) => r.break_id)),
   );
 
   private timer: ReturnType<typeof setTimeout> | undefined;

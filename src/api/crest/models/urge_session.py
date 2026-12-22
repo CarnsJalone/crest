@@ -40,10 +40,6 @@ class UrgeSession(Base):
     config_version_id: Mapped[int] = mapped_column(ForeignKey("config_version.id"))
     # Preview sessions from a future config editor; excluded from every stat.
     is_test: Mapped[bool] = mapped_column(Boolean, default=False)
-    # "I'm still riding": the wave this one carries on from.
-    continued_from_id: Mapped[str | None] = mapped_column(
-        ForeignKey("session.id", ondelete="SET NULL"), index=True
-    )
 
     events: Mapped[list["SessionEvent"]] = relationship(
         back_populates="session", order_by="SessionEvent.id", cascade="all, delete-orphan"

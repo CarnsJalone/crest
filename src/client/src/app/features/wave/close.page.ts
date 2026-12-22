@@ -10,7 +10,7 @@ import { WaveStore } from './wave.store';
 
 /**
  * Step 5: how is the wave now? Rate it again (if it rates), then one of three endings: rode it
- * out, still riding (this wave counts as ridden and a new one begins), or slipped.
+ * out, still riding (the wave stays open and you pick another break), or slipped.
  */
 @Component({
   selector: 'crest-close-page',

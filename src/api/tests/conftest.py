@@ -98,3 +98,42 @@ def db(factory: sessionmaker[Session]) -> Iterator[Session]:
     s = factory()
     yield s
     s.close()
+
+
+# ---- the e2e device x theme matrix ---------------------------------------------------------
+
+MATRIX_PARAMS = {"device", "theme"}
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--matrix",
+        action="store_true",
+        help="Run the full e2e device x theme matrix (manual, at milestones). Without it each "
+        "matrix test runs once, on the first device and theme it lists.",
+    )
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Without --matrix, keep one case per matrix test: the first one collected."""
+    if config.getoption("--matrix"):
+        return
+    first: dict[str, dict[str, object]] = {}
+    keep: list[pytest.Item] = []
+    dropped: list[pytest.Item] = []
+    for item in items:
+        callspec = getattr(item, "callspec", None)
+        params = {
+            k: v for k, v in (callspec.params if callspec else {}).items() if k in MATRIX_PARAMS
+        }
+        if not params:
+            keep.append(item)
+            continue
+        fn = item.nodeid.split("[", 1)[0]
+        if first.setdefault(fn, params) == params:
+            keep.append(item)
+        else:
+            dropped.append(item)
+    if dropped:
+        config.hook.pytest_deselected(items=dropped)
+        items[:] = keep

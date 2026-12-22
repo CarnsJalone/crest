@@ -9,7 +9,6 @@ from crest.schemas.sessions.break_extend_in import BreakExtendIn
 from crest.schemas.sessions.break_finish_in import BreakFinishIn
 from crest.schemas.sessions.break_run_out import BreakRunOut
 from crest.schemas.sessions.check_back_out import CheckBackOut
-from crest.schemas.sessions.continue_in import ContinueIn
 from crest.schemas.sessions.event_in import EventIn
 from crest.schemas.sessions.event_out import EventOut
 from crest.schemas.sessions.open_session_out import OpenSessionOut
@@ -18,6 +17,7 @@ from crest.schemas.sessions.session_start import SessionStart
 from crest.schemas.sessions.session_update import SessionUpdate
 from crest.schemas.sessions.slip_in import SlipIn
 from crest.schemas.sessions.snooze_in import SnoozeIn
+from crest.schemas.sessions.still_riding_in import StillRidingIn
 from crest.schemas.stats import HistoryOut
 
 router = APIRouter(tags=["sessions"])
@@ -98,10 +98,13 @@ def finish_break(session_id: str, svc: Breaks, data: BreakFinishIn | None = None
     svc.finish(session_id, data or BreakFinishIn())
 
 
-@router.post("/sessions/{session_id}/continue", response_model=SessionOut, status_code=CREATED)
-def continue_wave(session_id: str, svc: Sessions, data: ContinueIn | None = None) -> SessionOut:
-    """ "I'm still riding": this wave counts as ridden and a new, linked one begins."""
-    return svc.continue_(session_id, data or ContinueIn())
+@router.post("/sessions/{session_id}/still-riding", response_model=SessionOut)
+def still_riding(session_id: str, svc: Sessions, data: StillRidingIn | None = None) -> SessionOut:
+    """ "I'm still riding": the wave stays open; pick another break.
+
+    The rating belongs to the break just finished.
+    """
+    return svc.still_riding(session_id, data or StillRidingIn())
 
 
 @router.post("/sessions/{session_id}/slip", response_model=SessionOut, status_code=CREATED)

@@ -148,5 +148,57 @@ def test_break_flow_migration_keeps_existing_rows(engine: Engine) -> None:
     upgrade_to_head(engine)
     with engine.connect() as conn:
         assert conn.execute(text("SELECT break_minutes FROM profile")).scalar_one() == 3
-        assert conn.execute(text("SELECT continued_from_id FROM session")).scalar_one() is None
         assert conn.execute(text("SELECT break_run_id FROM check_back")).scalar_one() is None
+
+
+def test_break_run_order_migration_numbers_existing_runs(engine: Engine) -> None:
+    """Upgrade from the previous head with two runs that started at the same moment."""
+    from alembic import command
+
+    from crest.migrate import alembic_config
+
+    cfg = alembic_config()
+    with engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        command.upgrade(cfg, "f6b8d0a2c4e5")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO config_version (id, sha256, source, loaded_at, activated_at) "
+                "VALUES (1, 'x', 'file', '2026-01-01', '2026-01-01')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO swell (id, name, intensity_enabled, position) "
+                "VALUES ('bored', 'Bored', 1, 0)"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO brk (id, name, type, position) "
+                "VALUES ('walk', 'Walk', 'guided-instructions', 0)"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO session (id, started_at, entry, is_test, config_version_id, swell_id)"
+                " VALUES ('s1', '2026-01-01', 'craving', 0, 1, 'bored')"
+            )
+        )
+        for run_id in ("r2", "r1"):  # same start time: the id breaks the tie
+            conn.execute(
+                text(
+                    "INSERT INTO break_run (id, session_id, break_id, started_at, ends_at, "
+                    "extended_minutes, finished_at, result) VALUES "
+                    "(:i, 's1', 'walk', '2026-01-01', '2026-01-01', 0, '2026-01-01', 'done')"
+                ),
+                {"i": run_id},
+            )
+    upgrade_to_head(engine)
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text("SELECT id, position, swell_id, intensity_after FROM break_run ORDER BY position")
+        ).all()
+        assert [tuple(r) for r in rows] == [("r1", 1, "bored", None), ("r2", 2, "bored", None)]
+        assert "continued_from_id" not in {c["name"] for c in inspect(conn).get_columns("session")}

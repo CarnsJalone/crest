@@ -1,6 +1,6 @@
 """Read/write access to break runs and the check-back that belongs to one."""
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from crest.models.break_run import BreakRun
@@ -25,6 +25,31 @@ class BreakRunRepo:
             select(BreakRun).where(
                 BreakRun.session_id == session_id, BreakRun.finished_at.is_(None)
             )
+        )
+
+    def next_position(self, session_id: str) -> int:
+        """The place the next break takes in this wave's order (1-based)."""
+        top = self.s.scalar(
+            select(func.max(BreakRun.position)).where(BreakRun.session_id == session_id)
+        )
+        return (top or 0) + 1
+
+    def runs(self, session_id: str) -> list[BreakRun]:
+        """Every break of a wave, in the order they were started."""
+        return list(
+            self.s.scalars(
+                select(BreakRun)
+                .where(BreakRun.session_id == session_id)
+                .order_by(BreakRun.position)
+            )
+        )
+
+    def latest_finished(self, session_id: str) -> BreakRun | None:
+        return self.s.scalar(
+            select(BreakRun)
+            .where(BreakRun.session_id == session_id, BreakRun.finished_at.is_not(None))
+            .order_by(BreakRun.position.desc())
+            .limit(1)
         )
 
     def timer_check_backs(self, run_id: str, *, pending_only: bool = False) -> list[CheckBack]:

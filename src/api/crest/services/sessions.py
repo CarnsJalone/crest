@@ -23,7 +23,6 @@ from crest.models.slip import Slip
 from crest.models.urge_session import UrgeSession
 from crest.repositories.config import ConfigRepo
 from crest.repositories.tracking import TrackingRepo
-from crest.schemas.sessions.continue_in import ContinueIn
 from crest.schemas.sessions.event_in import EventIn
 from crest.schemas.sessions.event_out import EventOut
 from crest.schemas.sessions.event_rules import EVENT_RULES
@@ -32,6 +31,7 @@ from crest.schemas.sessions.session_out import SessionOut
 from crest.schemas.sessions.session_start import SessionStart
 from crest.schemas.sessions.session_update import SessionUpdate
 from crest.schemas.sessions.slip_in import SlipIn
+from crest.schemas.sessions.still_riding_in import StillRidingIn
 from crest.services.breaks import BreakService
 from crest.services.config import ConfigService
 from crest.services.errors import Invalid, require
@@ -62,6 +62,7 @@ class SessionService:
     def _out(self, sess: UrgeSession) -> SessionOut:
         out = SessionOut.model_validate(sess)
         out.active_break = self.breaks.active_out(sess.id)
+        out.break_runs = self.breaks.runs_out(sess.id)
         return out
 
     # ---- helpers -----------------------------------------------------------------------------
@@ -159,38 +160,33 @@ class SessionService:
         if data.outcome is not None:
             self.breaks.close_run(sess, BreakResult.DONE, now)
             self._close(sess, data.outcome, now)
+        if data.intensity_end is not None:  # after close_run, so a break still running gets it
+            self.breaks.rate_latest(sess, data.intensity_end)
         self.s.commit()
         return self._out(sess)
 
-    def continue_(self, session_id: str, data: ContinueIn) -> SessionOut:
-        """ "I'm still riding": count this wave as ridden and carry on in a new one (one commit)."""
+    def still_riding(self, session_id: str, data: StillRidingIn) -> SessionOut:
+        """ "I'm still riding": the wave stays open and the person picks another break.
+
+        The rating describes the wave now, after the break that just finished (one commit).
+        """
         now = self.now()
         sess = self._open(session_id)
         if sess.entry is not SessionEntry.CRAVING:
-            raise Invalid("only a craving can be carried on")
+            raise Invalid("only a craving can be ridden on")
         if (
-            data.intensity_end is not None
+            data.intensity is not None
             and sess.swell_id is not None
             and not self.config.swell_intensity(sess.swell_id)
         ):
             raise Invalid("this swell does not use an intensity rating")
-        if data.intensity_end is not None:
-            sess.intensity_end = data.intensity_end
-            self._rated(sess, "end", data.intensity_end, now)
-        self.breaks.close_run(sess, BreakResult.DONE, now)
-        self._close(sess, SessionOutcome.RODE_IT_OUT, now)
-        self.s.flush()
-        fresh = self._new(
-            SessionStart(
-                entry=SessionEntry.CRAVING,
-                intensity_start=data.intensity_end,
-                is_test=sess.is_test,
-            ),
-            now,
-        )
-        fresh.continued_from_id = sess.id
+        if self.breaks.close_run(sess, BreakResult.DONE, now):  # finished in another tab
+            self.breaks.after_finish(sess, now)
+        if data.intensity is not None:
+            self.breaks.rate_latest(sess, data.intensity)
+            self._rated(sess, "still_riding", data.intensity, now)
         self.s.commit()
-        return self._out(fresh)
+        return self._out(sess)
 
     # ---- inside a session --------------------------------------------------------------------
 

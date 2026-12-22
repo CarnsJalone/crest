@@ -23,7 +23,8 @@ A break timer works differently. Adding time (+1, +3, +5 or +10 minutes on the b
 minutes from the start) moves the break's end and replaces its check-back, and snoozing a break-timer
 check-back does exactly that. Pressing Done resolves the timer and schedules a fresh wave check-back
 (after `check_back_minutes`), so a wave left on the "How's the wave now?" step still gets asked about.
-Closing the wave resolves everything.
+"I'm still riding" keeps that check-back (the wave stays open); starting the next break cancels it
+as usual. Closing the wave resolves everything.
 
 A break-timer notification opens the break page (where Done and more time live), not the close page.
 

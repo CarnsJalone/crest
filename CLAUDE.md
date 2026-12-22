@@ -40,7 +40,8 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   with the files at startup (the file wins on an id clash; the app copy is dropped), validated together,
   and synced as a new config version on every write. File items are read-only in the API and UI; the
   app never writes the config dir (export is a download). Spec: `.rnd/06`.
-- SQLite + SQLAlchemy 2 + Alembic. Migrations run at startup. One instance only.
+- SQLite + SQLAlchemy 2 + Alembic. Migrations run at startup, with foreign keys off (`migrations/env.py`;
+  batch mode drops tables, which would otherwise cascade-delete child rows). One instance only.
 - Layers: `repositories/` (SQL, return None) → `services/` (logic; each write method is one
   commit; raise `services.errors`) → `api/v1` (thin routes; errors map to 404/409/422). Services
   take `now`/`rng`; the app keeps them on `app.state` so tests can swap them.
@@ -60,11 +61,14 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   asks reads them. Outbound channels are integrations: `crest/integrations/` (one strategy per kind,
   secrets redacted in the API) fed by `services/notify.py` and the in-process worker `scheduler.py`;
   browser push (`integrations/webpush.py`, `services/push.py`, VAPID) is a built-in target that needs no setup (its contact comes from `CREST_PUBLIC_URL`, `services/push.py::contact_for`); the app shows a check-back first, the worker sends only what is still unseen. Spec: `.rnd/07` (push contact; it resumes after `.rnd/06`).
-- Break flow (spec `.rnd/08`, current): every break is started, timed and locked (`break_run` row,
+- Break flow (specs `.rnd/08`, then `.rnd/09`, current): every break is started, timed and locked (`break_run` row,
   one unfinished per wave), can be extended, ends with a configurable Done label, then a re-rate
-  and three endings (rode it out / still riding = close and open a new linked wave / slipped).
+  and three endings (rode it out / still riding = the same wave stays open and you pick another break /
+  slipped). A wave holds many break runs, ordered by `position`, each keeping its swell and re-rate.
   The timer defaults to `break_minutes` in `crest.yaml` (Settings › General); a break's `minutes` overrides it.
 - Build in milestone order (PLAN.md §9) and stop after each milestone with a short demo note.
+  The full e2e device x theme matrix (`uv run pytest tests/e2e --matrix`) runs only by hand, at a
+  milestone; everyday runs use one device and theme per matrix test (CI skips e2e).
 
 ## Repo facts
 - Standalone repo since 2026-12-20. It was moved out of a monorepo whose Kubernetes deploy

@@ -5,6 +5,7 @@ from datetime import timedelta
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from crest.models.break_run import BreakRun
@@ -14,13 +15,12 @@ from crest.models.enums.check_back_reason import CheckBackReason
 from crest.models.enums.check_back_status import CheckBackStatus
 from crest.models.enums.session_entry import SessionEntry
 from crest.models.enums.session_outcome import SessionOutcome
-from crest.models.urge_session import UrgeSession
 from crest.schemas.sessions.break_finish_in import BreakFinishIn
-from crest.schemas.sessions.continue_in import ContinueIn
 from crest.schemas.sessions.session_start import SessionStart
 from crest.schemas.sessions.session_update import SessionUpdate
 from crest.schemas.sessions.slip_in import SlipIn
 from crest.schemas.sessions.snooze_in import SnoozeIn
+from crest.schemas.sessions.still_riding_in import StillRidingIn
 from crest.services.breaks import BreakService
 from crest.services.errors import BreakActive, Invalid, NoActiveBreak, SessionClosed
 from crest.services.sessions import SessionService
@@ -160,21 +160,74 @@ def test_done_resolves_the_timer_and_schedules_a_wave_check_back(
 # ---- the three endings ---------------------------------------------------------------------
 
 
-def test_still_riding_closes_this_wave_and_opens_a_linked_one(
+def test_still_riding_keeps_the_wave_open_and_rates_the_break_just_finished(
     sessions: SessionService, breaks: BreakService, db: Session, clock: FakeClock
 ) -> None:
     sid = ride(sessions)
     breaks.start(sid, "short-walk")
     clock.advance(minutes=4)
     breaks.finish(sid, BreakFinishIn())
-    new = sessions.continue_(sid, ContinueIn(intensity_end=5))
-    old = db.get(UrgeSession, sid)
-    assert old is not None and old.outcome is SessionOutcome.RODE_IT_OUT
-    assert old.intensity_end == 5
-    assert new.continued_from_id == sid and new.intensity_start == 5
-    assert new.outcome is None and new.swell_id is None and new.active_break is None
-    assert [c.session_id for c in breaks.check_backs.pending()] == [new.id]
-    assert StatsService(db, clock).summary().waves_ridden_total == 1
+    out = sessions.still_riding(sid, StillRidingIn(intensity=5))
+    assert out.id == sid and out.outcome is None and out.ended_at is None
+    assert out.intensity_end is None and out.active_break is None
+    [run] = out.break_runs
+    assert (run.position, run.intensity_after) == (1, 5)
+    assert events(db, sid)[-1] == "intensity_rated"
+    [cb] = breaks.check_backs.pending()
+    assert cb.reason is CheckBackReason.WAVE_OPEN and cb.session_id == sid
+    assert StatsService(db, clock).summary().waves_ridden_total == 0
+
+
+def test_a_wave_keeps_its_breaks_in_order(
+    sessions: SessionService, breaks: BreakService, db: Session
+) -> None:
+    sid = ride(sessions)
+    breaks.start(sid, "short-walk")
+    breaks.finish(sid, BreakFinishIn())
+    sessions.still_riding(sid, StillRidingIn(intensity=6))
+    breaks.start(sid, "short-walk")  # the same break again is fine
+    out = sessions.get(sid)
+    assert [(r.position, r.break_id) for r in out.break_runs] == [
+        (1, "short-walk"),
+        (2, "short-walk"),
+    ]
+    assert out.active_break is not None and out.active_break.position == 2
+    assert [r.finished_at is None for r in out.break_runs] == [False, True]
+    assert len(db.scalars(select(BreakRun).where(BreakRun.finished_at.is_(None))).all()) == 1
+
+
+def test_rode_it_out_with_a_break_still_running_rates_that_break(
+    sessions: SessionService, breaks: BreakService
+) -> None:
+    sid = ride(sessions)
+    breaks.start(sid, "short-walk")
+    out = sessions.update(
+        sid,
+        SessionUpdate(outcome=SessionOutcome.RODE_IT_OUT, intensity_end=3),  # type: ignore[arg-type]
+    )
+    assert [r.intensity_after for r in out.break_runs] == [3]
+
+
+def test_two_runs_cannot_share_a_position(sessions: SessionService, db: Session) -> None:
+    sid = ride(sessions)
+    now = sessions.now()
+    for _ in range(2):
+        db.add(
+            BreakRun(
+                session_id=sid,
+                break_id="short-walk",
+                position=1,
+                swell_id="bored",
+                started_at=now,
+                ends_at=now,
+                extended_minutes=0,
+                finished_at=now,
+                result=BreakResult.DONE,
+            )
+        )
+    with pytest.raises(IntegrityError):
+        db.flush()
+    db.rollback()
 
 
 def test_still_riding_with_a_break_still_running_finishes_it(
@@ -182,32 +235,61 @@ def test_still_riding_with_a_break_still_running_finishes_it(
 ) -> None:
     sid = ride(sessions)
     breaks.start(sid, "short-walk")
-    new = sessions.continue_(sid, ContinueIn())
+    out = sessions.still_riding(sid, StillRidingIn(intensity=4))
     run = db.scalars(select(BreakRun)).one()
-    assert run.result is BreakResult.DONE
-    assert new.intensity_start is None and timers(db, CheckBackStatus.PENDING) == []
+    assert run.result is BreakResult.DONE and run.intensity_after == 4
+    assert out.active_break is None and timers(db, CheckBackStatus.PENDING) == []
+    [cb] = breaks.check_backs.pending()
+    assert cb.reason is CheckBackReason.WAVE_OPEN
 
 
-def test_still_riding_is_all_or_nothing(
-    sessions: SessionService, db: Session, monkeypatch: pytest.MonkeyPatch
+def test_still_riding_before_any_break_only_logs_the_rating(
+    sessions: SessionService, db: Session
 ) -> None:
     sid = ride(sessions)
-
-    def boom(*a: object, **k: object) -> None:
-        raise RuntimeError("disk full")
-
-    monkeypatch.setattr(SessionService, "_new", boom)
-    with pytest.raises(RuntimeError):
-        sessions.continue_(sid, ContinueIn(intensity_end=4))
-    db.rollback()
-    row = db.get(UrgeSession, sid)
-    assert row is not None and row.outcome is None and row.intensity_end is None
+    out = sessions.still_riding(sid, StillRidingIn(intensity=3))
+    assert out.break_runs == [] and events(db, sid)[-1] == "intensity_rated"
 
 
-def test_still_riding_needs_a_craving(sessions: SessionService) -> None:
+def test_still_riding_needs_an_open_craving_and_a_rating_swell(
+    sessions: SessionService,
+) -> None:
     done = sessions.start(SessionStart(entry=SessionEntry.OK_CHECKIN))
     with pytest.raises(SessionClosed):
-        sessions.continue_(done.id, ContinueIn())
+        sessions.still_riding(done.id, StillRidingIn())
+    sid = ride(sessions)
+    sessions.slip(sid, SlipIn())
+    with pytest.raises(SessionClosed):
+        sessions.still_riding(sid, StillRidingIn())
+
+
+def test_changing_swell_between_breaks_keeps_each_runs_swell(
+    sessions: SessionService, breaks: BreakService
+) -> None:
+    sid = ride(sessions)
+    breaks.start(sid, "short-walk")
+    breaks.finish(sid, BreakFinishIn())
+    sessions.update(sid, SessionUpdate(swell_id="stressed"))
+    breaks.start(sid, "short-walk")
+    assert [r.swell_id for r in sessions.get(sid).break_runs] == ["bored", "stressed"]
+
+
+def test_rode_it_out_after_two_breaks_rates_the_last_and_the_wave(
+    sessions: SessionService, breaks: BreakService, db: Session, clock: FakeClock
+) -> None:
+    sid = ride(sessions)
+    breaks.start(sid, "short-walk")
+    breaks.finish(sid, BreakFinishIn())
+    sessions.still_riding(sid, StillRidingIn(intensity=6))
+    breaks.start(sid, "short-walk")
+    breaks.finish(sid, BreakFinishIn())
+    out = sessions.update(
+        sid,
+        SessionUpdate(outcome=SessionOutcome.RODE_IT_OUT, intensity_end=2),  # type: ignore[arg-type]
+    )
+    assert out.intensity_end == 2
+    assert [r.intensity_after for r in out.break_runs] == [6, 2]
+    assert StatsService(db, clock).summary().waves_ridden_total == 1
 
 
 def test_rode_it_out_and_slipped_finish_a_running_break(
@@ -243,11 +325,16 @@ def test_http_the_whole_flow(client: TestClient) -> None:  # noqa: F811
     [cb] = client.get(f"{V1}/check-backs/pending").json()
     assert cb["url"] == f"/s/{sid}/b/short-walk"
     assert client.post(f"{V1}/sessions/{sid}/breaks/active/finish").status_code == 204
-    r = client.post(f"{V1}/sessions/{sid}/continue", json={"intensity_end": 4})
-    assert r.status_code == 201
-    new = r.json()
-    assert new["continued_from_id"] == sid and new["intensity_start"] == 4
-    old = client.get(f"{V1}/sessions/{sid}").json()
-    assert old["outcome"] == "rode_it_out" and old["intensity_end"] == 4
+    r = client.post(f"{V1}/sessions/{sid}/still-riding", json={"intensity": 4})
+    assert r.status_code == 200
+    same = r.json()
+    assert same["id"] == sid and same["outcome"] is None
+    assert [(b["position"], b["intensity_after"]) for b in same["break_runs"]] == [(1, 4)]
+    assert client.post(f"{V1}/sessions/{sid}/continue").status_code in (404, 405)
+    again = client.post(f"{V1}/sessions/{sid}/breaks/short-walk/start")
+    assert again.status_code == 201 and again.json()["position"] == 2
+    client.post(f"{V1}/sessions/{sid}/breaks/active/finish")
+    done = client.patch(f"{V1}/sessions/{sid}", json={"outcome": "rode_it_out", "intensity_end": 2})
+    assert done.json()["outcome"] == "rode_it_out"
     nothing = client.post(f"{V1}/sessions/{sid}/breaks/active/extend", json={"minutes": 1})
     assert nothing.status_code == 409
