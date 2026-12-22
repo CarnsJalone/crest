@@ -14,7 +14,7 @@ from crest.schemas.sessions.session_update import SessionUpdate
 from crest.schemas.sessions.slip_in import SlipIn
 from crest.services.errors import Conflict, Invalid, NotFound
 from crest.services.sessions import SessionService
-from tests.conftest import FakeClock
+from tests.conftest import FakeClock, owner_of
 
 CRAVING = SessionStart(entry=SessionEntry.CRAVING)
 
@@ -31,7 +31,7 @@ def events(db: Session, sid: str) -> list[str]:
 
 @pytest.fixture
 def sessions(db: Session, clock: FakeClock) -> SessionService:
-    return SessionService(db, clock)
+    return SessionService(db, clock, user_id=owner_of(db).id)
 
 
 def ride(sessions: SessionService, swell: str = "bored") -> str:

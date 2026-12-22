@@ -9,6 +9,17 @@ export type ApiErrorCode =
   | 'method_not_allowed'
   | 'read_only'
   | 'in_use'
+  | 'unauthenticated'
+  | 'bad_credentials'
+  | 'forbidden'
+  | 'account_disabled'
+  | 'local_login_off'
+  | 'sign_in_refused'
+  | 'too_many_attempts'
+  | 'setup_done'
+  | 'last_admin'
+  | 'username_taken'
+  | 'cross_site'
   | 'error'
   | 'network';
 
@@ -22,6 +33,18 @@ const WARM: Record<ApiErrorCode, string> = {
   invalid: "That step already happened or didn't fit. Let's start fresh.",
   read_only: "That comes from your config files, so it can't be changed here.",
   in_use: 'Something still uses that. Remove it from there first.',
+  unauthenticated: 'Please sign in to continue.',
+  bad_credentials: "That username and password don't match. Try again.",
+  forbidden: "Your account can't do that.",
+  account_disabled: 'This account is switched off. Ask whoever runs crest to turn it back on.',
+  local_login_off: 'Password sign-in is switched off. Use one of the other ways in.',
+  sign_in_refused: "That sign-in didn't work.",
+  too_many_attempts: 'Too many tries. Wait a few minutes, then try again.',
+  setup_done: 'crest already has an account. Sign in instead.',
+  last_admin: 'There has to be at least one admin, so that one stays.',
+  username_taken: 'That username is taken. Pick another.',
+  cross_site:
+    'That request came from somewhere else, so it was stopped. Reload the page and try again.',
   error: 'Something went wrong on our side. Please try again.',
   network: "We couldn't reach the app. Check your connection and try again.",
 };

@@ -18,7 +18,7 @@ Get over the crest of a craving, and track every wave. Design: [PLAN.md](PLAN.md
 | M9–M10 (deploy, MCP) | not started |
 
 CI is not set up yet (planned with deploy, M8). Hosting, login and production config storage are open
-decisions: [PLAN.md §10](PLAN.md).
+decisions: [PLAN.md §10](PLAN.md). Sign-in is built (below).
 
 ## Local development
 
@@ -115,7 +115,6 @@ are errors too, so a typo fails loudly instead of vanishing.
 
 ```yaml
 # crest.yaml
-profile: { name: Friend, timezone: UTC }   # timezone: IANA name; days and hours are bucketed in it
 greetings: ["Hello there. Come on in."]        # one is picked at random; {name} is replaced
 check_back_minutes: 15                      # how long a wave can sit open before "how did it go?"
 break_minutes: 3                            # default timer for a break that sets no `minutes` of its own
@@ -231,6 +230,15 @@ A game break is a small puzzle for your eyes and hands, played for the break's t
 wave. Two ship with crest (Current and Tidepool), built into one "Play a quick game" break. They are
 lazy-loaded, a few KB each, with no scores and no losing. How they work, how to add one and how to
 test one on its own (the game lab): [docs/games.md](docs/games.md).
+
+### Sign-in and accounts
+
+crest has local accounts and optional OIDC providers (Authelia, Authentik, Keycloak and others).
+The first visit makes the admin; each person's waves, reports and check-backs are private to them.
+Name and time zone belong to the account (Settings › Account); a `profile:` block in `crest.yaml` is
+deprecated and only warned about. Setup, roles, provider rules, recovery commands and the `CREST_*`
+settings (`CREST_SESSION_DAYS`, `CREST_ADMIN_USERNAME`, `CREST_ADMIN_PASSWORD`, `CREST_OIDC_*`):
+[docs/auth.md](docs/auth.md).
 
 ### Notifications
 

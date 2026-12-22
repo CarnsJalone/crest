@@ -18,7 +18,7 @@ It is the only `CLAUDE.md` for this repo. It sets the broad architectural direct
 - Never deploy anything without asking.
 
 ## What crest is
-A private, single-user web app for riding out cravings (urge surfing) and tracking every one. The
+A private web app for riding out cravings (urge surfing) and tracking every one, for a few people who each keep a private journal. The
 tone is warm and never shaming. The headline stat is "waves ridden", not a streak. Mobile is a hard
 requirement.
 **Language:** ocean/wave/surf themed. Use a theme word wherever the meaning survives (a craving is a
@@ -88,14 +88,25 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   One lazy chunk per game, under a 16 KB gz budget in `check_budget.py`. Only `games/kit/` may touch frames,
   timers, input, resize or randomness, and only `games/stage/` may import Angular (lint-enforced). When time is
   up the stage stops the game and a wave washes it away. No scores, streaks or losing. `/dev/games` is the lab.
+- **Accounts** (`.rnd/14`, `docs/auth.md`): local accounts (Argon2id) plus OIDC providers (`joserfc` + `requests`,
+  `crest/auth/oidc/`), opaque cookie sessions (only the hash is stored). `/api/v1` has three routers: `public`,
+  `members` (dependency `current_user`, the one seam for future API tokens) and `admins` (`require_admin`);
+  `tests/test_access.py` checks every route in the OpenAPI document, so a new route must land in the right one.
+  Each user has a private journal: repositories and services take a required `user_id` (`None` only for the
+  background dispatcher) and another user's id is a 404. Admins shape the one shared library. Name and
+  timezone live on the account (the `crest.yaml` `profile` is deprecated: warned, never required). Providers
+  are `integration` rows (`category="auth"`); one may come from `CREST_OIDC_*` (locked). Client: `AuthStore`
+  is loaded by the app initializer, `authGuard`/`adminGuard`/`guestGuard` gate routes, nav items carry
+  `adminOnly`, and a 401 anywhere sends the person to `/login?next=`. E2E tests start signed in
+  (`tests/e2e/test_journey.py::_Signed`); API tests use `SignedInClient` / `owner_of(db)`.
 - Build in milestone order (PLAN.md §9) and stop after each milestone with a short demo note.
   The full e2e device x theme matrix (`uv run pytest tests/e2e --matrix`) runs only by hand, at a
   milestone; everyday runs use one device and theme per matrix test (CI skips e2e).
 
 ## Repo facts
 - Standalone repo since 2026-12-20. It was moved out of a monorepo whose Kubernetes deploy
-  plan was dropped before anything was deployed. Hosting, login (the app has none) and production
-  config storage are open (PLAN.md §10).
+  plan was dropped before anything was deployed. Hosting and production config storage are
+  open (PLAN.md §10); sign-in is built.
 - PLAN.md, PROMPT.md and `.rnd/` (design briefs and implementation plans) are local-only
   (gitignored by the user's choice); they exist in the working copy but not on GitHub. `.rnd/NN.*.md` are numbered; the highest-numbered plan is the current spec (a later plan can be a detour; it says which plan resumes after it). Opus writes a plan; Sonnet implements it, with code and tests together, then runs every gate. Real name/email as commit author is fine; the privacy rule is about content.
 - Repo is public. CI/release live in `.github/`: `ci.yml` (api, client, image build) gates `release.yml`,

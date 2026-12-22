@@ -7,17 +7,16 @@ from crest.models.break_run import BreakRun
 from crest.models.check_back import CheckBack
 from crest.models.enums.check_back_reason import CheckBackReason
 from crest.models.enums.check_back_status import CheckBackStatus
+from crest.models.urge_session import UrgeSession
 
 
 class BreakRunRepo:
-    def __init__(self, session: Session):
+    def __init__(self, session: Session, user_id: str | None):
         self.s = session
+        self.user_id = user_id  # whose waves `last_game` looks at; None is everyone
 
     def add_run(self, run: BreakRun) -> None:
         self.s.add(run)
-
-    def get_run(self, run_id: str) -> BreakRun | None:
-        return self.s.get(BreakRun, run_id)
 
     def active_run(self, session_id: str) -> BreakRun | None:
         """The unfinished run on a wave (there is at most one)."""
@@ -45,12 +44,14 @@ class BreakRunRepo:
         )
 
     def last_game(self) -> str | None:
-        """The game of the most recently started run that had one, across all waves."""
+        """The game of the most recently started run that had one, across this user's waves."""
+        q = select(BreakRun.game).where(BreakRun.game.is_not(None))
+        if self.user_id is not None:
+            q = q.join(UrgeSession, UrgeSession.id == BreakRun.session_id).where(
+                UrgeSession.user_id == self.user_id
+            )
         return self.s.scalar(
-            select(BreakRun.game)
-            .where(BreakRun.game.is_not(None))
-            .order_by(BreakRun.started_at.desc(), BreakRun.position.desc())
-            .limit(1)
+            q.order_by(BreakRun.started_at.desc(), BreakRun.position.desc()).limit(1)
         )
 
     def latest_finished(self, session_id: str) -> BreakRun | None:

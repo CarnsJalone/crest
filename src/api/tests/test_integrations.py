@@ -14,7 +14,7 @@ from crest.schemas.sessions.session_start import SessionStart
 from crest.schemas.sessions.session_update import SessionUpdate
 from crest.services.notify import Dispatcher
 from crest.services.sessions import SessionService
-from tests.conftest import FakeClock
+from tests.conftest import FakeClock, owner_of
 from tests.test_api import V1, client  # noqa: F401  (the `client` fixture)
 
 URL = "http://apprise.test:8000"
@@ -118,9 +118,9 @@ def world(db: Session, clock: FakeClock, net: Calls):
     from crest.schemas.integrations import IntegrationCreate
     from crest.services.integrations import IntegrationService
 
-    svc = IntegrationService(db, clock)
+    svc = IntegrationService(db, clock, user_id=owner_of(db).id)
     svc.create(IntegrationCreate(kind="apprise", name="One", config=CFG))
-    sessions = SessionService(db, clock)
+    sessions = SessionService(db, clock, user_id=owner_of(db).id)
     sid = sessions.start(SessionStart(entry=SessionEntry.CRAVING)).id
     sessions.update(sid, SessionUpdate(swell_id="bored"))
     disp = Dispatcher(db, clock, grace_seconds=20, public_url="https://crest.example.org/")

@@ -224,6 +224,29 @@ const APPRISE_EMAIL = `mailtos://USER:APP_PASSWORD@example.org?smtp=smtp.example
       </ol>
     </section>
 
+    <section class="flex flex-col gap-3" aria-labelledby="signin-h">
+      <h2 id="signin-h" class="text-xl">Sign-in providers (admins)</h2>
+      <p>
+        Settings › Integrations › Authentication lets people sign in with Authelia, Authentik,
+        Keycloak, Pocket ID or any OpenID Connect provider.
+      </p>
+      <ol class="flex list-decimal flex-col gap-2 pl-6">
+        <li>
+          In your provider, add crest as a client and paste the redirect address shown on the form.
+        </li>
+        <li>Paste the issuer, client ID and client secret here, and press Check it.</li>
+        <li>
+          To make some people admins, list a group under Admin groups. Keycloak's roles live in
+          realm_access.roles.
+        </li>
+      </ol>
+      <p class="text-muted">
+        If you are ever locked out, run <code>crest auth local-login on</code> on the machine that
+        runs crest to bring password sign-in back. If crest sits behind a proxy, set
+        CREST_PUBLIC_URL to the address people use.
+      </p>
+    </section>
+
     <section class="flex flex-col gap-3" aria-labelledby="trouble-h">
       <h2 id="trouble-h" class="text-xl">When it doesn't arrive</h2>
       <dl class="flex flex-col gap-3">

@@ -15,14 +15,17 @@ from crest.models.urge_session import UrgeSession
 
 
 class StatsRepo:
-    def __init__(self, session: Session):
+    """Every query is about one user's waves; there is no way to ask about anyone else's."""
+
+    def __init__(self, session: Session, user_id: str):
         self.s = session
+        self.user_id = user_id
 
     def sessions(self) -> list[UrgeSession]:
         return list(
             self.s.scalars(
                 select(UrgeSession)
-                .where(UrgeSession.is_test.is_(False))
+                .where(UrgeSession.is_test.is_(False), UrgeSession.user_id == self.user_id)
                 .order_by(UrgeSession.started_at)
             )
         )
@@ -37,6 +40,7 @@ class StatsRepo:
             .where(
                 EventType.code == EventTypeCode.BREAK_VIEWED.value,
                 UrgeSession.is_test.is_(False),
+                UrgeSession.user_id == self.user_id,
             )
             .distinct()
         )
@@ -57,7 +61,9 @@ class StatsRepo:
     ) -> list[UrgeSession]:
         """Newest first. `start` inclusive, `end` exclusive; `after` is the (started_at, id) of
         the last row already seen, so rows sharing a timestamp are never skipped."""
-        q = select(UrgeSession).where(UrgeSession.is_test.is_(False))
+        q = select(UrgeSession).where(
+            UrgeSession.is_test.is_(False), UrgeSession.user_id == self.user_id
+        )
         if entry is not None:
             q = q.where(UrgeSession.entry == entry)
         if start is not None:
@@ -78,7 +84,7 @@ class StatsRepo:
     def first_started_at(self) -> datetime | None:
         return self.s.scalar(
             select(UrgeSession.started_at)
-            .where(UrgeSession.is_test.is_(False))
+            .where(UrgeSession.is_test.is_(False), UrgeSession.user_id == self.user_id)
             .order_by(UrgeSession.started_at)
             .limit(1)
         )

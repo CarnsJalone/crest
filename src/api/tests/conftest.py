@@ -6,13 +6,18 @@ from typing import Any
 
 import pytest
 import yaml
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from crest.auth.passwords import Hasher
 from crest.config.sync import sync_config
 from crest.config.validator import validate_dir
 from crest.db import make_engine, make_session_factory, session_scope
 from crest.migrate import upgrade_to_head
+from crest.models.user import User
+from crest.repositories.users import UserRepo
+from crest.services.users import UserService
 from crest.settings import Settings
 
 SRC = Path(__file__).resolve().parent.parent
@@ -26,6 +31,57 @@ def games_config(dest: Path) -> Path:
     shutil.copytree(FIXTURE, dest)
     shutil.copytree(GAMES_OVERLAY, dest, dirs_exist_ok=True)
     return dest
+
+
+@pytest.fixture(autouse=True)
+def _cheap_password_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Argon2 at its real cost would make every sign-in in the suite take a noticeable moment."""
+    monkeypatch.setenv("CREST_PASSWORD_HASH_FAST", "1")
+
+
+_HASHER = Hasher(fast=True)
+
+
+def owner_of(db: Session) -> User:
+    """The one account that owns whatever a service-level test creates in `db`."""
+    found = UserRepo(db).by_username("owner")
+    return found or UserService(db, hasher=_HASHER).create("owner", password=None)
+
+
+ADMIN = ("sam", "correct horse")
+V1 = "/api/v1"
+
+
+def signed_in(client: TestClient, username: str = ADMIN[0], password: str = ADMIN[1]) -> TestClient:
+    """Sign `client` in through the real API: the first call makes the admin account."""
+    if client.get(f"{V1}/auth/status").json()["setup_required"]:
+        r = client.post(
+            f"{V1}/auth/setup",
+            json={"username": username, "password": password, "display_name": username.title()},
+        )
+    else:
+        r = client.post(f"{V1}/auth/login", json={"username": username, "password": password})
+    assert r.status_code in (200, 201), r.text
+    return client
+
+
+class SignedInClient(TestClient):
+    """A `TestClient` that is signed in as the admin once its app has started."""
+
+    def __enter__(self) -> "SignedInClient":
+        super().__enter__()
+        signed_in(self)
+        return self
+
+
+def make_user(
+    admin: TestClient, username: str, role: str = "member", password: str = "correct horse"
+) -> TestClient:
+    """A second browser, signed in as a new account the admin makes."""
+    r = admin.post(f"{V1}/users", json={"username": username, "role": role, "password": password})
+    assert r.status_code == 201, r.text
+    other = TestClient(admin.app)
+    return signed_in(other, username, password)
 
 
 @pytest.fixture

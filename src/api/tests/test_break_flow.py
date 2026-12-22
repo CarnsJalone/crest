@@ -25,19 +25,19 @@ from crest.services.breaks import BreakService
 from crest.services.errors import BreakActive, Invalid, NoActiveBreak, SessionClosed
 from crest.services.sessions import SessionService
 from crest.services.stats import StatsService
-from tests.conftest import FakeClock
+from tests.conftest import FakeClock, owner_of
 from tests.test_api import V1, client  # noqa: F401  (the `client` fixture)
 from tests.test_services_sessions import events
 
 
 @pytest.fixture
 def sessions(db: Session, clock: FakeClock) -> SessionService:
-    return SessionService(db, clock)
+    return SessionService(db, clock, user_id=owner_of(db).id)
 
 
 @pytest.fixture
 def breaks(db: Session, clock: FakeClock) -> BreakService:
-    return BreakService(db, clock)
+    return BreakService(db, clock, user_id=owner_of(db).id)
 
 
 def ride(sessions: SessionService) -> str:
@@ -175,7 +175,7 @@ def test_still_riding_keeps_the_wave_open_and_rates_the_break_just_finished(
     assert events(db, sid)[-1] == "intensity_rated"
     [cb] = breaks.check_backs.pending()
     assert cb.reason is CheckBackReason.WAVE_OPEN and cb.session_id == sid
-    assert StatsService(db, clock).summary().waves_ridden_total == 0
+    assert StatsService(db, clock, user=owner_of(db)).summary().waves_ridden_total == 0
 
 
 def test_a_wave_keeps_its_breaks_in_order(
@@ -289,7 +289,7 @@ def test_rode_it_out_after_two_breaks_rates_the_last_and_the_wave(
     )
     assert out.intensity_end == 2
     assert [r.intensity_after for r in out.break_runs] == [6, 2]
-    assert StatsService(db, clock).summary().waves_ridden_total == 1
+    assert StatsService(db, clock, user=owner_of(db)).summary().waves_ridden_total == 1
 
 
 def test_rode_it_out_and_slipped_finish_a_running_break(

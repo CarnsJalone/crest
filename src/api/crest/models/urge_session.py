@@ -38,6 +38,11 @@ class UrgeSession(Base):
     )
     swell_id: Mapped[str | None] = mapped_column(ForeignKey("swell.id"), index=True)
     config_version_id: Mapped[int] = mapped_column(ForeignKey("config_version.id"))
+    # Whose journal. Nullable only because rows made before accounts existed have no owner until
+    # the first admin claims them; services always set it.
+    user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("user_account.id", ondelete="CASCADE"), index=True
+    )
     # Preview sessions from a future config editor; excluded from every stat.
     is_test: Mapped[bool] = mapped_column(Boolean, default=False)
 

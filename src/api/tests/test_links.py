@@ -16,14 +16,14 @@ from crest.config.effective import LINK_KIND, AppItem, link_id, merge
 from crest.main import create_app
 from crest.models.config_item import ConfigItem
 from crest.settings import Settings
-from tests.conftest import patch, put
+from tests.conftest import SignedInClient, patch, put
 from tests.test_side_by_side import V1, breaks_of, item, post, stored
 
 LOCKED_BREAK = "stretch"  # built into crest, not in the fixture files
 
 
 def boot_client(settings: Settings) -> TestClient:
-    return TestClient(create_app(settings))
+    return SignedInClient(create_app(settings))
 
 
 @pytest.fixture

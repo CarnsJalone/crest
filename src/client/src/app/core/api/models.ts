@@ -67,3 +67,16 @@ export type Integration = S['IntegrationOut'];
 export type IntegrationTest = S['TestOut'];
 export type PushConfig = S['PushConfigOut'];
 export type PushSubscriptionInfo = S['PushSubscriptionOut'];
+
+export type AuthStatus = S['AuthStatusOut'];
+export type ProviderButton = S['ProviderButton'];
+export type Me = S['MeOut'];
+export type MeUpdate = S['MeUpdate'];
+export type Identity = S['IdentityOut'];
+export type Device = S['DeviceOut'];
+export type User = S['UserOut'];
+export type UserCreate = S['UserCreate'];
+export type UserUpdate = S['UserUpdate'];
+export type UserRole = S['UserRole'];
+export type AuthProvider = S['ProviderOut'];
+export type ProviderDiscovery = S['DiscoverOut'];

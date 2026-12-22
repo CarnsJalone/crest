@@ -12,7 +12,7 @@ from pydantic import BaseModel, ValidationError
 
 from crest.config.loader import FOLDERS, load_dir
 from crest.config.loader import KINDS as ITEM_KINDS
-from crest.config.model import KINDS, Break, CrestFile, Principle, Profile, Ref, Swell
+from crest.config.model import KINDS, Break, CrestFile, Principle, Ref, Swell
 
 
 class Severity(StrEnum):
@@ -59,7 +59,7 @@ class ItemSet:
 
 
 # Stands in for crest.yaml when a directory holds only items (the built-ins).
-PLACEHOLDER_CREST = CrestFile(profile=Profile(name="builtin"), greetings=["builtin"])
+PLACEHOLDER_CREST = CrestFile(greetings=["builtin"])
 
 
 def layer(bundle: ConfigBundle, base: ItemSet | None) -> ConfigBundle:
@@ -241,6 +241,15 @@ def semantic_issues(
 def warnings_for(authored: ConfigBundle, locate: Locate) -> list[ConfigIssue]:
     """Warnings for an authored bundle (links are joined here, so joiners count as use)."""
     out: list[ConfigIssue] = []
+    if authored.crest.profile is not None:
+        out.append(
+            ConfigIssue(
+                "crest.yaml",
+                "`profile` is deprecated: each account now has its own name and timezone "
+                "(the Account page). It only sets the defaults for new accounts.",
+                Severity.WARNING,
+            )
+        )
     bundle = joined(authored)
     used_breaks = {r.id for s in bundle.swells for r in s.breaks}
     used_principles = {r.id for b in bundle.breaks for r in b.principles}

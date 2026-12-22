@@ -6,6 +6,9 @@ it can arrive.
 
 ## Check-backs
 
+Each account has its own check-backs, browser subscriptions and notification services: a check-back
+is only ever sent to the services of the person whose wave it is.
+
 A check-back is a row in the database with a time on it. The server creates one in two cases:
 
 - A wave is still open after your check-back time (`check_back_minutes` in `crest.yaml`). You

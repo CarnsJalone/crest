@@ -7,7 +7,7 @@ from crest.bootstrap import ConfigNotFound
 from crest.config.validator import ConfigValidationError
 from crest.main import create_app
 from crest.settings import Settings
-from tests.conftest import patch
+from tests.conftest import SignedInClient, patch
 
 
 def test_health_and_ready_after_startup(settings: Settings) -> None:
@@ -41,7 +41,7 @@ def test_prod_never_falls_back_to_example(settings: Settings) -> None:
 
 
 def test_personal_config_wins_over_the_example(settings: Settings, config_dir: Path) -> None:
-    patch(config_dir / "crest.yaml", lambda d: d["profile"].update(name="Taylor"))
+    patch(config_dir / "crest.yaml", lambda d: d.update(check_back_minutes=33))
     mine = settings.model_copy(update={"config_dir": config_dir})
-    with TestClient(create_app(mine)) as client:
-        assert client.get("/api/v1/profile").json()["name"] == "Taylor"
+    with SignedInClient(create_app(mine)) as client:
+        assert client.get("/api/v1/profile").json()["check_back_minutes"] == 33

@@ -107,8 +107,11 @@ class PushService:
         *,
         subject: str | None = None,
         private_key: str | None = None,
+        user_id: str | None,
     ):
-        self.s, self.now = session, now
+        """`user_id` has no default: leaving it out is a TypeError, not a leak. `None` is the
+        background worker's, which sends to one owner's browsers at a time (`rows_for`)."""
+        self.s, self.now, self.user_id = session, now, user_id
         self.subject = (subject or "").strip() or FALLBACK_SUBJECT
         self.override = (private_key or "").strip() or None
 
@@ -132,15 +135,21 @@ class PushService:
     # ---- subscriptions -----------------------------------------------------------------------
 
     def items(self) -> list[PushSubscriptionOut]:
-        rows = self.s.scalars(select(PushSubscription).order_by(PushSubscription.created_at))
-        return [PushSubscriptionOut.model_validate(r, from_attributes=True) for r in rows]
+        q = select(PushSubscription).order_by(PushSubscription.created_at)
+        if self.user_id is not None:
+            q = q.where(PushSubscription.user_id == self.user_id)
+        return [
+            PushSubscriptionOut.model_validate(r, from_attributes=True) for r in self.s.scalars(q)
+        ]
 
-    def rows(self) -> list[PushSubscription]:
-        return list(self.s.scalars(select(PushSubscription)))
+    def rows_for(self, user_id: str) -> list[PushSubscription]:
+        return list(
+            self.s.scalars(select(PushSubscription).where(PushSubscription.user_id == user_id))
+        )
 
     def _get(self, sub_id: str) -> PushSubscription:
         row = self.s.get(PushSubscription, sub_id)
-        if row is None:
+        if row is None or (self.user_id is not None and row.user_id != self.user_id):
             raise NotFound("subscription not found")
         return row
 
@@ -158,6 +167,8 @@ class PushService:
         row = self.s.scalar(
             select(PushSubscription).where(PushSubscription.endpoint == data.endpoint)
         )
+        if self.user_id is None:
+            raise Invalid("a browser subscription belongs to someone")
         if row is None:
             row = PushSubscription(
                 endpoint=data.endpoint,
@@ -165,6 +176,7 @@ class PushService:
                 created_at=self.now(),
             )
             self.s.add(row)
+        row.user_id = self.user_id  # a browser re-subscribing as someone else moves to them
         row.p256dh, row.auth, row.origin, row.failures = (
             data.keys.p256dh,
             data.keys.auth,

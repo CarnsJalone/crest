@@ -1,7 +1,4 @@
 # yaml-language-server: $schema=../../schema/crest.schema.json
-profile:
-  name: Friend
-  timezone: UTC
 greetings:
   - Hello there. Come on in.
   - Take a breath. You made it here.

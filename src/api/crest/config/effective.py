@@ -44,7 +44,6 @@ def link_id(owner: str, target: str) -> str:
 
 # What an app-mode install starts with, until the user edits it in Shape.
 DEFAULT_CREST: dict[str, Any] = {
-    "profile": {"name": "friend", "timezone": "UTC"},
     "greetings": ["Welcome back. No rush."],
     "check_back_minutes": 15,
     "break_minutes": 3,

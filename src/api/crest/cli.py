@@ -1,8 +1,11 @@
-"""`crest` command line: schema generation, config validation, migrations, sync."""
+"""`crest` command line: schema generation, config validation, migrations, sync, and accounts."""
 
 import json
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
@@ -11,7 +14,16 @@ from crest.config.loader import holds_config
 from crest.config.model import KINDS, json_schema
 from crest.config.validator import ConfigValidationError, validate_dir
 
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
+
+    from crest.auth.passwords import Hasher
+
 app = typer.Typer(no_args_is_help=True, add_completion=False)
+users_app = typer.Typer(no_args_is_help=True, help="Accounts, for when you cannot sign in.")
+auth_app = typer.Typer(no_args_is_help=True, help="Sign-in settings, for when you cannot sign in.")
+app.add_typer(users_app, name="users")
+app.add_typer(auth_app, name="auth")
 
 
 def _schema_text(kind: str) -> str:
@@ -138,6 +150,111 @@ def sync() -> None:
         f"synced {result.config_dir}: version {result.sync.config_version_id} "
         f"({'new' if result.sync.created else 'unchanged'}), archived {result.sync.archived}"
     )
+
+
+# ---- accounts: the way back in when nobody can sign in ----------------------------------------
+
+
+@contextmanager
+def _accounts() -> Iterator[tuple["Session", "Hasher"]]:
+    """A database session (migrated) and a password hasher, with service errors shown plainly."""
+    from crest.auth.passwords import make_hasher
+    from crest.db import make_engine, make_session_factory, session_scope
+    from crest.migrate import upgrade_to_head
+    from crest.services.errors import ServiceError
+    from crest.settings import get_settings
+
+    settings = get_settings()
+    engine = make_engine(settings)
+    try:
+        upgrade_to_head(engine)
+        with session_scope(make_session_factory(engine)) as db:
+            yield db, make_hasher(settings)
+    except ServiceError as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1) from e
+    finally:
+        engine.dispose()
+
+
+def _password(from_stdin: bool) -> str:
+    if from_stdin:
+        return sys.stdin.readline().rstrip("\r\n")
+    return typer.prompt("Password", hide_input=True, confirmation_prompt=True)
+
+
+@users_app.command("list")
+def users_list() -> None:
+    """Every account, its role, and whether it is turned off."""
+    from crest.services.users import UserService
+
+    with _accounts() as (db, hasher):
+        for u in UserService(db, hasher=hasher).all():
+            flags = ", ".join(
+                [u.role.value, *(["turned off"] if u.disabled else [])]
+                + ([] if u.password_hash else ["no password"])
+            )
+            typer.echo(f"{u.username}\t{u.display_name}\t{flags}")
+
+
+@users_app.command("create")
+def users_create(
+    username: str,
+    admin: Annotated[bool, typer.Option("--admin", help="Make an admin")] = False,
+    display_name: Annotated[str | None, typer.Option(help="Their name")] = None,
+    password_stdin: Annotated[bool, typer.Option(help="Read the password from stdin")] = False,
+) -> None:
+    """Make an account (the first one is made an admin by the setup page instead)."""
+    from crest.models.enums.user_role import UserRole
+    from crest.services.users import UserService
+
+    password = _password(password_stdin)
+    with _accounts() as (db, hasher):
+        user = UserService(db, hasher=hasher).create(
+            username,
+            role=UserRole.ADMIN if admin else UserRole.MEMBER,
+            password=password,
+            display_name=display_name,
+        )
+        typer.echo(f"made {user.username} ({user.role.value})")
+
+
+@users_app.command("reset-password")
+def users_reset_password(
+    username: str,
+    password_stdin: Annotated[bool, typer.Option(help="Read the password from stdin")] = False,
+) -> None:
+    """Set a new password and sign the person out everywhere."""
+    from crest.repositories.users import UserRepo
+    from crest.services.errors import NotFound
+    from crest.services.users import UserService
+
+    password = _password(password_stdin)
+    with _accounts() as (db, hasher):
+        user = UserRepo(db).by_username(username)
+        if user is None:
+            raise NotFound(f"no account named {username!r}")
+        UserService(db, hasher=hasher).set_password(user.id, password)
+        typer.echo(f"new password set for {user.username}; signed out everywhere")
+
+
+@auth_app.command("local-login")
+def auth_local_login(state: Annotated[str, typer.Argument(help="on or off")]) -> None:
+    """Turn password sign-in on (the way back in if a provider breaks) or off."""
+    from crest.models.auth_settings import AuthSettings
+    from crest.repositories.users import UserRepo
+    from crest.services.errors import Invalid
+
+    if state not in ("on", "off"):
+        typer.echo("error: say on or off", err=True)
+        raise typer.Exit(2)
+    with _accounts() as (db, _):
+        if state == "off" and not UserRepo(db).enabled_providers():
+            raise Invalid("turn on a sign-in provider first, or no one could sign in")
+        row = db.get(AuthSettings, 1) or AuthSettings(id=1, local_login=True)
+        row.local_login = state == "on"
+        db.add(row)
+        typer.echo(f"password sign-in is {state}")
 
 
 if __name__ == "__main__":

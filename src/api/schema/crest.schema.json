@@ -3,6 +3,7 @@
   "$defs": {
     "Profile": {
       "additionalProperties": false,
+      "description": "Deprecated: each account has its own name and timezone. What is written here only fills in\nthe defaults for an account made without them.",
       "properties": {
         "name": {
           "maxLength": 64,
@@ -25,10 +26,20 @@
     }
   },
   "additionalProperties": false,
-  "description": "`crest.yaml`: who the app is for and the small global settings.",
+  "description": "`crest.yaml`: the settings every account shares.",
   "properties": {
     "profile": {
-      "$ref": "#/$defs/Profile"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Profile"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "deprecated": true,
+      "description": "Deprecated: name and timezone now belong to each account (the Account page). If present, they only set the defaults for new accounts."
     },
     "greetings": {
       "items": {
@@ -57,7 +68,6 @@
     }
   },
   "required": [
-    "profile",
     "greetings"
   ],
   "title": "CrestFile",

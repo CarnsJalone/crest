@@ -165,10 +165,10 @@ export function fromData(kind: ShapeKind, data: Record<string, unknown>): Draft 
   };
 }
 
-/** `crest.yaml`: who this is for and the small global settings. */
+/** `crest.yaml`: the greetings and the small global settings. A name and time zone now belong to each account. */
 export interface CrestDraft {
-  name: string;
-  timezone: string;
+  /** An old `profile:` block, carried through untouched (deprecated; the server only warns about it). */
+  profile?: unknown;
   greetings: string; // one per line
   /** Edited in Settings › General; carried through here so saving the rest never resets them. */
   checkBack: number;
@@ -177,7 +177,7 @@ export interface CrestDraft {
 
 export function crestToData(d: CrestDraft): Record<string, unknown> {
   return {
-    profile: { name: d.name, timezone: d.timezone },
+    ...(d.profile === undefined ? {} : { profile: d.profile }),
     greetings: d.greetings
       .split('\n')
       .map((g) => g.trim())
@@ -188,10 +188,8 @@ export function crestToData(d: CrestDraft): Record<string, unknown> {
 }
 
 export function crestFromData(data: Record<string, unknown>): CrestDraft {
-  const profile = (data['profile'] ?? {}) as { name?: string; timezone?: string };
   return {
-    name: profile.name ?? '',
-    timezone: profile.timezone ?? 'UTC',
+    ...(data['profile'] === undefined ? {} : { profile: data['profile'] }),
     greetings: ((data['greetings'] as string[] | undefined) ?? []).join('\n'),
     checkBack: Number(data['check_back_minutes'] ?? 15),
     breakMinutes: Number(data['break_minutes'] ?? 3),

@@ -138,7 +138,9 @@ def sync_config(
     session.flush()
 
     profile = session.get(Profile, 1) or Profile(id=1)
-    profile.name, profile.timezone = bundle.crest.profile.name, bundle.crest.profile.timezone
+    # Only the defaults for new accounts; each account has its own name and timezone.
+    given = bundle.crest.profile
+    profile.name, profile.timezone = (given.name, given.timezone) if given else ("friend", "UTC")
     profile.check_back_minutes = bundle.crest.check_back_minutes
     profile.break_minutes = bundle.crest.break_minutes
     session.add(profile)

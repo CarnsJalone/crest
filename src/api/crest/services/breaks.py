@@ -41,13 +41,15 @@ class BreakService:
         session: Session,
         now: Callable[[], datetime] = utcnow,
         rng: random.Random | None = None,
+        *,
+        user_id: str | None,
     ):
         self.s, self.now = session, now
         self.rng = rng or random.Random()
-        self.repo, self.runs = TrackingRepo(session), BreakRunRepo(session)
+        self.repo, self.runs = TrackingRepo(session, user_id), BreakRunRepo(session, user_id)
         self.config_repo = ConfigRepo(session)
         self.config = ConfigService(session, now)
-        self.check_backs = CheckBackService(session, now, extend=self.extend)
+        self.check_backs = CheckBackService(session, now, user_id=user_id, extend=self.extend)
 
     # ---- reading ------------------------------------------------------------------------------
 

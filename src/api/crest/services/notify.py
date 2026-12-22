@@ -21,6 +21,8 @@ from crest.models.check_back import CheckBack
 from crest.models.enums.check_back_status import CheckBackStatus
 from crest.models.integration import Integration
 from crest.models.notification_delivery import NotificationDelivery
+from crest.models.urge_session import UrgeSession
+from crest.models.user import User
 from crest.repositories.tracking import TrackingRepo
 from crest.services.check_backs import check_back_path
 from crest.services.errors import Invalid
@@ -62,21 +64,32 @@ class Dispatcher:
         self.s, self.now = session, now
         self.grace = timedelta(seconds=grace_seconds)
         self.public_url = public_url.rstrip("/") if public_url else None
-        self.repo = TrackingRepo(session)
-        self.integrations = IntegrationService(session, now)
+        # The worker serves everyone, so it reads everyone's check-backs (user_id=None) and then
+        # sends each one only to that wave's owner (`targets`).
+        self.repo = TrackingRepo(session, None)
+        self.integrations = IntegrationService(session, now, user_id=None)
         self.push = PushService(
             session,
             now,
             subject=contact_for(self.public_url, vapid_subject),
             private_key=vapid_private_key,
+            user_id=None,
         )
 
     # ---- where to send -----------------------------------------------------------------------
 
-    def targets(self, cb: CheckBack | None = None) -> list[Target]:
-        """Every enabled notification service, and every subscribed browser."""
+    def _owner(self, cb: CheckBack) -> User | None:
+        sess = self.s.get(UrgeSession, cb.session_id)
+        return self.s.get(User, sess.user_id) if sess and sess.user_id else None
+
+    def targets(self, cb: CheckBack) -> list[Target]:
+        """The wave owner's enabled notification services and subscribed browsers, and nobody
+        else's."""
+        owner = self._owner(cb)
+        if owner is None or owner.disabled:
+            return []
         found: list[Target] = []
-        for row in self.integrations.enabled("notifications"):
+        for row in self.integrations.enabled_for(owner.id):
             channel = REGISTRY.get(row.kind)
             if channel is None:
                 continue
@@ -85,8 +98,8 @@ class Dispatcher:
                 return channel.send(parse_config(channel, row.config), note)
 
             found.append(Target(row.kind, row.id, send))
-        topic = cb.id.replace("-", "") if cb else None  # a repeat replaces an undelivered one
-        for sub in self.push.rows():
+        topic = cb.id.replace("-", "")  # a repeat replaces an undelivered one
+        for sub in self.push.rows_for(owner.id):
 
             def push(note: Notification, sid: str = sub.id) -> int | None:
                 return self.push.deliver(sid, note, base=self.public_url, topic=topic)
@@ -114,7 +127,9 @@ class Dispatcher:
                 continue
             if cb.due_at + self.grace > now:
                 continue
-            if now - cb.due_at > STALE:
+            owner = self._owner(cb)
+            if (owner is None or owner.disabled) or now - cb.due_at > STALE:
+                # Stale, or there is no one to ask (no owner yet, or the account is turned off).
                 cb.status, cb.resolved_at = CheckBackStatus.CANCELLED, now
                 self.s.commit()
                 continue

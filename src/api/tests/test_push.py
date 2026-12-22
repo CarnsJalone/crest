@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from crest.integrations import webpush
 from crest.integrations.base import IntegrationError, Notification
 from crest.main import create_app
+from crest.models.check_back import CheckBack
 from crest.models.enums.session_entry import SessionEntry
 from crest.models.notification_delivery import NotificationDelivery
 from crest.models.push_subscription import PushSubscription
@@ -22,7 +23,7 @@ from crest.services.notify import Dispatcher
 from crest.services.push import FALLBACK_SUBJECT, MAX_FAILURES, PushService, contact_for, label_of
 from crest.services.sessions import SessionService
 from crest.settings import Settings
-from tests.conftest import FakeClock
+from tests.conftest import FakeClock, SignedInClient, owner_of
 
 V1 = "/api/v1"
 SUBJECT = "mailto:me@example.org"
@@ -58,12 +59,12 @@ def pushes(monkeypatch: pytest.MonkeyPatch) -> Pushes:
 def pclient(settings: Settings, clock: FakeClock) -> Iterator[TestClient]:
     app = create_app(settings)
     app.state.clock, app.state.rng = clock, random.Random(3)
-    with TestClient(app) as c:
+    with SignedInClient(app) as c:
         yield c
 
 
 def test_push_works_with_no_settings_at_all(settings: Settings) -> None:
-    with TestClient(create_app(settings)) as c:
+    with SignedInClient(create_app(settings)) as c:
         cfg = c.get(f"{V1}/push/config").json()
         assert cfg["available"] is True and cfg["reason"] is None and cfg["public_key"]
         assert c.post(f"{V1}/push/subscriptions", json=SUB).status_code == 201
@@ -92,7 +93,7 @@ def test_a_push_is_signed_with_the_resolved_contact(
 ) -> None:
     app = create_app(settings.model_copy(update={"public_url": "https://crest.example.org"}))
     app.state.clock = clock
-    with TestClient(app) as c:
+    with SignedInClient(app) as c:
         sid = c.post(f"{V1}/push/subscriptions", json=SUB).json()["id"]
         assert c.post(f"{V1}/push/subscriptions/{sid}/test").json()["ok"] is True
     assert pushes.sent[0]["subject"] == "https://crest.example.org"
@@ -107,7 +108,7 @@ def test_the_key_pair_is_made_once_and_kept(pclient: TestClient, db: Session) ->
 
 def test_a_supplied_key_wins(db: Session) -> None:
     pem, public = webpush.generate_keys()
-    svc = PushService(db, subject=SUBJECT, private_key=pem)
+    svc = PushService(db, subject=SUBJECT, private_key=pem, user_id=owner_of(db).id)
     assert svc.config().public_key == public
     assert db.scalars(select(VapidKey)).first() is None
 
@@ -142,9 +143,17 @@ def test_only_public_push_addresses_are_accepted(pclient: TestClient, endpoint: 
 
 
 def test_the_origin_is_kept_only_if_the_browser_agrees(pclient: TestClient, db: Session) -> None:
-    pclient.post(f"{V1}/push/subscriptions", json=SUB, headers={"origin": "https://evil.test"})
+    host = SUB["origin"].split("://", 1)[1]
+    # No Origin header (not a browser): the origin in the body is not believed.
+    pclient.post(f"{V1}/push/subscriptions", json=SUB)
     assert db.scalars(select(PushSubscription)).one().origin is None
-    pclient.post(f"{V1}/push/subscriptions", json=SUB, headers={"origin": SUB["origin"]})
+    # A foreign Origin is refused before it gets here.
+    r = pclient.post(f"{V1}/push/subscriptions", json=SUB, headers={"origin": "https://evil.test"})
+    assert r.status_code == 403 and r.json()["code"] == "cross_site"
+    # The page's own origin agrees with the body.
+    pclient.post(
+        f"{V1}/push/subscriptions", json=SUB, headers={"origin": SUB["origin"], "host": host}
+    )
     db.expire_all()
     assert db.scalars(select(PushSubscription)).one().origin == SUB["origin"]
 
@@ -192,11 +201,11 @@ def test_labels_from_user_agents() -> None:
 
 @pytest.fixture
 def world(db: Session, clock: FakeClock, pushes: Pushes):
-    svc = PushService(db, clock, subject=SUBJECT)
+    svc = PushService(db, clock, subject=SUBJECT, user_id=owner_of(db).id)
     sub = svc.subscribe(
         PushSubscribeIn(endpoint=SUB["endpoint"], keys=PushKeys(p256dh="pk", auth="au"))
     )
-    sessions = SessionService(db, clock)
+    sessions = SessionService(db, clock, user_id=owner_of(db).id)
     sid = sessions.start(SessionStart(entry=SessionEntry.CRAVING)).id
     sessions.update(sid, SessionUpdate(swell_id="bored"))
     disp = Dispatcher(
@@ -238,8 +247,14 @@ def test_a_browser_that_keeps_failing_is_dropped(world) -> None:
 
 
 def test_push_does_not_stop_other_channels(db: Session, clock: FakeClock, pushes: Pushes) -> None:
-    PushService(db, clock, subject=SUBJECT).subscribe(
+    PushService(db, clock, subject=SUBJECT, user_id=owner_of(db).id).subscribe(
         PushSubscribeIn(endpoint=SUB["endpoint"], keys=PushKeys(p256dh="pk", auth="au"))
     )
-    assert [t.kind for t in Dispatcher(db, clock, vapid_subject=SUBJECT).targets()] == ["web-push"]
-    assert [t.kind for t in Dispatcher(db, clock).targets()] == ["web-push"]  # needs no setting
+    SessionService(db, clock, user_id=owner_of(db).id).start(
+        SessionStart(entry=SessionEntry.CRAVING)
+    )
+    cb = db.scalars(select(CheckBack)).one()
+    assert [t.kind for t in Dispatcher(db, clock, vapid_subject=SUBJECT).targets(cb)] == [
+        "web-push"
+    ]
+    assert [t.kind for t in Dispatcher(db, clock).targets(cb)] == ["web-push"]  # needs no setting

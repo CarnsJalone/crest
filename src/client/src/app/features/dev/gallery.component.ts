@@ -11,6 +11,7 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.com
 import { IconComponent } from '../../shared/ui/icon/icon.component';
 import { IntensityChipsComponent } from '../../shared/ui/intensity-chips/intensity-chips.component';
 import { OptionCardComponent } from '../../shared/ui/option-card/option-card.component';
+import { PasswordFieldComponent } from '../../shared/ui/password-field/password-field.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
 import { PrinciplesDeckComponent } from '../../shared/ui/principles-deck/principles-deck.component';
 import { RandomizerComponent } from '../../shared/ui/randomizer/randomizer.component';
@@ -23,6 +24,7 @@ import { WaveWashComponent } from '../../shared/ui/wave-wash/wave-wash.component
 
 import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
+import { ACCOUNT_ICONS } from '../account/account-icons';
 import { CodeBlockComponent } from '../../shared/ui/code-block/code-block.component';
 import { IconPickerComponent } from '../../shared/ui/icon-picker/icon-picker.component';
 import { FixBadgeComponent } from '../../shared/ui/fix-badge/fix-badge.component';
@@ -32,7 +34,7 @@ import { OrderedPickerComponent } from '../../shared/ui/ordered-picker/ordered-p
 import { SwitchComponent } from '../../shared/ui/switch/switch.component';
 import { SHAPE_ICONS } from '../shape/shape-icons';
 
-registerIcons({ ...CHOICE_ICONS, ...SHAPE_ICONS });
+registerIcons({ ...CHOICE_ICONS, ...SHAPE_ICONS, ...ACCOUNT_ICONS });
 
 const PRINCIPLES: Principle[] = [
   {
@@ -52,6 +54,7 @@ const PRINCIPLES: Principle[] = [
   selector: 'crest-gallery',
   imports: [
     RouterLink,
+    PasswordFieldComponent,
     CodeBlockComponent,
     IconPickerComponent,
     LockBadgeComponent,
@@ -174,6 +177,12 @@ const PRINCIPLES: Principle[] = [
         hint="Only you see this."
         [(value)]="note"
       />
+      <crest-password-field
+        label="Password"
+        hint="At least 8 characters."
+        autocomplete="new-password"
+        [(value)]="secret"
+      />
     </section>
 
     <section class="flex flex-col gap-3">
@@ -236,6 +245,7 @@ export class GalleryComponent {
   protected readonly intensity = signal<number | null>(null);
   protected readonly extended = signal<number | null>(null);
   protected readonly note = signal('');
+  protected readonly secret = signal('');
   protected readonly choice = signal<string | null>(null);
   protected readonly choices = [
     { id: 'bored', label: 'Bored and restless' },
