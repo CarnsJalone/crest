@@ -3,9 +3,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   EnvironmentInjector,
+  effect,
   inject,
 } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { AuthStore } from './core/auth/auth.store';
 
 @Component({
   selector: 'crest-root',
@@ -23,9 +25,16 @@ export class App {
     // load has a size budget, and nothing here is needed to ride a wave.
     const app = inject(ApplicationRef);
     const injector = inject(EnvironmentInjector);
-    setTimeout(
-      () => void import('./check-back/mount').then((m) => m.mountCheckBack(app, injector)),
-      1500,
-    );
+    const auth = inject(AuthStore);
+    let mounted = false;
+    // Only for a signed-in person: signed out, there is no wave to ask about.
+    effect(() => {
+      if (!auth.signedIn() || mounted) return;
+      mounted = true;
+      setTimeout(
+        () => void import('./check-back/mount').then((m) => m.mountCheckBack(app, injector)),
+        1500,
+      );
+    });
   }
 }

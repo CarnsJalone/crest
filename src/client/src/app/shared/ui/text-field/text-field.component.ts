@@ -10,10 +10,12 @@ let next = 0;
   template: `<label class="font-semibold" [for]="id">{{ label() }}</label>
     <input
       [id]="id"
-      type="text"
+      [type]="type()"
       maxlength="2000"
       enterkeyhint="done"
-      autocomplete="off"
+      [attr.autocomplete]="autocomplete()"
+      [attr.autocapitalize]="type() === 'text' && autocomplete() === 'off' ? null : 'none'"
+      [attr.spellcheck]="autocomplete() === 'off' ? null : 'false'"
       class="min-h-12 rounded-xl border border-line-strong bg-surface px-4 py-3 text-ink placeholder:text-muted"
       [value]="value()"
       (input)="onInput($event)"
@@ -27,6 +29,10 @@ export class TextFieldComponent {
   readonly label = input.required<string>();
   readonly hint = input('');
   readonly value = model('');
+  /** `url` and `email` bring the right phone keyboard. */
+  readonly type = input<'text' | 'url' | 'email'>('text');
+  /** Off by default (most fields are not for a browser to fill). Use `username` for a sign-in name. */
+  readonly autocomplete = input('off');
   protected readonly id = `crest-field-${next++}`;
 
   protected onInput(e: Event): void {

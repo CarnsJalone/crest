@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { HeaderComponent } from '../header/header.component';
 import { LayoutService } from '../layout.service';
-import { NAV_ITEMS } from '../nav';
+import { AuthStore } from '../../core/auth/auth.store';
+import { NAV_ITEMS, visibleNav } from '../nav';
 import { SafetyFooterComponent } from '../safety-footer/safety-footer.component';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 
@@ -20,7 +21,7 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block min-h-dvh' },
   template: `<crest-header />
-    <crest-sidebar [items]="nav" />
+    <crest-sidebar [items]="nav()" />
     <div class="flex min-h-[calc(100dvh-3.5rem)] flex-col lg:min-h-dvh lg:pl-18">
       <main id="main" class="gutter flex flex-1 flex-col py-8 lg:py-12"><router-outlet /></main>
       <div class="gutter">
@@ -30,9 +31,10 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
         />
       </div>
     </div>
-    <crest-bottom-nav [items]="nav" />`,
+    <crest-bottom-nav [items]="nav()" />`,
 })
 export class AppShellComponent {
-  protected readonly nav = NAV_ITEMS;
+  private readonly auth = inject(AuthStore);
+  protected readonly nav = computed(() => visibleNav(NAV_ITEMS, this.auth.isAdmin()));
   protected readonly layout = inject(LayoutService);
 }

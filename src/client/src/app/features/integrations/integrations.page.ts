@@ -2,12 +2,16 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import type { Integration, IntegrationKind } from '../../core/api/models';
+import { AuthStore } from '../../core/auth/auth.store';
 import { PAGE } from '../../shared/page';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
 import { SwitchComponent } from '../../shared/ui/switch/switch.component';
+import { OptionCardComponent } from '../../shared/ui/option-card/option-card.component';
+import { registerIcons } from '../../shared/ui/icon/icon-registry';
+import { ACCOUNT_ICONS } from '../account/account-icons';
 import { BrowserPushCard } from './browser-push.card';
 import { IntegrationsApi } from './integrations-api';
 
@@ -19,6 +23,7 @@ import { IntegrationsApi } from './integrations-api';
     BackLinkComponent,
     BrowserPushCard,
     ButtonComponent,
+    OptionCardComponent,
     PageTitleComponent,
     RouterLink,
     SwitchComponent,
@@ -34,6 +39,15 @@ import { IntegrationsApi } from './integrations-api';
     <a class="w-fit underline underline-offset-4" routerLink="help"
       >Setup and troubleshooting: what to configure, and what to check when nothing arrives</a
     >
+    @if (isAdmin()) {
+      <a
+        crest-option-card
+        routerLink="authentication"
+        heading="Authentication"
+        detail="How people sign in: passwords, and providers like Authelia, Authentik or Keycloak."
+        icon="shield-check"
+      ></a>
+    }
     @if (failed()) {
       <crest-alert message="Couldn't load your services. Try again in a moment." />
     }
@@ -89,6 +103,7 @@ import { IntegrationsApi } from './integrations-api';
 })
 export class IntegrationsPage {
   private readonly api = inject(IntegrationsApi);
+  protected readonly isAdmin = inject(AuthStore).isAdmin;
   protected readonly items = signal<Integration[]>([]);
   protected readonly kinds = signal<IntegrationKind[]>([]);
   protected readonly loaded = signal(false);
@@ -97,6 +112,7 @@ export class IntegrationsPage {
   protected readonly results = signal<Record<string, { ok: boolean; error?: string | null }>>({});
 
   constructor() {
+    registerIcons(ACCOUNT_ICONS);
     void this.load();
   }
 

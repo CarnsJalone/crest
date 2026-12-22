@@ -8,6 +8,7 @@ import {
   withViewTransitions,
 } from '@angular/router';
 import { routes } from './app.routes';
+import { AuthStore } from './core/auth/auth.store';
 import { FocusService } from './core/focus.service';
 import { errorInterceptor } from './core/http/error.interceptor';
 import { ThemeService } from './core/theme.service';
@@ -25,6 +26,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       inject(ThemeService);
       inject(FocusService);
+      return inject(AuthStore).load(); // who is signed in, before the first route runs
     }),
   ],
 };

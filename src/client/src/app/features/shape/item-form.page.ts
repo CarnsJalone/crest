@@ -193,17 +193,6 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
 
       <fieldset class="flex flex-col gap-5" [disabled]="readonly()">
         @if (which() === 'crest') {
-          <crest-text-field
-            label="Your name"
-            [value]="crest().name"
-            (valueChange)="patchCrest({ name: $event })"
-          />
-          <crest-text-field
-            label="Time zone"
-            hint="For example America/New_York"
-            [value]="crest().timezone"
-            (valueChange)="patchCrest({ timezone: $event })"
-          />
           <div class="flex flex-col gap-2">
             <label class="font-semibold" for="greetings">Greetings (one per line)</label>
             <textarea
@@ -213,7 +202,9 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
               [value]="crest().greetings"
               (input)="patchCrest({ greetings: $any($event.target).value })"
             ></textarea>
-            <span class="text-sm text-muted">Use {{ '{name}' }} to include your name.</span>
+            <span class="text-sm text-muted"
+              >Use {{ '{name}' }} to include the signed-in person's name.</span
+            >
           </div>
           @for (m of messages(''); track m) {
             <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
@@ -506,8 +497,6 @@ export class ItemFormPage {
   protected readonly showYaml = signal(false);
   protected readonly draft = signal<Draft>(emptyDraft());
   protected readonly crest = signal<CrestDraft>({
-    name: '',
-    timezone: 'UTC',
     greetings: '',
     checkBack: 15,
     breakMinutes: 3,

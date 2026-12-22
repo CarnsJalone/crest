@@ -15,11 +15,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import requests
 import uvicorn
 
 from crest.main import create_app
 from crest.settings import Settings
-from tests.conftest import FIXTURE
+from tests.conftest import ADMIN, FIXTURE
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
@@ -67,7 +68,22 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-def _serve(settings: Settings) -> Iterator[str]:
+# The admin session of each running test server, by port. Every browser context carries it
+# (see `_Signed`), so these tests start signed in; the sign-in pages have their own tests.
+SESSIONS: dict[int, str] = {}
+
+
+def _admin_session(url: str) -> str:
+    """Make the first admin (or sign in if this database has one) and return the cookie."""
+    body = {"username": ADMIN[0], "password": ADMIN[1]}
+    r = requests.post(f"{url}/api/v1/auth/setup", json={**body, "display_name": "Test admin"})
+    if r.status_code == 409:  # the same database was served before (a restart test)
+        r = requests.post(f"{url}/api/v1/auth/login", json=body)
+    r.raise_for_status()
+    return r.cookies["crest_session"] or ""
+
+
+def _serve(settings: Settings, *, admin: bool = True) -> Iterator[str]:
     port = _free_port()
     server = uvicorn.Server(uvicorn.Config(create_app(settings), port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
@@ -77,7 +93,11 @@ def _serve(settings: Settings) -> Iterator[str]:
         if time.monotonic() > deadline:
             pytest.fail("server did not start")
         time.sleep(0.05)
-    yield f"http://127.0.0.1:{port}"
+    url = f"http://127.0.0.1:{port}"
+    if admin:
+        SESSIONS[port] = _admin_session(url)
+    yield url
+    SESSIONS.pop(port, None)
     server.should_exit = True
     thread.join(timeout=5)
 
@@ -137,7 +157,67 @@ def _context(browser: Any, device: str, theme: str) -> Any:
     opts.pop("default_browser_type", None)
     ctx = browser.new_context(**opts, color_scheme=theme)
     ctx.add_init_script(SEED_RANDOM)
-    return ctx
+    return _Signed(ctx)
+
+
+def _port(url: str) -> int:
+    return int(url.split("//", 1)[1].split("/", 1)[0].rsplit(":", 1)[-1])
+
+
+def _cookie_for(url: str, headers: dict[str, str] | None = None) -> dict[str, str]:
+    token = SESSIONS.get(_port(url))
+    return {**(headers or {}), **({"cookie": f"crest_session={token}"} if token else {})}
+
+
+class _Requests:
+    """`ctx.request` (the API client) does not go through `route`, so it adds the cookie itself."""
+
+    def __init__(self, inner: Any):
+        self._inner = inner
+
+    def __getattr__(self, name: str) -> Any:
+        method = getattr(self._inner, name)
+        if name not in {"get", "post", "put", "patch", "delete", "fetch", "head"}:
+            return method
+
+        def call(url: str, **kw: Any) -> Any:
+            return method(url, **{**kw, "headers": _cookie_for(url, kw.get("headers"))})
+
+        return call
+
+
+class _Signed:
+    """A browser context that is signed in as the test server's admin, whichever server it visits.
+
+    Servers share a cookie jar (cookies ignore ports), so the session for a server is put in just
+    before the context first reaches it, and a context normally only visits one server.
+    """
+
+    def __init__(self, ctx: Any):
+        self._ctx = ctx
+        self.request = _Requests(ctx.request)
+
+    def new_page(self) -> Any:
+        page = self._ctx.new_page()
+        goto = page.goto
+
+        def go(url: str, **kw: Any) -> Any:
+            self.sign_in(url)
+            return goto(url, **kw)
+
+        page.goto = go
+        return page
+
+    def sign_in(self, url: str) -> None:
+        token = SESSIONS.get(_port(url))
+        if token:
+            host = url.split("//", 1)[1].split("/", 1)[0].rsplit(":", 1)[0]
+            self._ctx.add_cookies(
+                [{"name": "crest_session", "value": token, "domain": host, "path": "/"}]
+            )
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._ctx, name)
 
 
 def _check(page: Any, shots: Path, tag: str, step: str) -> None:

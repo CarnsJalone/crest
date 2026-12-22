@@ -1,5 +1,6 @@
 import { isDevMode } from '@angular/core';
 import type { Routes } from '@angular/router';
+import { authGuard, guestGuard } from './core/auth/auth.guard';
 
 const dev: Routes = isDevMode()
   ? [
@@ -18,7 +19,20 @@ const dev: Routes = isDevMode()
 
 export const routes: Routes = [
   {
+    path: 'login',
+    title: 'Sign in',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/login.page').then((m) => m.LoginPage),
+  },
+  {
+    path: 'setup',
+    title: 'Welcome to crest',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/setup.page').then((m) => m.SetupPage),
+  },
+  {
     path: '',
+    canActivate: [authGuard],
     loadComponent: () =>
       import('./layout/app-shell/app-shell.component').then((m) => m.AppShellComponent),
     children: [
@@ -47,6 +61,7 @@ export const routes: Routes = [
   },
   {
     path: '',
+    canActivate: [authGuard],
     loadComponent: () =>
       import('./layout/flow-shell/flow-shell.component').then((m) => m.FlowShellComponent),
     children: [

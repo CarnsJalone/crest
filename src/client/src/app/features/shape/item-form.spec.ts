@@ -151,6 +151,14 @@ describe('item form: break types', () => {
     expect(toData('break', fromData('break', data))).toEqual(data);
   });
 
+  it('does not add a profile block (name and time zone live on the account now)', () => {
+    const d = crestFromData({ greetings: ['x'], break_minutes: 9 });
+    expect(crestToData(d)).not.toHaveProperty('profile');
+    expect(crestToData(crestFromData({ profile: { name: 'A' }, greetings: [] }))).toHaveProperty(
+      'profile',
+    );
+  });
+
   it('keeps the general settings when the rest of crest.yaml is saved', () => {
     const d = crestFromData({ profile: { name: 'A' }, greetings: ['x'], break_minutes: 9 });
     expect(crestToData(d)).toMatchObject({ break_minutes: 9, check_back_minutes: 15 });
