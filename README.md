@@ -34,17 +34,15 @@ uv run uvicorn crest.main:create_app --factory --reload
 
 To run it the way production does (one process, the built app, `CREST_ENV=prod`), use
 `./.dev/prod-build.ps1` from the repo root (PowerShell; `-SkipBuild`, `-Port`, `-ListenAll`, `-CleanInstall`). It
-compiles the client into `src/api/crest/spa/` and starts uvicorn. Browser notifications only work in
-this mode; the in-app page Settings › Integrations › Setup and troubleshooting has the steps and
-live checks.
+compiles the client into `src/api/crest/spa/` and starts uvicorn. To try browser notifications, see
+[Notifications](docs/notifications.md).
 
 The web app is an Angular SPA in `src/client/` (Node 22+, `.nvmrc`). It only talks to `/api/v1`.
 
 ```bash
 cd src/client   # from the repo root
 npm ci
-npm start            # ng serve on :4200, proxies /api to the API on :8000; has the notification
-                     # worker too (push only, it caches nothing: ngsw-config.dev.json)
+npm start            # ng serve on :4200, proxies /api to the API on :8000
 npm run build        # production build -> src/api/crest/spa (FastAPI serves it; one deployable)
 npm run lint && npm test
 # After changing an API route or schema:
@@ -161,39 +159,14 @@ scope: break                # break (default) = only with breaks that list it
   still shows the setup it was ridden with. Changing nothing changes nothing (same content hash).
 - Over HTTP: `GET /api/v1/swells`, `/swells/{id}`, `/swells/{id}/random`, `/breaks/{id}`,
   `/principles?scope=global`, `POST /api/v1/sessions/{id}/breaks/{break}/start` and `.../finish`
-  (a timed break answers with `ends_at`), `GET /api/v1/check-backs/pending` (plus `/{id}/seen` and
-  `/{id}/snooze`), and `POST /api/v1/config/validate` to check a config without saving it.
+  (a timed break answers with `ends_at`), and `POST /api/v1/config/validate` to check a config
+  without saving it. Check-back routes are in [Notifications](docs/notifications.md#api).
 
-### Integrations: sending a check-back elsewhere
+### Notifications
 
-Settings › Integrations (`/settings/integrations`) connects services that hear about a check-back when
-the app has not shown it itself. Today there is one kind, **Apprise** (a self-hosted gateway to many
-services; give it a saved config key or service URLs). A background worker in the web process
-(`crest/scheduler.py`, every `CREST_SCHEDULER_INTERVAL_SECONDS`, default 15) sends each due check-back
-once, after a short grace (`CREST_CHECK_BACK_GRACE_SECONDS`, default 20) in which the open app can
-show it first, to every enabled service. The message is always the same ("How's the water?"). It
-carries a link only if `CREST_PUBLIC_URL` is set. Each attempt is logged without the text; one broken
-service never stops the others. Secrets are never returned by the API (shown as `********`; sending
-that back keeps the saved value). API: `GET /api/v1/integrations/catalog`, `GET/POST /integrations`,
-`GET/PATCH/DELETE /integrations/{id}`, `POST /integrations/{id}/test`. Set `CREST_SCHEDULER_ENABLED=false`
-to turn the worker off.
-
-### Browser notifications (Web Push)
-
-On the same page, **This browser** turns on notifications that arrive even when crest is closed.
-It works with no setup. Push services ask every sender for a contact, so crest gives them
-`CREST_PUBLIC_URL` when that is an https address (no email is sent); without one it uses a fixed
-fallback that Google, Mozilla and Microsoft accept and Apple refuses, so Safari needs an https
-`CREST_PUBLIC_URL`. `CREST_VAPID_SUBJECT` (a `mailto:` address or an https URL) overrides the contact.
-The server makes its signing key pair on first use and keeps it in the database
-(`CREST_VAPID_PRIVATE_KEY` brings your own). It
-needs HTTPS (or `localhost`) and the Angular service worker: `ng serve` has a push-only one, the
-production build also caches the app shell. Each push is the same neutral line, always shown as a
-notification. Delivery: Android always; iPhone and iPad only for a Home Screen app (iOS 16.4+);
-Windows, Mac and Linux while the browser is running. A browser the push service reports gone (404,
-410), or that fails five times in a row, is forgotten; the page re-subscribes on the next visit.
-API: `GET /api/v1/push/config`, `GET/POST /push/subscriptions`, `DELETE /push/subscriptions/{id}`,
-`POST /push/subscriptions/{id}/test`.
+Check-backs ("how did it go?") reach you in the open app, as browser notifications, or through
+Apprise (email, chat and more). How it works, setup and settings:
+[docs/notifications.md](docs/notifications.md).
 
 ### Shape: editing in the app
 

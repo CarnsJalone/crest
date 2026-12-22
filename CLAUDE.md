@@ -25,7 +25,7 @@ requirement.
 wave, its cause a swell, a helper a break, getting through it riding it out, the editor is Shape).
 Action buttons stay plain ("Save", "Download") when a theme word would hide what happens.
 Design: [PLAN.md](PLAN.md). Brief: [PROMPT.md](PROMPT.md) (wins on conflict; flag it).
-Status and commands: [README.md](README.md).
+Status and commands: [README.md](README.md). Notifications (check-backs, push, Apprise, their settings): [docs/notifications.md](docs/notifications.md); keep notification details there, not in the README.
 
 ## Architecture direction
 - API-first: `/api/v1` and (later) MCP are thin adapters over one service layer in
