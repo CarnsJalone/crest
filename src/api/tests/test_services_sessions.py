@@ -2,9 +2,16 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from crest import models as m
-from crest.models.enums import SessionEntry, SessionOutcome
-from crest.schemas.sessions import EventIn, SessionStart, SessionUpdate, SlipIn
+from crest.models.enums.session_entry import SessionEntry
+from crest.models.enums.session_outcome import SessionOutcome
+from crest.models.event_type import EventType
+from crest.models.session_event import SessionEvent
+from crest.models.slip import Slip
+from crest.models.urge_session import UrgeSession
+from crest.schemas.sessions.event_in import EventIn
+from crest.schemas.sessions.session_start import SessionStart
+from crest.schemas.sessions.session_update import SessionUpdate
+from crest.schemas.sessions.slip_in import SlipIn
 from crest.services.errors import Conflict, Invalid, NotFound
 from crest.services.sessions import SessionService
 from tests.conftest import FakeClock
@@ -14,10 +21,10 @@ CRAVING = SessionStart(entry=SessionEntry.CRAVING)
 
 def events(db: Session, sid: str) -> list[str]:
     q = (
-        select(m.EventType.code)
-        .join(m.SessionEvent, m.SessionEvent.event_type_id == m.EventType.id)
-        .where(m.SessionEvent.session_id == sid)
-        .order_by(m.SessionEvent.id)
+        select(EventType.code)
+        .join(SessionEvent, SessionEvent.event_type_id == EventType.id)
+        .where(SessionEvent.session_id == sid)
+        .order_by(SessionEvent.id)
     )
     return list(db.scalars(q))
 
@@ -151,7 +158,7 @@ def test_slip_on_the_open_session(sessions: SessionService, db: Session) -> None
     sid = ride(sessions)
     out = sessions.slip(None, SlipIn(swell_id="stressed", next_time_note="call earlier"))
     assert out.id == sid and out.outcome is SessionOutcome.SLIPPED and out.swell_id == "bored"
-    slip = db.get(m.Slip, sid)
+    slip = db.get(Slip, sid)
     assert (
         slip is not None and slip.swell_id == "stressed" and slip.next_time_note == "call earlier"
     )
@@ -167,7 +174,7 @@ def test_standalone_slip_makes_its_own_session(sessions: SessionService, db: Ses
 def test_bad_slip_writes_nothing(sessions: SessionService, db: Session) -> None:
     with pytest.raises(Invalid):
         sessions.slip(None, SlipIn(swell_id="ghost"))
-    assert db.scalars(select(m.UrgeSession)).all() == []
+    assert db.scalars(select(UrgeSession)).all() == []
     checkin = sessions.start(SessionStart(entry=SessionEntry.OK_CHECKIN)).id
     with pytest.raises(Conflict):
         sessions.slip(checkin, SlipIn())

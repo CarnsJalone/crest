@@ -3,21 +3,21 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
 
-from crest.api.v1.deps import Sessions, Stats
-from crest.models.enums import SessionEntry
-from crest.schemas.sessions import (
-    BreakFinishIn,
-    BreakStartOut,
-    CheckBackOut,
-    EventIn,
-    EventOut,
-    OpenSessionOut,
-    SessionOut,
-    SessionStart,
-    SessionUpdate,
-    SlipIn,
-    SnoozeIn,
-)
+from crest.api.v1.deps import Breaks, CheckBacks, Sessions, Stats
+from crest.models.enums.session_entry import SessionEntry
+from crest.schemas.sessions.break_extend_in import BreakExtendIn
+from crest.schemas.sessions.break_finish_in import BreakFinishIn
+from crest.schemas.sessions.break_run_out import BreakRunOut
+from crest.schemas.sessions.check_back_out import CheckBackOut
+from crest.schemas.sessions.event_in import EventIn
+from crest.schemas.sessions.event_out import EventOut
+from crest.schemas.sessions.open_session_out import OpenSessionOut
+from crest.schemas.sessions.session_out import SessionOut
+from crest.schemas.sessions.session_start import SessionStart
+from crest.schemas.sessions.session_update import SessionUpdate
+from crest.schemas.sessions.slip_in import SlipIn
+from crest.schemas.sessions.snooze_in import SnoozeIn
+from crest.schemas.sessions.still_riding_in import StillRidingIn
 from crest.schemas.stats import HistoryOut
 
 router = APIRouter(tags=["sessions"])
@@ -78,21 +78,33 @@ def add_event(session_id: str, data: EventIn, svc: Sessions, response: Response)
 
 @router.post(
     "/sessions/{session_id}/breaks/{break_id}/start",
-    response_model=BreakStartOut,
+    response_model=BreakRunOut,
     status_code=CREATED,
 )
-def start_break(session_id: str, break_id: str, svc: Sessions) -> BreakStartOut:
-    """Begin a break on a craving session. A timed break says when it ends (`ends_at`)."""
-    return svc.start_break(session_id, break_id)
+def start_break(session_id: str, break_id: str, svc: Breaks) -> BreakRunOut:
+    """Start a break: it locks the wave and starts its timer. 409 `break_active` if one runs."""
+    return svc.start(session_id, break_id)
 
 
-@router.post(
-    "/sessions/{session_id}/breaks/{break_id}/finish",
-    status_code=status.HTTP_204_NO_CONTENT,
-)
-def finish_break(session_id: str, break_id: str, data: BreakFinishIn, svc: Sessions) -> None:
-    """Record how a break ended: `done`, `skipped` or `stopped`."""
-    svc.finish_break(session_id, break_id, data)
+@router.post("/sessions/{session_id}/breaks/active/extend", response_model=BreakRunOut)
+def extend_break(session_id: str, data: BreakExtendIn, svc: Breaks) -> BreakRunOut:
+    """Add 1, 3, 5 or 10 minutes (at most 120 from the start). 409 `no_active_break`."""
+    return svc.extend(session_id, data.minutes)
+
+
+@router.post("/sessions/{session_id}/breaks/active/finish", status_code=status.HTTP_204_NO_CONTENT)
+def finish_break(session_id: str, svc: Breaks, data: BreakFinishIn | None = None) -> None:
+    """The Done button: free the wave. `result` is `done` (default) or `stopped`."""
+    svc.finish(session_id, data or BreakFinishIn())
+
+
+@router.post("/sessions/{session_id}/still-riding", response_model=SessionOut)
+def still_riding(session_id: str, svc: Sessions, data: StillRidingIn | None = None) -> SessionOut:
+    """ "I'm still riding": the wave stays open; pick another break.
+
+    The rating belongs to the break just finished.
+    """
+    return svc.still_riding(session_id, data or StillRidingIn())
 
 
 @router.post("/sessions/{session_id}/slip", response_model=SessionOut, status_code=CREATED)
@@ -107,18 +119,18 @@ def log_slip_without_session(data: SlipIn, svc: Sessions) -> SessionOut:
 
 
 @router.get("/check-backs/pending", response_model=list[CheckBackOut])
-def pending_check_backs(svc: Sessions) -> list[CheckBackOut]:
+def pending_check_backs(svc: CheckBacks) -> list[CheckBackOut]:
     """Moments waiting to ask "how did it go?" on the open wave, soonest first."""
-    return svc.check_backs()
+    return svc.pending()
 
 
 @router.post("/check-backs/{check_back_id}/seen", response_model=CheckBackOut)
-def check_back_seen(check_back_id: str, svc: Sessions) -> CheckBackOut:
+def check_back_seen(check_back_id: str, svc: CheckBacks) -> CheckBackOut:
     """The app showed it; nothing else needs to send it. Safe to call twice."""
-    return svc.check_back_seen(check_back_id)
+    return svc.seen(check_back_id)
 
 
 @router.post("/check-backs/{check_back_id}/snooze", response_model=CheckBackOut)
-def snooze_check_back(check_back_id: str, data: SnoozeIn, svc: Sessions) -> CheckBackOut:
-    """Ask again in 3, 5 or 10 minutes (at most three snoozes per wave)."""
-    return svc.snooze_check_back(check_back_id, data)
+def snooze_check_back(check_back_id: str, data: SnoozeIn, svc: CheckBacks) -> CheckBackOut:
+    """Ask again in 3, 5 or 10 minutes (a break timer moves the break's end instead)."""
+    return svc.snooze(check_back_id, data)

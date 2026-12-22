@@ -34,9 +34,8 @@ uv run uvicorn crest.main:create_app --factory --reload
 
 To run it the way production does (one process, the built app, `CREST_ENV=prod`), use
 `./.dev/prod-build.ps1` from the repo root (PowerShell; `-SkipBuild`, `-Port`, `-ListenAll`, `-CleanInstall`). It
-compiles the client into `src/api/crest/spa/` and starts uvicorn. Browser notifications only work in
-this mode; the in-app page Settings › Integrations › Setup and troubleshooting has the steps and
-live checks.
+compiles the client into `src/api/crest/spa/` and starts uvicorn. To try browser notifications, see
+[Notifications](docs/notifications.md).
 
 The web app is an Angular SPA in `src/client/` (Node 22+, `.nvmrc`). It only talks to `/api/v1`.
 
@@ -59,6 +58,13 @@ Checks (all must pass before a milestone is done):
 ```bash
 # build the client first (cd ../client && npm run build); pytest includes the browser e2e (needs Chrome)
 uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest
+```
+
+By default each e2e test that loops over devices and themes runs once, on the first device and theme
+it lists. At a milestone, run the full device x theme matrix by hand (it takes several minutes):
+
+```bash
+uv run pytest tests/e2e --matrix
 ```
 
 ## The config
@@ -96,6 +102,7 @@ are errors too, so a typo fails loudly instead of vanishing.
 profile: { name: Friend, timezone: UTC }   # timezone: IANA name; days and hours are bucketed in it
 greetings: ["Hello there. Come on in."]        # one is picked at random; {name} is replaced
 check_back_minutes: 15                      # how long a wave can sit open before "how did it go?"
+break_minutes: 3                            # default timer for a break that sets no `minutes` of its own
 ```
 
 ```yaml
@@ -115,17 +122,26 @@ id: short-walk
 name: Take a short walk
 description: Step outside for a few minutes. Leave your phone behind if you can.
 type: background-task       # optional. guided-instructions (default) | background-task
-minutes: 3                  # background-task only: the timer (default 3)
+minutes: 3                  # optional, any type: this break's timer (default: break_minutes)
+start_label: Head out       # optional: the start button text (default: the type's own)
+done_label: I'm back        # optional: the done button text, e.g. "I sent the text"
 principles:                 # optional: shown on the break's page
   - id: change-the-scene
 ```
+
+Every break is started (the start button locks you into it), timed, and ended with a Done button.
+`minutes`, `start_label` and `done_label` work on every type. The start and done texts default to
+what the type says (guided: Start / Done; background task: Start / I'm back). While it runs you can
+add +1, +3, +5 or +10 minutes. After Done you re-rate the wave and pick one of three endings: I rode
+it out, I'm still riding (the wave stays open and you pick another break; a wave keeps its breaks in
+order, each with its own re-rating), or I slipped. Only "I rode it out" counts a wave as ridden.
+`break_minutes` in `crest.yaml` (Settings › General in the app) is the default timer.
 
 A break's `type` decides how it is done:
 
 - `guided-instructions` (the default): read it and press Done, or give it `steps` (one at a time, each
   with an optional `seconds` timer). Steps only apply to this type.
-- `background-task`: go do it away from the screen. Starting it begins a `minutes` timer (default 3);
-  when it ends, or you tap "I'm back", the app asks how the wave is now. `minutes` only applies here.
+- `background-task`: go do it away from the screen; the timer brings you back.
 - `game` is reserved for a short visual game and is refused until it is built.
 
 ```yaml
@@ -159,37 +175,16 @@ scope: break                # break (default) = only with breaks that list it
   and store the links between swells, breaks and principles per config version, so every past wave
   still shows the setup it was ridden with. Changing nothing changes nothing (same content hash).
 - Over HTTP: `GET /api/v1/swells`, `/swells/{id}`, `/swells/{id}/random`, `/breaks/{id}`,
-  `/principles?scope=global`, `POST /api/v1/sessions/{id}/breaks/{break}/start` and `.../finish`
-  (a timed break answers with `ends_at`), `GET /api/v1/check-backs/pending` (plus `/{id}/seen` and
-  `/{id}/snooze`), and `POST /api/v1/config/validate` to check a config without saving it.
+  `/principles?scope=global`, `POST /api/v1/sessions/{id}/breaks/{break}/start` (answers with the run and its
+  `ends_at`; 409 `break_active` if one is running), `.../breaks/active/extend`, `.../breaks/active/finish`,
+  `POST /api/v1/sessions/{id}/still-riding` ("I'm still riding": same wave, the rating goes on the break just finished), and `POST /api/v1/config/validate` to check a config
+  without saving it. Check-back routes are in [Notifications](docs/notifications.md#api).
 
-### Integrations: sending a check-back elsewhere
+### Notifications
 
-Settings › Integrations (`/settings/integrations`) connects services that hear about a check-back when
-the app has not shown it itself. Today there is one kind, **Apprise** (a self-hosted gateway to many
-services; give it a saved config key or service URLs). A background worker in the web process
-(`crest/scheduler.py`, every `CREST_SCHEDULER_INTERVAL_SECONDS`, default 15) sends each due check-back
-once, after a short grace (`CREST_CHECK_BACK_GRACE_SECONDS`, default 20) in which the open app can
-show it first, to every enabled service. The message is always the same ("How's the water?"). It
-carries a link only if `CREST_PUBLIC_URL` is set. Each attempt is logged without the text; one broken
-service never stops the others. Secrets are never returned by the API (shown as `********`; sending
-that back keeps the saved value). API: `GET /api/v1/integrations/catalog`, `GET/POST /integrations`,
-`GET/PATCH/DELETE /integrations/{id}`, `POST /integrations/{id}/test`. Set `CREST_SCHEDULER_ENABLED=false`
-to turn the worker off.
-
-### Browser notifications (Web Push)
-
-On the same page, **This browser** turns on notifications that arrive even when crest is closed.
-Set `CREST_VAPID_SUBJECT` (a `mailto:` address or an https URL the push services can reach; Apple
-refuses a bad one) and push is available; until then the card says so. The server makes its signing
-key pair on first use and keeps it in the database (`CREST_VAPID_PRIVATE_KEY` brings your own). It
-needs HTTPS (or `localhost`) and the production build, because it registers the Angular service
-worker, which also caches the app shell. Each push is the same neutral line, always shown as a
-notification. Delivery: Android always; iPhone and iPad only for a Home Screen app (iOS 16.4+);
-Windows, Mac and Linux while the browser is running. A browser the push service reports gone (404,
-410), or that fails five times in a row, is forgotten; the page re-subscribes on the next visit.
-API: `GET /api/v1/push/config`, `GET/POST /push/subscriptions`, `DELETE /push/subscriptions/{id}`,
-`POST /push/subscriptions/{id}/test`.
+Check-backs ("how did it go?") reach you in the open app, as browser notifications, or through
+Apprise (email, chat and more). How it works, setup and settings:
+[docs/notifications.md](docs/notifications.md).
 
 ### Shape: editing in the app
 

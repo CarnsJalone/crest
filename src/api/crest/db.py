@@ -21,6 +21,13 @@ def _sqlite_pragmas(dbapi_conn: Any, _record: Any) -> None:
     cur.close()
 
 
+def _enforce_foreign_keys(dbapi_conn: Any, _record: Any, _proxy: Any) -> None:
+    # A migration switches enforcement off on its connection; never hand that back out.
+    cur = dbapi_conn.cursor()
+    cur.execute("PRAGMA foreign_keys=ON")
+    cur.close()
+
+
 def make_engine(settings: Settings) -> Engine:
     settings.database_path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(
@@ -29,6 +36,7 @@ def make_engine(settings: Settings) -> Engine:
         connect_args={"check_same_thread": False},
     )
     event.listen(engine, "connect", _sqlite_pragmas)
+    event.listen(engine, "checkout", _enforce_foreign_keys)
     return engine
 
 

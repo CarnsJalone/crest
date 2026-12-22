@@ -3,8 +3,15 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from crest import models as m
-from crest.models.enums import PrincipleScope
+from crest.models.break_ import Break
+from crest.models.break_principle import BreakPrinciple
+from crest.models.config_version import ConfigVersion
+from crest.models.enums.principle_scope import PrincipleScope
+from crest.models.greeting import Greeting
+from crest.models.principle import Principle
+from crest.models.profile import Profile
+from crest.models.swell import Swell
+from crest.models.swell_break import SwellBreak
 
 
 class ConfigRepo:
@@ -13,37 +20,33 @@ class ConfigRepo:
 
     def current_version_id(self) -> int | None:
         return self.s.scalar(
-            select(m.ConfigVersion.id)
-            .order_by(m.ConfigVersion.activated_at.desc(), m.ConfigVersion.id.desc())
+            select(ConfigVersion.id)
+            .order_by(ConfigVersion.activated_at.desc(), ConfigVersion.id.desc())
             .limit(1)
         )
 
-    def profile(self) -> m.Profile | None:
-        return self.s.get(m.Profile, 1)
+    def profile(self) -> Profile | None:
+        return self.s.get(Profile, 1)
 
     def greetings(self, version_id: int) -> list[str]:
         return list(
             self.s.scalars(
-                select(m.Greeting.text)
-                .where(m.Greeting.config_version_id == version_id)
-                .order_by(m.Greeting.position)
+                select(Greeting.text)
+                .where(Greeting.config_version_id == version_id)
+                .order_by(Greeting.position)
             )
         )
 
     # ---- swells ------------------------------------------------------------------------------
 
-    def swells(self, version_id: int) -> list[m.Swell]:
-        in_version = select(m.SwellBreak.swell_id).where(
-            m.SwellBreak.config_version_id == version_id
-        )
+    def swells(self, version_id: int) -> list[Swell]:
+        in_version = select(SwellBreak.swell_id).where(SwellBreak.config_version_id == version_id)
         return list(
-            self.s.scalars(
-                select(m.Swell).where(m.Swell.id.in_(in_version)).order_by(m.Swell.position)
-            )
+            self.s.scalars(select(Swell).where(Swell.id.in_(in_version)).order_by(Swell.position))
         )
 
-    def swell(self, swell_id: str) -> m.Swell | None:
-        return self.s.get(m.Swell, swell_id)
+    def swell(self, swell_id: str) -> Swell | None:
+        return self.s.get(Swell, swell_id)
 
     def swell_ids(self, version_id: int) -> set[str]:
         return {s.id for s in self.swells(version_id)}
@@ -51,55 +54,51 @@ class ConfigRepo:
     def swell_break_ids(self, swell_id: str, version_id: int) -> list[str]:
         return list(
             self.s.scalars(
-                select(m.SwellBreak.break_id)
-                .where(
-                    m.SwellBreak.config_version_id == version_id, m.SwellBreak.swell_id == swell_id
-                )
-                .order_by(m.SwellBreak.position)
+                select(SwellBreak.break_id)
+                .where(SwellBreak.config_version_id == version_id, SwellBreak.swell_id == swell_id)
+                .order_by(SwellBreak.position)
             )
         )
 
     # ---- breaks ------------------------------------------------------------------------------
 
-    def breaks(self, ids: list[str]) -> list[m.Break]:
-        by_id = {b.id: b for b in self.s.scalars(select(m.Break).where(m.Break.id.in_(ids)))}
+    def breaks(self, ids: list[str]) -> list[Break]:
+        by_id = {b.id: b for b in self.s.scalars(select(Break).where(Break.id.in_(ids)))}
         return [by_id[i] for i in ids if i in by_id]
 
-    def break_(self, break_id: str) -> m.Break | None:
-        return self.s.get(m.Break, break_id)
+    def break_(self, break_id: str) -> Break | None:
+        return self.s.get(Break, break_id)
 
     def break_ids(self, version_id: int) -> set[str]:
         return set(
             self.s.scalars(
-                select(m.SwellBreak.break_id).where(m.SwellBreak.config_version_id == version_id)
+                select(SwellBreak.break_id).where(SwellBreak.config_version_id == version_id)
             )
         )
 
     def break_principle_ids(self, break_id: str, version_id: int) -> list[str]:
         return list(
             self.s.scalars(
-                select(m.BreakPrinciple.principle_id)
+                select(BreakPrinciple.principle_id)
                 .where(
-                    m.BreakPrinciple.config_version_id == version_id,
-                    m.BreakPrinciple.break_id == break_id,
+                    BreakPrinciple.config_version_id == version_id,
+                    BreakPrinciple.break_id == break_id,
                 )
-                .order_by(m.BreakPrinciple.position)
+                .order_by(BreakPrinciple.position)
             )
         )
 
     # ---- principles --------------------------------------------------------------------------
 
-    def principles(self, ids: list[str]) -> list[m.Principle]:
-        by_id = {
-            p.id: p for p in self.s.scalars(select(m.Principle).where(m.Principle.id.in_(ids)))
-        }
+    def principles(self, ids: list[str]) -> list[Principle]:
+        by_id = {p.id: p for p in self.s.scalars(select(Principle).where(Principle.id.in_(ids)))}
         return [by_id[i] for i in ids if i in by_id]
 
-    def principle(self, principle_id: str) -> m.Principle | None:
-        return self.s.get(m.Principle, principle_id)
+    def principle(self, principle_id: str) -> Principle | None:
+        return self.s.get(Principle, principle_id)
 
-    def active_principles(self, scope: PrincipleScope | None = None) -> list[m.Principle]:
-        q = select(m.Principle).where(m.Principle.archived_at.is_(None))
+    def active_principles(self, scope: PrincipleScope | None = None) -> list[Principle]:
+        q = select(Principle).where(Principle.archived_at.is_(None))
         if scope is not None:
-            q = q.where(m.Principle.scope == scope)
-        return list(self.s.scalars(q.order_by(m.Principle.position)))
+            q = q.where(Principle.scope == scope)
+        return list(self.s.scalars(q.order_by(Principle.position)))

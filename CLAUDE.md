@@ -25,7 +25,7 @@ requirement.
 wave, its cause a swell, a helper a break, getting through it riding it out, the editor is Shape).
 Action buttons stay plain ("Save", "Download") when a theme word would hide what happens.
 Design: [PLAN.md](PLAN.md). Brief: [PROMPT.md](PROMPT.md) (wins on conflict; flag it).
-Status and commands: [README.md](README.md).
+Status and commands: [README.md](README.md). Notifications (check-backs, push, Apprise, their settings): [docs/notifications.md](docs/notifications.md); keep notification details there, not in the README.
 
 ## Architecture direction
 - API-first: `/api/v1` and (later) MCP are thin adapters over one service layer in
@@ -40,10 +40,17 @@ Status and commands: [README.md](README.md).
   with the files at startup (the file wins on an id clash; the app copy is dropped), validated together,
   and synced as a new config version on every write. File items are read-only in the API and UI; the
   app never writes the config dir (export is a download). Spec: `.rnd/06`.
-- SQLite + SQLAlchemy 2 + Alembic. Migrations run at startup. One instance only.
+- SQLite + SQLAlchemy 2 + Alembic. Migrations run at startup, with foreign keys off (`migrations/env.py`;
+  batch mode drops tables, which would otherwise cascade-delete child rows). One instance only.
 - Layers: `repositories/` (SQL, return None) → `services/` (logic; each write method is one
   commit; raise `services.errors`) → `api/v1` (thin routes; errors map to 404/409/422). Services
   take `now`/`rng`; the app keeps them on `app.state` so tests can swap them.
+- **One model per file** (user rule, keeps code modular and SOLID): every SQLAlchemy model gets its own
+  module in `crest/models/` (`urge_session.py`, `check_back.py`, ...) and every enum its own module
+  in `crest/models/enums/`; Pydantic schemas likewise where a class stands alone (a tiny private
+  helper may sit beside the one class that uses it). No barrel modules of definitions:
+  `models/__init__.py` only imports the model modules so `Base.metadata` is complete; code
+  imports each class from its own module. Applies to every new or touched model.
 - UI: an Angular SPA in `src/client/` (M6, spec `.rnd/04`; the old JinjaX/htmx/Alpine UI is gone). It talks only to `/api/v1`, using types generated from OpenAPI (`crest openapi` → `src/client/openapi.json` → `npm run api:types`; both are drift-checked). Signals, standalone,
   OnPush, zoneless; feature stores and presentational `shared/ui` components; Chart.js only in the lazy
   reports chunk. The prod build is served by FastAPI from `src/api/crest/spa/`, so there is one image. Style only with
@@ -53,8 +60,15 @@ Status and commands: [README.md](README.md).
   view per `BreakType`). Check-backs ("how did it go?") are server-owned rows; every channel that
   asks reads them. Outbound channels are integrations: `crest/integrations/` (one strategy per kind,
   secrets redacted in the API) fed by `services/notify.py` and the in-process worker `scheduler.py`;
-  browser push (`integrations/webpush.py`, `services/push.py`, VAPID) is a built-in target; the app shows a check-back first, the worker sends only what is still unseen. Spec: `.rnd/07`.
+  browser push (`integrations/webpush.py`, `services/push.py`, VAPID) is a built-in target that needs no setup (its contact comes from `CREST_PUBLIC_URL`, `services/push.py::contact_for`); the app shows a check-back first, the worker sends only what is still unseen. Spec: `.rnd/07` (push contact; it resumes after `.rnd/06`).
+- Break flow (specs `.rnd/08`, then `.rnd/09`, current): every break is started, timed and locked (`break_run` row,
+  one unfinished per wave), can be extended, ends with a configurable Done label, then a re-rate
+  and three endings (rode it out / still riding = the same wave stays open and you pick another break /
+  slipped). A wave holds many break runs, ordered by `position`, each keeping its swell and re-rate.
+  The timer defaults to `break_minutes` in `crest.yaml` (Settings › General); a break's `minutes` overrides it.
 - Build in milestone order (PLAN.md §9) and stop after each milestone with a short demo note.
+  The full e2e device x theme matrix (`uv run pytest tests/e2e --matrix`) runs only by hand, at a
+  milestone; everyday runs use one device and theme per matrix test (CI skips e2e).
 
 ## Repo facts
 - Standalone repo since 2026-12-20. It was moved out of a monorepo whose Kubernetes deploy
@@ -67,7 +81,7 @@ Status and commands: [README.md](README.md).
   `ghcr.io/<owner>/crest` and cuts a GitHub Release. MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
 - Cross-platform (Windows, macOS, Linux) is required. Don't rely on OS-provided data: Windows has no
   tz database, so `tzdata` is a runtime dependency for `zoneinfo`. Use `pathlib`, never hardcode `/`.
-- `.dev/prod-build.ps1` builds the client and runs the API in prod mode (the only local mode with the service worker, so push testing happens there). User-facing setup steps live in the app (Settings › Integrations › Setup and troubleshooting), not only in the README.
+- `.dev/prod-build.ps1` (Windows) and `.dev/prod-build.sh` (bash; keep the two in step) build the client and run the API in prod mode (the real worker, with the app-shell cache). `ng serve` also serves a push-only worker (`ngsw-config.dev.json`, no caching, so live reload stays fresh), so push can be tried in dev. User-facing setup steps live in the app (Settings › Integrations › Setup and troubleshooting), not only in the README.
 - Windows quirk: run `npm test` from PowerShell (or a Git Bash cwd with a `C:` drive-letter path); Git Bash's lowercase `/c/...` path makes vitest fail every file with "failed to find the runner".
 - Tooling: uv (pinned Python 3.12) from `src/api/`; Node 22+ and npm from `src/client/`. A copied `.venv` or
   `node_modules` won't run on another machine; recreate with `uv sync` / `npm ci`. The Dockerfile is at

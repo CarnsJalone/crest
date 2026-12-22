@@ -155,22 +155,29 @@ def _check(page: Any, shots: Path, tag: str, step: str) -> None:
         page.evaluate("window.scrollTo(0, 0)")
 
 
+START_LABELS = ("Start", "Begin", "Open my messages", "Head out")
+DONE_LABELS = ("Done", "I'm back", "I sent the text")
+MAIN_BUTTON = re.compile(
+    rf"^({'|'.join(re.escape(x) for x in (*START_LABELS, 'Next', *DONE_LABELS))})$"
+)
+
+
 def _main_button(page: Any) -> Any:
-    """The big button at the bottom of a break page: Done, Next or Start, by the break's type."""
-    return page.get_by_role("button", name=re.compile(r"^(Done|Next|Start|I'm back)$")).first
+    """The big button at the bottom of a break page: Start, Next or Done, by the break's state."""
+    return page.get_by_role("button", name=MAIN_BUTTON).first
 
 
 def _finish_break(page: Any) -> None:
-    """Get through whichever kind of break this is, to the "How's the wave now?" step."""
-    for _ in range(10):
+    """Start whichever kind of break this is, go through it, and press Done."""
+    for _ in range(12):
         button = _main_button(page)
         sync_api.expect(button).to_be_visible()
         label = button.inner_text().strip()
         button.click()
-        if label in ("Done", "I'm back"):
+        if label in DONE_LABELS:
             break
-        if label == "Start":  # the same button becomes "I'm back" once the timer is running
-            sync_api.expect(_main_button(page)).to_have_text("I'm back")
+        if label in START_LABELS:  # the break runs: the extend chips appear
+            sync_api.expect(page.get_by_role("button", name="Add 1 minute")).to_be_visible()
     sync_api.expect(page.get_by_role("heading", name="How's the wave now?")).to_be_visible()
 
 
@@ -277,8 +284,7 @@ def test_intensity_off_swell_skips_the_rating(browser: Any, base_url: str, shots
         page.get_by_role("heading", name="Something caught you off guard")
     ).to_be_visible()
     page.get_by_role("link", name="Splash cold water").click()
-    page.get_by_role("button", name="Done").click()
-    sync_api.expect(page.get_by_role("heading", name="How's the wave now?")).to_be_visible()
+    _finish_break(page)
     sync_api.expect(page.get_by_text("Rate it again")).to_have_count(0)
     page.get_by_role("button", name="I rode it out").click()
     sync_api.expect(page.get_by_role("heading", name="You rode it out.")).to_be_visible()
@@ -326,6 +332,38 @@ def test_every_break_page_fits_a_small_phone(browser: Any, base_url: str, shots:
             page.goto(f"{base_url}/s/{sid}/b/{b['id']}")
             sync_api.expect(_main_button(page)).to_be_visible()
             _check(page, shots, f"sweep-{swell}", b["id"])
+        ctx.request.patch(f"{api}/sessions/{sid}", data={"outcome": "rode_it_out"})
+    ctx.close()
+
+
+@pytest.mark.e2e
+def test_every_break_ends_on_a_visible_re_rating(browser: Any, base_url: str, shots: Path) -> None:
+    """After any break of a swell that rates, "How's the wave now?" shows the 1-10 chips.
+
+    Regression: the second rating was missing after some breaks. Each break is finished through
+    the real buttons, and the next one is reached through "I'm still riding", as a person would.
+    """
+    ctx = _context(browser, "Pixel 7", "dark")
+    page = ctx.new_page()
+    api = f"{base_url}/api/v1"
+    for swell in ("bored", "late-night", "stressed", "caught-off-guard"):
+        rates = ctx.request.get(f"{api}/swells/{swell}").json()["swell"]["intensity"]
+        sid = ctx.request.post(f"{api}/sessions", data={"entry": "craving"}).json()["id"]
+        ctx.request.patch(f"{api}/sessions/{sid}", data={"swell_id": swell})
+        for b in ctx.request.get(f"{api}/swells/{swell}").json()["breaks"]:
+            page.goto(f"{base_url}/s/{sid}/b/{b['id']}")
+            print("DBG", swell, b["id"], b["type"], flush=True)
+            _finish_break(page)
+            chips = page.get_by_role("radio", name="7", exact=True)
+            where = f"{swell} / {b['id']}"
+            if rates:
+                sync_api.expect(page.get_by_text("Rate it again (optional)")).to_be_visible()
+                sync_api.expect(chips).to_have_count(1)
+                assert page.locator("label.tap", has_text="7").first.is_visible(), where
+            else:
+                sync_api.expect(chips).to_have_count(0)
+            page.get_by_role("button", name="I'm still riding").click()
+            page.wait_for_url(f"**/s/{sid}/w")
         ctx.request.patch(f"{api}/sessions/{sid}", data={"outcome": "rode_it_out"})
     ctx.close()
 
@@ -522,10 +560,8 @@ def test_open_wave_home_has_one_slip_link_and_a_sane_heading_order(
     assert page.get_by_role("link", name="I slipped").count() == 1
     order = page.evaluate("[...document.querySelectorAll('main h1, main h2')].map(e => e.tagName)")
     assert order[:2] == ["H1", "H2"], order
-    ctx.request.patch(  # tidy: close the wave so other tests start clean
-        f"{base_url}/api/v1/sessions/{ctx.request.get(f'{base_url}/api/v1/sessions/open').json()['session']['id']}",
-        data={"outcome": "abandoned"},
-    )
+    # Tidy: a check-in abandons the open wave, so other tests start clean.
+    ctx.request.post(f"{base_url}/api/v1/sessions", data={"entry": "ok_checkin"})
     ctx.close()
 
 
@@ -619,8 +655,7 @@ def test_make_a_swell_and_ride_it(browser: Any, base_url: str, shots: Path) -> N
     page.get_by_role("button", name="Restless legs").click()
     expect(page.get_by_role("heading", name="How strong is it right now?")).to_be_visible()
     api = f"{base_url}/api/v1"
-    open_id = ctx.request.get(f"{api}/sessions/open").json()["session"]["id"]
-    ctx.request.patch(f"{api}/sessions/{open_id}", data={"outcome": "abandoned"})
+    ctx.request.post(f"{api}/sessions", data={"entry": "ok_checkin"})  # abandons the open wave
 
     # It can't be deleted while a swell uses it; deleting the swell frees it.
     page.goto(base_url + "/settings/shape/break/stretch-it-out")
@@ -730,7 +765,7 @@ def test_a_timed_break_counts_down_and_asks_how_it_went(
     page.goto(f"{base_url}/s/{sid}/b/short-walk")
     expect(page.get_by_text("About 3 minutes")).to_be_visible()
     _check(page, shots, "timed-break", "1-before")
-    page.get_by_role("button", name="Start").click()
+    page.get_by_role("button", name="Head out").click()
     expect(page.get_by_text("Back in")).to_be_visible()
     expect(page.get_by_text(re.compile(r"^[0-3]:\d\d$"))).to_be_visible()
     _check(page, shots, "timed-break", "2-counting")
@@ -773,4 +808,96 @@ def test_a_wave_left_open_asks_how_it_went_wherever_you_are(
 
     card.get_by_role("button", name="I rode it out").click()
     expect(page.get_by_role("heading", name="You rode it out.")).to_be_visible()
+    ctx.close()
+
+
+def _new_wave_on_bored(ctx: Any, page: Any, base_url: str) -> str:
+    """A fresh wave made through the API (it abandons any wave an earlier test left open)."""
+    sid = ctx.request.post(f"{base_url}/api/v1/sessions", data={"entry": "craving"}).json()["id"]
+    page.goto(f"{base_url}/s/{sid}")
+    page.get_by_role("button", name="Bored and restless").click()
+    page.get_by_role("button", name="Skip rating").click()
+    return str(sid)
+
+
+@pytest.mark.e2e
+def test_the_break_flow_locks_extends_and_carries_on(
+    browser: Any, base_url: str, shots: Path
+) -> None:
+    ctx = _context(browser, "Pixel 7", "light")
+    page = ctx.new_page()
+    expect = sync_api.expect
+    _new_wave_on_bored(ctx, page, base_url)
+    page.get_by_role("link", name="Take a short walk").click()
+    expect(page.get_by_role("link", name="Try another")).to_be_visible()
+    page.get_by_role("button", name="Head out").click()
+
+    # Started: locked in, with a countdown and more time on offer.
+    expect(page.get_by_text("Back in")).to_be_visible()
+    expect(page.get_by_role("link", name="Try another")).to_have_count(0)
+    _check(page, shots, "flow", "running")
+    wave_url = page.url.split("/b/")[0]
+    page.goto(wave_url + "/w")  # any other step of this wave sends you back to the break
+    page.wait_for_url("**/b/short-walk")
+
+    with page.expect_response(lambda r: r.url.endswith("/breaks/active/extend")) as ext:
+        page.get_by_role("button", name="Add 1 minute").click()
+    assert ext.value.ok and ext.value.json()["extended_minutes"] == 1
+
+    page.get_by_role("button", name="I'm back").click()
+    expect(page.get_by_role("heading", name="How's the wave now?")).to_be_visible()
+    page.locator("label.tap", has_text="4").first.click()
+    _check(page, shots, "flow", "close-three-endings")
+    expect(page.get_by_role("button", name="I rode it out")).to_be_visible()
+    expect(page.get_by_role("button", name="I slipped")).to_be_visible()
+    page.get_by_role("button", name="I'm still riding").click()
+
+    # Same wave, same swell: straight back to its breaks, with the one just tried marked.
+    expect(page.get_by_text("Still riding. Pick one more thing to try:")).to_be_visible()
+    assert page.url.split("/s/")[1].split("/")[0] == wave_url.split("/s/")[1]
+    walk = page.get_by_role("link", name="Take a short walk")
+    expect(walk).to_contain_text("Tried this wave")
+    _check(page, shots, "flow", "still-riding-breaks")
+
+    # A second break on the same wave, then the wave ends.
+    walk.click()
+    page.get_by_role("button", name="Head out").click()
+    expect(page.get_by_text("Back in")).to_be_visible()
+    page.get_by_role("button", name="I'm back").click()
+    expect(page.get_by_role("heading", name="How's the wave now?")).to_be_visible()
+    page.locator("label.tap", has_text="2").first.click()
+    page.get_by_role("button", name="I rode it out").click()
+    page.wait_for_url("**/ridden")
+
+    sid = wave_url.split("/s/")[1]
+    done = ctx.request.get(f"{base_url}/api/v1/sessions/{sid}").json()
+    assert done["outcome"] == "rode_it_out" and done["intensity_end"] == 2
+    runs = done["break_runs"]
+    assert [r["position"] for r in runs] == [1, 2]
+    assert [r["intensity_after"] for r in runs] == [4, 2]
+    assert {r["swell_id"] for r in runs} == {done["swell_id"]}
+    ctx.close()
+
+
+@pytest.mark.e2e
+def test_when_the_timer_runs_out_the_page_says_so_and_done_stays(
+    browser: Any, base_url: str, shots: Path
+) -> None:
+    ctx = _context(browser, "Pixel 7", "light")
+    page = ctx.new_page()
+    page.clock.install()  # a fake browser clock we can wind forward
+    expect = sync_api.expect
+    _new_wave_on_bored(ctx, page, base_url)
+    page.get_by_role("link", name="Take a short walk").click()
+    page.get_by_role("button", name="Head out").click()
+    expect(page.get_by_text("Back in")).to_be_visible()
+
+    with page.expect_response(lambda r: r.url.endswith("/seen")) as seen:
+        page.clock.fast_forward("05:00")  # past the 3 minutes
+        expect(page.get_by_text("Time's up")).to_be_visible()
+    assert seen.value.ok
+    expect(page.get_by_role("button", name="Add 3 minutes")).to_be_visible()
+    _check(page, shots, "flow", "times-up")
+    page.get_by_role("button", name="I'm back").click()
+    expect(page.get_by_role("heading", name="How's the wave now?")).to_be_visible()
     ctx.close()

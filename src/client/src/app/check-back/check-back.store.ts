@@ -88,6 +88,14 @@ export class CheckBackStore {
     }
   }
 
+  /** A break timer's card: go back to the break, where Done and more time live. */
+  async toBreak(): Promise<void> {
+    const cb = this.active();
+    if (!cb) return;
+    this.active.set(null);
+    await this.router.navigateByUrl(cb.url);
+  }
+
   async rodeItOut(): Promise<void> {
     const cb = this.active();
     if (!cb) return;

@@ -60,6 +60,7 @@
               }
             },
             "development": {
+              "serviceWorker": "ngsw-config.dev.json",
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true

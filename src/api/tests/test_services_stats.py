@@ -3,8 +3,12 @@ from datetime import date
 import pytest
 from sqlalchemy.orm import Session
 
-from crest.models.enums import SessionEntry, SessionOutcome
-from crest.schemas.sessions import EventIn, SessionStart, SessionUpdate, SlipIn
+from crest.models.enums.session_entry import SessionEntry
+from crest.models.enums.session_outcome import SessionOutcome
+from crest.schemas.sessions.event_in import EventIn
+from crest.schemas.sessions.session_start import SessionStart
+from crest.schemas.sessions.session_update import SessionUpdate
+from crest.schemas.sessions.slip_in import SlipIn
 from crest.services.errors import Invalid
 from crest.services.sessions import SessionService
 from crest.services.stats import StatsService

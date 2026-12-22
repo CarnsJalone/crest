@@ -102,6 +102,20 @@ describe('CheckBackStore', () => {
     expect(store.active()).toBeNull();
   });
 
+  it("a break timer's card takes you back to the break", async () => {
+    const timer = checkBack({
+      reason: 'break_timer',
+      break_id: 'walk',
+      url: `/s/${SID}/b/walk`,
+    });
+    const { store, http, router } = await setup([timer]);
+    http.match('/api/v1/check-backs/cb1/seen').forEach((r) => r.flush(timer));
+    const nav = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    await store.toBreak();
+    expect(nav).toHaveBeenCalledWith(`/s/${SID}/b/walk`);
+    expect(store.active()).toBeNull();
+  });
+
   it('snoozing asks the server, then looks again', async () => {
     const { store, http } = await setup([checkBack()]);
     http.match('/api/v1/check-backs/cb1/seen').forEach((r) => r.flush(checkBack()));

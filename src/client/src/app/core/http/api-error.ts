@@ -4,6 +4,8 @@ export type ApiErrorCode =
   | 'session_closed'
   | 'invalid'
   | 'conflict'
+  | 'break_active'
+  | 'no_active_break'
   | 'method_not_allowed'
   | 'read_only'
   | 'in_use'
@@ -15,6 +17,8 @@ const WARM: Record<ApiErrorCode, string> = {
   method_not_allowed: "That isn't something this page can do.",
   session_closed: "That step already happened. Let's pick up from here.",
   conflict: "That step already happened or didn't fit. Let's start fresh.",
+  break_active: "A break is already running. Let's go back to it.",
+  no_active_break: "That break already ended. Let's pick up from here.",
   invalid: "That step already happened or didn't fit. Let's start fresh.",
   read_only: "That comes from your config files, so it can't be changed here.",
   in_use: 'Something still uses that. Remove it from there first.',

@@ -1,19 +1,39 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
-import type { BreakResult, BreakStart } from '../../../core/api/models';
+import type { BreakRun, Session } from '../../../core/api/models';
+import type { ExtendMinutes } from '../../../shared/ui/extend-chips/extend-chips.component';
+
+const V1 = '/api/v1';
 
 /** The break calls. Kept out of the shared `ApiClient` so they ship with the wave pages only. */
 @Injectable({ providedIn: 'root' })
 export class BreakApi {
   private readonly http = inject(HttpClient);
 
-  /** Begin a break; a timed one says when it ends. */
-  start(sid: string, breakId: string): Observable<BreakStart> {
-    return this.http.post<BreakStart>(`/api/v1/sessions/${sid}/breaks/${breakId}/start`, {});
+  /** Start a break: it locks the wave and starts its timer. */
+  start(sid: string, breakId: string): Observable<BreakRun> {
+    return this.http.post<BreakRun>(`${V1}/sessions/${sid}/breaks/${breakId}/start`, {});
   }
 
-  finish(sid: string, breakId: string, result: BreakResult): Observable<void> {
-    return this.http.post<void>(`/api/v1/sessions/${sid}/breaks/${breakId}/finish`, { result });
+  extend(sid: string, minutes: ExtendMinutes): Observable<BreakRun> {
+    return this.http.post<BreakRun>(`${V1}/sessions/${sid}/breaks/active/extend`, { minutes });
+  }
+
+  /** The Done button. */
+  finish(sid: string): Observable<void> {
+    return this.http.post<void>(`${V1}/sessions/${sid}/breaks/active/finish`, { result: 'done' });
+  }
+
+  /** "I'm still riding": the wave stays open; the rating belongs to the break just finished. */
+  stillRiding(sid: string, intensity: number | null): Observable<Session> {
+    return this.http.post<Session>(`${V1}/sessions/${sid}/still-riding`, {
+      ...(intensity !== null && { intensity }),
+    });
+  }
+
+  /** The app showed the break-timer check-back, so nothing else needs to send it. */
+  seen(checkBackId: string): Observable<unknown> {
+    return this.http.post(`${V1}/check-backs/${checkBackId}/seen`, {});
   }
 }

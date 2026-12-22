@@ -31,9 +31,9 @@ export interface Facts {
 export function checks(f: Facts): Check[] {
   const list: Check[] = [
     {
-      label: 'The server has a contact address for push (CREST_VAPID_SUBJECT)',
+      label: 'The server is ready for push',
       ok: f.serverReady,
-      fix: f.serverReason || 'Follow step 1 below, then restart crest.',
+      fix: f.serverReason || 'Restart crest, then check again.',
     },
     {
       label: 'This page is on HTTPS (or localhost)',
@@ -44,9 +44,9 @@ export function checks(f: Facts): Check[] {
   // Browsers hide service workers on an insecure page, so this check only means something on one.
   if (f.secure) {
     list.push({
-      label: 'This is the production build (it has the notification worker)',
+      label: 'This page has the notification worker',
       ok: f.worker,
-      fix: 'The dev server (ng serve, port 4200) has no service worker. Run .dev/prod-build.ps1 and open the address it prints. See step 2.',
+      fix: 'No notification worker was found at this address. Use ng serve (port 4200) or run .dev/prod-build.ps1 and open the address it prints. See step 2.',
     });
   }
   if (f.ios) {
@@ -74,9 +74,9 @@ export function checks(f: Facts): Check[] {
   return list;
 }
 
-const ENV_PUSH = `# src/api/.env  (or set these as environment variables)
-CREST_VAPID_SUBJECT=mailto:you@example.org
-# Optional: where crest is reached from outside, so a notification opens the right page
+const ENV_PUSH = `# src/api/.env  (or set it as an environment variable)
+# Where crest is reached from outside. Push uses it as the contact address, and
+# notifications use it to open the right page. Not needed on localhost.
 CREST_PUBLIC_URL=https://crest.example.org`;
 
 const PROD_RUN = `# from the repo root, in PowerShell
@@ -135,24 +135,28 @@ const APPRISE_EMAIL = `mailtos://USER:APP_PASSWORD@example.org?smtp=smtp.example
       <ol class="flex list-decimal flex-col gap-4 pl-6">
         <li class="flex flex-col gap-2">
           <p>
-            <strong>Give crest a contact address.</strong> Push services (Google, Apple, Mozilla,
-            Microsoft) ask every sender for one, in case something goes wrong. It is only a label in
-            each push: crest sends no email and needs no mail server. A <code>mailto:</code> address
-            or an https page of yours both work; Apple refuses made-up ones like
-            <code>mailto:test&#64;localhost</code>.
+            <strong>Tell crest its address.</strong> On this computer there is nothing to set. When
+            crest is deployed, set <code>CREST_PUBLIC_URL</code> to its https address. Push services
+            (Google, Apple, Mozilla, Microsoft) ask every sender for a contact, in case something
+            goes wrong, and crest gives them that address. No email is sent, and nothing personal is
+            shared.
           </p>
           <crest-code-block [text]="envPush" label="Settings for browser notifications" />
           <p class="text-sm text-muted">
-            Restart crest after changing it. The key pair that signs each push (VAPID) is made for
-            you on first use and kept in the database; you never type it. To use your own, set
-            <code>CREST_VAPID_PRIVATE_KEY</code> to a P-256 private key in PEM form. Changing the
-            key (or starting a new database) means every browser has to turn notifications on again.
+            Restart crest after changing it. Safari on a Mac refuses the built-in contact when you
+            test against localhost: use Chrome or Firefox, or set
+            <code>CREST_VAPID_SUBJECT</code> to a <code>mailto:</code> address you own. The key pair
+            that signs each push (VAPID) is made for you on first use and kept in the database; you
+            never type it. To use your own, set <code>CREST_VAPID_PRIVATE_KEY</code> to a P-256
+            private key in PEM form. Changing the key (or starting a new database) means every
+            browser has to turn notifications on again.
           </p>
         </li>
         <li class="flex flex-col gap-2">
           <p>
-            <strong>Run the production build.</strong> Notifications arrive through a service
-            worker, which only the built app has (not <code>ng serve</code> on port 4200).
+            <strong>Run the app with its notification worker.</strong> Notifications arrive through
+            a service worker. <code>ng serve</code> (port 4200) has a push-only one, handy while
+            developing. The production build adds the offline app cache.
           </p>
           <crest-code-block [text]="prodRun" label="Build and start crest" />
         </li>

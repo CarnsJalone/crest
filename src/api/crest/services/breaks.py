@@ -1,0 +1,195 @@
+"""The break lifecycle: start (locks the wave), extend, finish.
+
+A break is a `BreakRun`. While one is unfinished the wave is locked to it. The run's timer is the
+wave's one pending check-back (reason `break_timer`); finishing it hands back to a normal wave
+check-back so a wave left on the re-rate page still gets asked about. Every write method is one
+commit, except `close_run`, which the session service calls inside its own unit of work.
+"""
+
+from collections.abc import Callable
+from datetime import datetime, timedelta
+
+from sqlalchemy.orm import Session
+
+from crest.breaks import REGISTRY, BreakContext
+from crest.models.base import utcnow
+from crest.models.break_ import Break
+from crest.models.break_run import BreakRun
+from crest.models.enums.break_result import BreakResult
+from crest.models.enums.check_back_reason import CheckBackReason
+from crest.models.enums.check_back_status import CheckBackStatus
+from crest.models.enums.event_type_code import EventTypeCode
+from crest.models.urge_session import UrgeSession
+from crest.repositories.break_run import BreakRunRepo
+from crest.repositories.config import ConfigRepo
+from crest.repositories.tracking import TrackingRepo
+from crest.schemas.sessions.break_finish_in import BreakFinishIn
+from crest.schemas.sessions.break_run_out import BreakRunOut
+from crest.services.check_backs import CheckBackService
+from crest.services.config import ConfigService
+from crest.services.errors import BreakActive, Invalid, NoActiveBreak, require
+from crest.services.session_access import open_session
+
+MAX_RUN_MINUTES = 120  # a run can last at most this long from its start
+
+
+class BreakService:
+    def __init__(self, session: Session, now: Callable[[], datetime] = utcnow):
+        self.s, self.now = session, now
+        self.repo, self.runs = TrackingRepo(session), BreakRunRepo(session)
+        self.config_repo = ConfigRepo(session)
+        self.config = ConfigService(session, now)
+        self.check_backs = CheckBackService(session, now, extend=self.extend)
+
+    # ---- reading ------------------------------------------------------------------------------
+
+    def run_out(self, run: BreakRun) -> BreakRunOut:
+        timers = self.runs.timer_check_backs(run.id, pending_only=True)
+        return BreakRunOut(
+            id=run.id,
+            break_id=run.break_id,
+            swell_id=run.swell_id,
+            position=run.position,
+            started_at=run.started_at,
+            ends_at=run.ends_at,
+            extended_minutes=run.extended_minutes,
+            finished_at=run.finished_at,
+            result=run.result,
+            intensity_after=run.intensity_after,
+            check_back_id=timers[-1].id if timers else None,
+        )
+
+    def runs_out(self, session_id: str) -> list[BreakRunOut]:
+        return [self.run_out(r) for r in self.runs.runs(session_id)]
+
+    def active_out(self, session_id: str) -> BreakRunOut | None:
+        run = self.runs.active_run(session_id)
+        return self.run_out(run) if run else None
+
+    # ---- helpers ------------------------------------------------------------------------------
+
+    def _break_of_swell(self, sess: UrgeSession, break_id: str) -> Break:
+        if sess.swell_id is None:
+            raise Invalid("choose a swell first")
+        if not self.config.offers_break(sess.swell_id, break_id, sess.config_version_id):
+            raise Invalid(f"break_id: {break_id!r} is not offered by this swell")
+        return require(self.config_repo.break_(break_id), f"break {break_id!r}")
+
+    def _active(self, sess: UrgeSession) -> BreakRun:
+        run = self.runs.active_run(sess.id)
+        if run is None:
+            raise NoActiveBreak("no break is running on this wave")
+        return run
+
+    def _new_timer(self, sess: UrgeSession, run: BreakRun, now: datetime) -> None:
+        self.check_backs.ask_later(
+            sess,
+            CheckBackReason.BREAK_TIMER,
+            run.ends_at,
+            now,
+            break_id=run.break_id,
+            break_run_id=run.id,
+        )
+
+    # ---- writes -------------------------------------------------------------------------------
+
+    def start(self, session_id: str, break_id: str) -> BreakRunOut:
+        """Lock the wave into a break and start its timer (one commit)."""
+        sess = open_session(self.repo, session_id)
+        brk = self._break_of_swell(sess, break_id)
+        active = self.runs.active_run(sess.id)
+        if active is not None:
+            raise BreakActive("a break is already running on this wave", active.break_id)
+        now = self.now()
+        REGISTRY[brk.type].start(BreakContext(session=sess, brk=brk, now=now))
+        minutes = brk.minutes or self.config.break_minutes()
+        run = BreakRun(
+            session_id=sess.id,
+            break_id=brk.id,
+            position=self.runs.next_position(sess.id),
+            swell_id=require(sess.swell_id, "swell"),
+            started_at=now,
+            ends_at=now + timedelta(minutes=minutes),
+            extended_minutes=0,
+        )
+        self.runs.add_run(run)
+        self.s.flush()
+        # The break's timer is now the question: nothing else on this wave should ask.
+        self.check_backs.end(self.repo.open_check_backs(sess.id), CheckBackStatus.CANCELLED, now)
+        self.repo.add_event(
+            sess.id,
+            EventTypeCode.BREAK_STARTED,
+            now,
+            swell_id=sess.swell_id,
+            break_id=brk.id,
+            payload={"ends_at": run.ends_at.isoformat(), "position": run.position},
+        )
+        self._new_timer(sess, run, now)
+        self.s.flush()
+        self.s.commit()
+        return self.run_out(run)
+
+    def extend(self, session_id: str, minutes: int) -> BreakRunOut:
+        """Add minutes to the running break: from its end, or from now if it is already over."""
+        sess = open_session(self.repo, session_id)
+        run = self._active(sess)
+        now = self.now()
+        new_end = max(run.ends_at, now) + timedelta(minutes=minutes)
+        if new_end > run.started_at + timedelta(minutes=MAX_RUN_MINUTES):
+            raise Invalid(f"a break can last at most {MAX_RUN_MINUTES} minutes")
+        run.ends_at = new_end
+        run.extended_minutes += minutes
+        self.check_backs.end(self.runs.timer_check_backs(run.id), CheckBackStatus.RESOLVED, now)
+        self._new_timer(sess, run, now)
+        self.repo.add_event(
+            sess.id,
+            EventTypeCode.BREAK_EXTENDED,
+            now,
+            swell_id=sess.swell_id,
+            break_id=run.break_id,
+            payload={"minutes": minutes},
+        )
+        self.s.flush()
+        self.s.commit()
+        return self.run_out(run)
+
+    def close_run(self, sess: UrgeSession, result: BreakResult, now: datetime) -> bool:
+        """Finish the running break, if any, without committing or scheduling anything else."""
+        run = self.runs.active_run(sess.id)
+        if run is None:
+            return False
+        run.finished_at, run.result = max(now, run.started_at), result
+        self.check_backs.end(self.runs.timer_check_backs(run.id), CheckBackStatus.RESOLVED, now)
+        self.repo.add_event(
+            sess.id,
+            EventTypeCode.BREAK_FINISHED,
+            now,
+            swell_id=sess.swell_id,
+            break_id=run.break_id,
+            payload={"result": result.value},
+        )
+        return True
+
+    def after_finish(self, sess: UrgeSession, now: datetime) -> None:
+        """Make sure a wave whose break just ended still gets asked about (no commit)."""
+        if sess.is_test:
+            return
+        minutes = require(self.config_repo.profile(), "profile").check_back_minutes
+        self.check_backs.ask_later(
+            sess, CheckBackReason.WAVE_OPEN, now + timedelta(minutes=minutes), now
+        )
+
+    def rate_latest(self, sess: UrgeSession, value: int) -> None:
+        """Put the re-rating on the break that just finished, if there is one (no commit)."""
+        run = self.runs.latest_finished(sess.id)
+        if run is not None:
+            run.intensity_after = value
+
+    def finish(self, session_id: str, data: BreakFinishIn) -> None:
+        """Done: free the wave and make sure it still gets asked about (one commit)."""
+        sess = open_session(self.repo, session_id)
+        self._active(sess)
+        now = self.now()
+        self.close_run(sess, BreakResult(data.result), now)
+        self.after_finish(sess, now)
+        self.s.commit()

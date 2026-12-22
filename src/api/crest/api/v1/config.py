@@ -3,7 +3,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, Query
 
 from crest.api.v1.deps import Config
-from crest.models.enums import PrincipleScope
+from crest.models.enums.principle_scope import PrincipleScope
 from crest.schemas.config import (
     BreakDetail,
     GreetingOut,

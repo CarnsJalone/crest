@@ -2,6 +2,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from crest.schemas.break_type_out import BreakTypeOut
+
 Kind = Literal["crest", "swell", "break", "principle"]
 ItemKind = Literal["swell", "break", "principle"]
 
@@ -35,6 +37,7 @@ class ShapeOverview(BaseModel):
     using_examples: bool
     items: ShapeItems
     issues: list[ShapeIssue]
+    break_types: list[BreakTypeOut]  # the usable break types and their default button texts
 
 
 class PreviewIn(BaseModel):

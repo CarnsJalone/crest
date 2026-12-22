@@ -46,6 +46,14 @@
       "minimum": 1,
       "title": "Check Back Minutes",
       "type": "integer"
+    },
+    "break_minutes": {
+      "default": 3,
+      "description": "Default timer for a break that does not set its own `minutes`",
+      "maximum": 60,
+      "minimum": 1,
+      "title": "Break Minutes",
+      "type": "integer"
     }
   },
   "required": [

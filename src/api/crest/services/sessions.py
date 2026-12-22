@@ -1,6 +1,7 @@
 """Sessions: check-ins, craving sessions and everything recorded inside them.
 
 Each write method is one unit of work and commits. Free text (the slip note) is never logged.
+Breaks live in `services.breaks`, check-backs in `services.check_backs`.
 """
 
 from collections.abc import Callable
@@ -10,38 +11,34 @@ from typing import Any
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
-from crest import models as m
-from crest.breaks import REGISTRY, BreakContext
-from crest.models.enums import (
-    BreakResult,
-    CheckBackReason,
-    CheckBackStatus,
-    EventTypeCode,
-    SessionEntry,
-    SessionOutcome,
-)
+from crest.models.base import utcnow
+from crest.models.enums.break_result import BreakResult
+from crest.models.enums.check_back_reason import CheckBackReason
+from crest.models.enums.check_back_status import CheckBackStatus
+from crest.models.enums.event_type_code import EventTypeCode
+from crest.models.enums.session_entry import SessionEntry
+from crest.models.enums.session_outcome import SessionOutcome
+from crest.models.session_event import SessionEvent
+from crest.models.slip import Slip
+from crest.models.urge_session import UrgeSession
 from crest.repositories.config import ConfigRepo
 from crest.repositories.tracking import TrackingRepo
-from crest.schemas.sessions import (
-    EVENT_RULES,
-    MAX_SNOOZES,
-    BreakFinishIn,
-    BreakStartOut,
-    CheckBackOut,
-    EventIn,
-    EventOut,
-    OpenSessionOut,
-    SessionOut,
-    SessionStart,
-    SessionUpdate,
-    SlipIn,
-    SnoozeIn,
-)
+from crest.schemas.sessions.event_in import EventIn
+from crest.schemas.sessions.event_out import EventOut
+from crest.schemas.sessions.event_rules import EVENT_RULES
+from crest.schemas.sessions.open_session_out import OpenSessionOut
+from crest.schemas.sessions.session_out import SessionOut
+from crest.schemas.sessions.session_start import SessionStart
+from crest.schemas.sessions.session_update import SessionUpdate
+from crest.schemas.sessions.slip_in import SlipIn
+from crest.schemas.sessions.still_riding_in import StillRidingIn
+from crest.services.breaks import BreakService
 from crest.services.config import ConfigService
-from crest.services.errors import Conflict, Invalid, NotFound, SessionClosed, require
+from crest.services.errors import Invalid, require
+from crest.services.session_access import get_session, open_session
 
 
-def event_out(ev: m.SessionEvent) -> EventOut:
+def event_out(ev: SessionEvent) -> EventOut:
     return EventOut(
         id=ev.id,
         session_id=ev.session_id,
@@ -55,43 +52,45 @@ def event_out(ev: m.SessionEvent) -> EventOut:
 
 
 class SessionService:
-    def __init__(self, session: Session, now: Callable[[], datetime] = m.utcnow):
+    def __init__(self, session: Session, now: Callable[[], datetime] = utcnow):
         self.s, self.now = session, now
         self.repo, self.config_repo = TrackingRepo(session), ConfigRepo(session)
         self.config = ConfigService(session, now)
+        self.breaks = BreakService(session, now)
+        self.check_backs = self.breaks.check_backs
+
+    def _out(self, sess: UrgeSession) -> SessionOut:
+        out = SessionOut.model_validate(sess)
+        out.active_break = self.breaks.active_out(sess.id)
+        out.break_runs = self.breaks.runs_out(sess.id)
+        return out
 
     # ---- helpers -----------------------------------------------------------------------------
 
-    def _get(self, session_id: str) -> m.UrgeSession:
-        sess = self.repo.get_session(session_id)
-        if sess is None:
-            raise NotFound(f"session {session_id!r} not found")
-        return sess
+    def _get(self, session_id: str) -> UrgeSession:
+        return get_session(self.repo, session_id)
 
-    def _open(self, session_id: str) -> m.UrgeSession:
-        sess = self._get(session_id)
-        if sess.outcome is not None:
-            raise SessionClosed(f"session {session_id!r} is already closed ({sess.outcome})")
-        return sess
+    def _open(self, session_id: str) -> UrgeSession:
+        return open_session(self.repo, session_id)
 
     def _swell(self, swell_id: str, version_id: int) -> None:
         if not self.config.has_swell(swell_id, version_id):
             raise Invalid(f"swell_id: {swell_id!r} is not a swell")
 
-    def _close(self, sess: m.UrgeSession, outcome: SessionOutcome, now: datetime) -> None:
+    def _close(self, sess: UrgeSession, outcome: SessionOutcome, now: datetime) -> None:
         # max(): a wall clock stepped backwards must not break CHECK(ended_at >= started_at).
         sess.outcome, sess.ended_at = outcome, max(now, sess.started_at)
         for cb in self.repo.open_check_backs(sess.id):  # nothing left to ask about
             cb.status, cb.resolved_at = CheckBackStatus.RESOLVED, now
 
-    def _rated(self, sess: m.UrgeSession, phase: str, value: int, now: datetime) -> None:
+    def _rated(self, sess: UrgeSession, phase: str, value: int, now: datetime) -> None:
         self.repo.add_event(
             sess.id, EventTypeCode.INTENSITY_RATED, now, payload={"phase": phase, "value": value}
         )
 
     # ---- lifecycle ---------------------------------------------------------------------------
 
-    def _new(self, data: SessionStart, now: datetime) -> m.UrgeSession:
+    def _new(self, data: SessionStart, now: datetime) -> UrgeSession:
         """Create a session without committing (callers own the unit of work)."""
         if data.entry is SessionEntry.OK_CHECKIN and data.intensity_start is not None:
             raise Invalid("a check-in has no intensity")
@@ -99,7 +98,7 @@ class SessionService:
             # A real session left open was never closed out: mark it abandoned.
             for old in self.repo.open_sessions():
                 self._close(old, SessionOutcome.ABANDONED, now)
-        sess = m.UrgeSession(
+        sess = UrgeSession(
             started_at=now,
             entry=data.entry,
             intensity_start=data.intensity_start,
@@ -115,38 +114,18 @@ class SessionService:
         if data.entry is SessionEntry.CRAVING and not data.is_test:
             # If this wave is still open after the check-back time, someone should ask about it.
             minutes = require(self.config_repo.profile(), "profile").check_back_minutes
-            self._ask_later(sess, CheckBackReason.WAVE_OPEN, now + timedelta(minutes=minutes), now)
+            self.check_backs.ask_later(
+                sess, CheckBackReason.WAVE_OPEN, now + timedelta(minutes=minutes), now
+            )
         return sess
-
-    def _ask_later(
-        self,
-        sess: m.UrgeSession,
-        reason: CheckBackReason,
-        due_at: datetime,
-        now: datetime,
-        *,
-        break_id: str | None = None,
-        snoozes: int = 0,
-    ) -> m.CheckBack:
-        cb = m.CheckBack(
-            session_id=sess.id,
-            reason=reason,
-            break_id=break_id,
-            due_at=due_at,
-            created_at=now,
-            status=CheckBackStatus.PENDING,
-            snoozes=snoozes,
-        )
-        self.repo.add(cb)
-        return cb
 
     def start(self, data: SessionStart) -> SessionOut:
         sess = self._new(data, self.now())
         self.s.commit()
-        return SessionOut.model_validate(sess)
+        return self._out(sess)
 
     def get(self, session_id: str) -> SessionOut:
-        return SessionOut.model_validate(self._get(session_id))
+        return self._out(self._get(session_id))
 
     def open(self) -> OpenSessionOut:
         found = self.repo.open_sessions()
@@ -155,7 +134,7 @@ class SessionService:
         sess = found[0]
         now = self.now()
         due = any(cb.due_at <= now for cb in self.repo.pending_check_backs(session_id=sess.id))
-        return OpenSessionOut(session=SessionOut.model_validate(sess), check_back_due=due)
+        return OpenSessionOut(session=self._out(sess), check_back_due=due)
 
     def update(self, session_id: str, data: SessionUpdate) -> SessionOut:
         now = self.now()
@@ -179,9 +158,35 @@ class SessionService:
             sess.intensity_end = data.intensity_end
             self._rated(sess, "end", data.intensity_end, now)
         if data.outcome is not None:
+            self.breaks.close_run(sess, BreakResult.DONE, now)
             self._close(sess, data.outcome, now)
+        if data.intensity_end is not None:  # after close_run, so a break still running gets it
+            self.breaks.rate_latest(sess, data.intensity_end)
         self.s.commit()
-        return SessionOut.model_validate(sess)
+        return self._out(sess)
+
+    def still_riding(self, session_id: str, data: StillRidingIn) -> SessionOut:
+        """ "I'm still riding": the wave stays open and the person picks another break.
+
+        The rating describes the wave now, after the break that just finished (one commit).
+        """
+        now = self.now()
+        sess = self._open(session_id)
+        if sess.entry is not SessionEntry.CRAVING:
+            raise Invalid("only a craving can be ridden on")
+        if (
+            data.intensity is not None
+            and sess.swell_id is not None
+            and not self.config.swell_intensity(sess.swell_id)
+        ):
+            raise Invalid("this swell does not use an intensity rating")
+        if self.breaks.close_run(sess, BreakResult.DONE, now):  # finished in another tab
+            self.breaks.after_finish(sess, now)
+        if data.intensity is not None:
+            self.breaks.rate_latest(sess, data.intensity)
+            self._rated(sess, "still_riding", data.intensity, now)
+        self.s.commit()
+        return self._out(sess)
 
     # ---- inside a session --------------------------------------------------------------------
 
@@ -231,110 +236,6 @@ class SessionService:
         self.s.commit()
         return event_out(ev)
 
-    def _break_of_swell(self, sess: m.UrgeSession, break_id: str) -> m.Break:
-        if sess.swell_id is None:
-            raise Invalid("choose a swell first")
-        if not self.config.offers_break(sess.swell_id, break_id, sess.config_version_id):
-            raise Invalid(f"break_id: {break_id!r} is not offered by this swell")
-        return require(self.config_repo.break_(break_id), f"break {break_id!r}")
-
-    def start_break(self, session_id: str, break_id: str) -> BreakStartOut:
-        """Begin a break: its type decides what that means (a timed break reports when it ends)."""
-        sess = self._open(session_id)
-        brk = self._break_of_swell(sess, break_id)
-        now = self.now()
-        strategy = REGISTRY[brk.type]
-        started = strategy.start(BreakContext(session=sess, brk=brk, now=now))
-        self.repo.add_event(
-            sess.id,
-            EventTypeCode.BREAK_STARTED,
-            now,
-            swell_id=sess.swell_id,
-            break_id=brk.id,
-            payload={"ends_at": started.ends_at.isoformat()} if started.ends_at else None,
-        )
-        if started.ends_at is not None:
-            # Starting the same timed break again replaces its earlier timer.
-            for old in self.repo.pending_check_backs(
-                session_id=sess.id, reason=CheckBackReason.BREAK_TIMER
-            ):
-                old.status, old.resolved_at = CheckBackStatus.CANCELLED, now
-            self._ask_later(
-                sess, CheckBackReason.BREAK_TIMER, started.ends_at, now, break_id=brk.id
-            )
-        self.s.commit()
-        return BreakStartOut(
-            break_id=brk.id, type=brk.type, started_at=now, ends_at=started.ends_at
-        )
-
-    def finish_break(self, session_id: str, break_id: str, data: BreakFinishIn) -> None:
-        """Record how a break ended: done, skipped or stopped."""
-        sess = self._open(session_id)
-        self._break_of_swell(sess, break_id)
-        self.repo.add_event(
-            sess.id,
-            EventTypeCode.BREAK_FINISHED,
-            self.now(),
-            swell_id=sess.swell_id,
-            break_id=break_id,
-            payload={"result": BreakResult(data.result).value},
-        )
-        self.s.commit()
-
-    # ---- check-backs -------------------------------------------------------------------------
-
-    @staticmethod
-    def _check_back_out(cb: m.CheckBack) -> CheckBackOut:
-        return CheckBackOut(
-            id=cb.id,
-            session_id=cb.session_id,
-            reason=cb.reason,
-            break_id=cb.break_id,
-            due_at=cb.due_at,
-            snoozes=cb.snoozes,
-            can_snooze=cb.snoozes < MAX_SNOOZES,
-            url=f"/s/{cb.session_id}/close",
-        )
-
-    def check_backs(self) -> list[CheckBackOut]:
-        """What is waiting to be asked about, soonest first (due or not yet)."""
-        return [self._check_back_out(cb) for cb in self.repo.pending_check_backs()]
-
-    def _check_back(self, check_back_id: str) -> m.CheckBack:
-        cb = self.repo.get_check_back(check_back_id)
-        if cb is None:
-            raise NotFound(f"check-back {check_back_id!r} not found")
-        return cb
-
-    def check_back_seen(self, check_back_id: str) -> CheckBackOut:
-        """The app showed it, so there is no need to send it anywhere else. Safe to repeat."""
-        cb = self._check_back(check_back_id)
-        if cb.seen_at is None:
-            cb.seen_at = self.now()
-            self.s.commit()
-        return self._check_back_out(cb)
-
-    def snooze_check_back(self, check_back_id: str, data: SnoozeIn) -> CheckBackOut:
-        """Ask again later. This one is done; a new one is made (at most three times a wave)."""
-        now = self.now()
-        cb = self._check_back(check_back_id)
-        if cb.status is not CheckBackStatus.PENDING:
-            raise Conflict("this check-back was already answered")
-        if cb.snoozes >= MAX_SNOOZES:
-            raise Invalid("that is the last snooze for this wave")
-        sess = self._open(cb.session_id)
-        cb.status, cb.resolved_at = CheckBackStatus.RESOLVED, now
-        fresh = self._ask_later(
-            sess,
-            cb.reason,
-            now + timedelta(minutes=data.minutes),
-            now,
-            break_id=cb.break_id,
-            snoozes=cb.snoozes + 1,
-        )
-        self.s.commit()
-        return self._check_back_out(fresh)
-
     def slip(self, session_id: str | None, data: SlipIn) -> SessionOut:
         """Log a slip on an open craving session, or (no id) on a new one: always reachable.
 
@@ -363,8 +264,9 @@ class SessionService:
             sess = self._new(SessionStart(entry=SessionEntry.CRAVING), now)
         if data.swell_id is not None and sess.swell_id is None:
             sess.swell_id = data.swell_id
-        self.repo.add(m.Slip(session_id=sess.id, ts=now, **data.model_dump()))
+        self.repo.add(Slip(session_id=sess.id, ts=now, **data.model_dump()))
         self.repo.add_event(sess.id, EventTypeCode.SLIP_LOGGED, now, swell_id=data.swell_id)
+        self.breaks.close_run(sess, BreakResult.STOPPED, now)
         self._close(sess, SessionOutcome.SLIPPED, now)
         self.s.commit()
-        return SessionOut.model_validate(sess)
+        return self._out(sess)

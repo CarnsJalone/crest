@@ -9,6 +9,8 @@ const KNOWN: readonly ApiErrorCode[] = [
   'session_closed',
   'invalid',
   'conflict',
+  'break_active',
+  'no_active_break',
   'method_not_allowed',
   'read_only',
   'in_use',

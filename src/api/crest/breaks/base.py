@@ -4,26 +4,27 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import ClassVar, Protocol
 
-from crest import models as m
-from crest.models.enums import BreakType
+from crest.models.break_ import Break
+from crest.models.enums.break_type import BreakType
+from crest.models.urge_session import UrgeSession
 
 
 @dataclass(frozen=True)
 class BreakContext:
-    session: m.UrgeSession
-    brk: m.Break
+    session: UrgeSession
+    brk: Break
     now: datetime
 
 
 @dataclass(frozen=True)
 class BreakStart:
-    """What starting a break produces: when it ends, if it is timed."""
-
-    ends_at: datetime | None = None
+    """What starting a break produces. The service sets the timer; a type may add more later."""
 
 
 class BreakStrategy(Protocol):
     type: ClassVar[BreakType]
     available: ClassVar[bool]
+    default_start_label: ClassVar[str]
+    default_done_label: ClassVar[str]
 
     def start(self, ctx: BreakContext) -> BreakStart: ...

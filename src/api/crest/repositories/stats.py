@@ -5,40 +5,45 @@ from datetime import datetime
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from crest import models as m
-from crest.models.enums import EventTypeCode, SessionEntry
+from crest.models.break_ import Break
+from crest.models.enums.event_type_code import EventTypeCode
+from crest.models.enums.session_entry import SessionEntry
+from crest.models.event_type import EventType
+from crest.models.session_event import SessionEvent
+from crest.models.swell import Swell
+from crest.models.urge_session import UrgeSession
 
 
 class StatsRepo:
     def __init__(self, session: Session):
         self.s = session
 
-    def sessions(self) -> list[m.UrgeSession]:
+    def sessions(self) -> list[UrgeSession]:
         return list(
             self.s.scalars(
-                select(m.UrgeSession)
-                .where(m.UrgeSession.is_test.is_(False))
-                .order_by(m.UrgeSession.started_at)
+                select(UrgeSession)
+                .where(UrgeSession.is_test.is_(False))
+                .order_by(UrgeSession.started_at)
             )
         )
 
-    def viewed_breaks(self) -> list[tuple[str, str, m.UrgeSession]]:
+    def viewed_breaks(self) -> list[tuple[str, str, UrgeSession]]:
         """(break_id, name, session) per break viewed, once per session and break."""
         rows = self.s.execute(
-            select(m.SessionEvent.break_id, m.Break.name, m.UrgeSession)
-            .join(m.EventType, m.EventType.id == m.SessionEvent.event_type_id)
-            .join(m.Break, m.Break.id == m.SessionEvent.break_id)
-            .join(m.UrgeSession, m.UrgeSession.id == m.SessionEvent.session_id)
+            select(SessionEvent.break_id, Break.name, UrgeSession)
+            .join(EventType, EventType.id == SessionEvent.event_type_id)
+            .join(Break, Break.id == SessionEvent.break_id)
+            .join(UrgeSession, UrgeSession.id == SessionEvent.session_id)
             .where(
-                m.EventType.code == EventTypeCode.BREAK_VIEWED.value,
-                m.UrgeSession.is_test.is_(False),
+                EventType.code == EventTypeCode.BREAK_VIEWED.value,
+                UrgeSession.is_test.is_(False),
             )
             .distinct()
         )
         return [(bid, name, sess) for bid, name, sess in rows if bid is not None]
 
     def swell_names(self, ids: set[str]) -> dict[str, str]:
-        rows = self.s.execute(select(m.Swell.id, m.Swell.name).where(m.Swell.id.in_(ids)))
+        rows = self.s.execute(select(Swell.id, Swell.name).where(Swell.id.in_(ids)))
         return {sid: name for sid, name in rows}
 
     def page(
@@ -49,46 +54,46 @@ class StatsRepo:
         end: datetime | None,
         after: tuple[datetime, str] | None,
         limit: int,
-    ) -> list[m.UrgeSession]:
+    ) -> list[UrgeSession]:
         """Newest first. `start` inclusive, `end` exclusive; `after` is the (started_at, id) of
         the last row already seen, so rows sharing a timestamp are never skipped."""
-        q = select(m.UrgeSession).where(m.UrgeSession.is_test.is_(False))
+        q = select(UrgeSession).where(UrgeSession.is_test.is_(False))
         if entry is not None:
-            q = q.where(m.UrgeSession.entry == entry)
+            q = q.where(UrgeSession.entry == entry)
         if start is not None:
-            q = q.where(m.UrgeSession.started_at >= start)
+            q = q.where(UrgeSession.started_at >= start)
         if end is not None:
-            q = q.where(m.UrgeSession.started_at < end)
+            q = q.where(UrgeSession.started_at < end)
         if after is not None:
             ts, sid = after
             q = q.where(
                 or_(
-                    m.UrgeSession.started_at < ts,
-                    and_(m.UrgeSession.started_at == ts, m.UrgeSession.id < sid),
+                    UrgeSession.started_at < ts,
+                    and_(UrgeSession.started_at == ts, UrgeSession.id < sid),
                 )
             )
-        q = q.order_by(m.UrgeSession.started_at.desc(), m.UrgeSession.id.desc()).limit(limit)
+        q = q.order_by(UrgeSession.started_at.desc(), UrgeSession.id.desc()).limit(limit)
         return list(self.s.scalars(q))
 
     def first_started_at(self) -> datetime | None:
         return self.s.scalar(
-            select(m.UrgeSession.started_at)
-            .where(m.UrgeSession.is_test.is_(False))
-            .order_by(m.UrgeSession.started_at)
+            select(UrgeSession.started_at)
+            .where(UrgeSession.is_test.is_(False))
+            .order_by(UrgeSession.started_at)
             .limit(1)
         )
 
     def break_names_for(self, session_ids: list[str]) -> dict[str, list[tuple[str, str]]]:
         """(break_id, name) viewed per session, in first-view order, once each."""
         rows = self.s.execute(
-            select(m.SessionEvent.session_id, m.SessionEvent.break_id, m.Break.name)
-            .join(m.EventType, m.EventType.id == m.SessionEvent.event_type_id)
-            .join(m.Break, m.Break.id == m.SessionEvent.break_id)
+            select(SessionEvent.session_id, SessionEvent.break_id, Break.name)
+            .join(EventType, EventType.id == SessionEvent.event_type_id)
+            .join(Break, Break.id == SessionEvent.break_id)
             .where(
-                m.EventType.code == EventTypeCode.BREAK_VIEWED.value,
-                m.SessionEvent.session_id.in_(session_ids),
+                EventType.code == EventTypeCode.BREAK_VIEWED.value,
+                SessionEvent.session_id.in_(session_ids),
             )
-            .order_by(m.SessionEvent.id)
+            .order_by(SessionEvent.id)
         )
         out: dict[str, list[tuple[str, str]]] = {}
         for sid, bid, name in rows:

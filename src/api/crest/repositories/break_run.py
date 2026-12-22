@@ -1,0 +1,72 @@
+"""Read/write access to break runs and the check-back that belongs to one."""
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from crest.models.break_run import BreakRun
+from crest.models.check_back import CheckBack
+from crest.models.enums.check_back_reason import CheckBackReason
+from crest.models.enums.check_back_status import CheckBackStatus
+
+
+class BreakRunRepo:
+    def __init__(self, session: Session):
+        self.s = session
+
+    def add_run(self, run: BreakRun) -> None:
+        self.s.add(run)
+
+    def get_run(self, run_id: str) -> BreakRun | None:
+        return self.s.get(BreakRun, run_id)
+
+    def active_run(self, session_id: str) -> BreakRun | None:
+        """The unfinished run on a wave (there is at most one)."""
+        return self.s.scalar(
+            select(BreakRun).where(
+                BreakRun.session_id == session_id, BreakRun.finished_at.is_(None)
+            )
+        )
+
+    def next_position(self, session_id: str) -> int:
+        """The place the next break takes in this wave's order (1-based)."""
+        top = self.s.scalar(
+            select(func.max(BreakRun.position)).where(BreakRun.session_id == session_id)
+        )
+        return (top or 0) + 1
+
+    def runs(self, session_id: str) -> list[BreakRun]:
+        """Every break of a wave, in the order they were started."""
+        return list(
+            self.s.scalars(
+                select(BreakRun)
+                .where(BreakRun.session_id == session_id)
+                .order_by(BreakRun.position)
+            )
+        )
+
+    def latest_finished(self, session_id: str) -> BreakRun | None:
+        return self.s.scalar(
+            select(BreakRun)
+            .where(BreakRun.session_id == session_id, BreakRun.finished_at.is_not(None))
+            .order_by(BreakRun.position.desc())
+            .limit(1)
+        )
+
+    def timer_check_backs(self, run_id: str, *, pending_only: bool = False) -> list[CheckBack]:
+        """The break-timer check-backs of a run that are still unresolved, newest last."""
+        wanted = (
+            [CheckBackStatus.PENDING]
+            if pending_only
+            else [CheckBackStatus.PENDING, CheckBackStatus.DISPATCHED]
+        )
+        return list(
+            self.s.scalars(
+                select(CheckBack)
+                .where(
+                    CheckBack.break_run_id == run_id,
+                    CheckBack.reason == CheckBackReason.BREAK_TIMER,
+                    CheckBack.status.in_(wanted),
+                )
+                .order_by(CheckBack.created_at)
+            )
+        )

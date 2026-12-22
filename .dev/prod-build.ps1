@@ -81,11 +81,7 @@ try {
     $previousEnv = $env:CREST_ENV
     $env:CREST_ENV = 'prod'
     Write-Host "`n==> Starting crest in prod mode on http://localhost:$Port (Ctrl+C to stop)" -ForegroundColor Cyan
-    $subjectInEnvFile = (Test-Path '.env') -and (Select-String -Path '.env' -Pattern '^\s*CREST_VAPID_SUBJECT=\S' -Quiet)
-    if (-not $env:CREST_VAPID_SUBJECT -and -not $subjectInEnvFile) {
-        Write-Host '    Browser notifications are off until CREST_VAPID_SUBJECT is set.' -ForegroundColor Yellow
-        Write-Host '    In the app: Settings > Integrations > Setup and troubleshooting.' -ForegroundColor Yellow
-    }
+    Write-Host '    Browser notifications work as is. Set CREST_PUBLIC_URL when deployed behind HTTPS.'
     uv run uvicorn crest.main:create_app --factory --host $bind --port $Port --proxy-headers
 }
 finally {

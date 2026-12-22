@@ -62,7 +62,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "One thing that helps a rising wave.\n\n`type` decides how it is done: `guided-instructions` (the default; optional `steps`),\n`background-task` (go do it away from the screen; `minutes` is the timer, default 3) or `game`\n(not available yet).",
+  "description": "One thing that helps a rising wave.\n\n`type` decides how it is done: `guided-instructions` (the default; optional `steps`),\n`background-task` (go do it away from the screen) or `game` (not available yet). Every break\nis started, timed (`minutes`) and ended with a Done button; the labels are configurable.",
   "properties": {
     "id": {
       "description": "Stable id (lowercase-kebab). It is the analytics key: renaming = a new item.",
@@ -109,15 +109,6 @@
       "$ref": "#/$defs/BreakType",
       "default": "guided-instructions"
     },
-    "steps": {
-      "description": "Only for guided-instructions",
-      "items": {
-        "$ref": "#/$defs/Step"
-      },
-      "maxItems": 20,
-      "title": "Steps",
-      "type": "array"
-    },
     "minutes": {
       "anyOf": [
         {
@@ -130,8 +121,47 @@
         }
       ],
       "default": null,
-      "description": "Only for background-task; the timer (default 3)",
+      "description": "This break's timer; defaults to `break_minutes` in crest.yaml",
       "title": "Minutes"
+    },
+    "start_label": {
+      "anyOf": [
+        {
+          "maxLength": 40,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Text of the start button (default: the type's own)",
+      "title": "Start Label"
+    },
+    "done_label": {
+      "anyOf": [
+        {
+          "maxLength": 40,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Text of the done button, e.g. \"I'm back\" or \"I sent the text\"",
+      "title": "Done Label"
+    },
+    "steps": {
+      "description": "Only for guided-instructions",
+      "items": {
+        "$ref": "#/$defs/Step"
+      },
+      "maxItems": 20,
+      "title": "Steps",
+      "type": "array"
     },
     "principles": {
       "items": {

@@ -14,10 +14,21 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from crest import models as m
-from crest.config.model import DEFAULT_BACKGROUND_MINUTES, Break, Principle, Swell
+from crest.config import model as cfg
 from crest.config.validator import ConfigBundle, LoadedConfig
-from crest.models.enums import BreakType, ConfigSource, EventTypeCode, PrincipleScope
+from crest.models.base import utcnow
+from crest.models.break_ import Break
+from crest.models.break_principle import BreakPrinciple
+from crest.models.config_version import ConfigVersion
+from crest.models.enums.config_source import ConfigSource
+from crest.models.enums.event_type_code import EventTypeCode
+from crest.models.enums.principle_scope import PrincipleScope
+from crest.models.event_type import EventType
+from crest.models.greeting import Greeting
+from crest.models.principle import Principle
+from crest.models.profile import Profile
+from crest.models.swell import Swell
+from crest.models.swell_break import SwellBreak
 
 
 @dataclass(frozen=True)
@@ -27,7 +38,7 @@ class SyncResult:
     archived: dict[str, int]
 
 
-def _archive_missing[T: (m.Swell, m.Break, m.Principle)](
+def _archive_missing[T: (Swell, Break, Principle)](
     session: Session, model: type[T], keep: set[str], now: datetime
 ) -> int:
     result = session.execute(
@@ -39,17 +50,17 @@ def _archive_missing[T: (m.Swell, m.Break, m.Principle)](
     return result.rowcount  # type: ignore[attr-defined]
 
 
-def _upsert_swells(session: Session, items: list[Swell]) -> None:
+def _upsert_swells(session: Session, items: list[cfg.Swell]) -> None:
     for i, it in enumerate(items):
-        row = session.get(m.Swell, it.id) or m.Swell(id=it.id)
+        row = session.get(Swell, it.id) or Swell(id=it.id)
         row.name, row.description, row.icon = it.name, it.description, it.icon
         row.intensity_enabled, row.position, row.archived_at = it.intensity, i, None
         session.add(row)
 
 
-def _upsert_breaks(session: Session, items: list[Break]) -> None:
+def _upsert_breaks(session: Session, items: list[cfg.Break]) -> None:
     for i, it in enumerate(items):
-        row = session.get(m.Break, it.id) or m.Break(id=it.id)
+        row = session.get(Break, it.id) or Break(id=it.id)
         row.name, row.description, row.icon = it.name, it.description, it.icon
         row.type = it.type
         row.settings = _break_settings(it)
@@ -57,18 +68,24 @@ def _upsert_breaks(session: Session, items: list[Break]) -> None:
         session.add(row)
 
 
-def _break_settings(it: Break) -> dict[str, Any] | None:
-    """The type's own fields, as the app reads them back (a background task always has minutes)."""
-    if it.type is BreakType.GUIDED_INSTRUCTIONS:
-        return {"steps": [s.model_dump(mode="json") for s in it.steps]} if it.steps else None
-    if it.type is BreakType.BACKGROUND_TASK:
-        return {"minutes": it.minutes or DEFAULT_BACKGROUND_MINUTES}
-    return None
+def _break_settings(it: cfg.Break) -> dict[str, Any] | None:
+    """The break's own fields, stored only when set. Defaults (the timer, the button texts) are
+    resolved when read, so changing the global default changes every break that has no override."""
+    out: dict[str, Any] = {}
+    if it.steps:
+        out["steps"] = [s.model_dump(mode="json") for s in it.steps]
+    if it.minutes is not None:
+        out["minutes"] = it.minutes
+    if it.start_label:
+        out["start_label"] = it.start_label
+    if it.done_label:
+        out["done_label"] = it.done_label
+    return out or None
 
 
-def _upsert_principles(session: Session, items: list[Principle]) -> None:
+def _upsert_principles(session: Session, items: list[cfg.Principle]) -> None:
     for i, it in enumerate(items):
-        row = session.get(m.Principle, it.id) or m.Principle(id=it.id)
+        row = session.get(Principle, it.id) or Principle(id=it.id)
         row.name, row.description, row.scope = it.name, it.description, PrincipleScope(it.scope)
         row.position, row.archived_at = i, None
         session.add(row)
@@ -78,27 +95,27 @@ def _write_links(session: Session, bundle: ConfigBundle, version_id: int) -> Non
     for swell in bundle.swells:
         for i, ref in enumerate(swell.breaks):
             session.add(
-                m.SwellBreak(
+                SwellBreak(
                     config_version_id=version_id, swell_id=swell.id, break_id=ref.id, position=i
                 )
             )
     for brk in bundle.breaks:
         for i, ref in enumerate(brk.principles):
             session.add(
-                m.BreakPrinciple(
+                BreakPrinciple(
                     config_version_id=version_id, break_id=brk.id, principle_id=ref.id, position=i
                 )
             )
     for i, text in enumerate(bundle.crest.greetings):
-        session.add(m.Greeting(config_version_id=version_id, position=i, text=text))
+        session.add(Greeting(config_version_id=version_id, position=i, text=text))
 
 
 def ensure_event_types(session: Session) -> None:
     """The event_type lookup mirrors EventTypeCode; add any new codes (never remove old ones)."""
-    have = set(session.scalars(select(m.EventType.code)))
+    have = set(session.scalars(select(EventType.code)))
     for code in EventTypeCode:
         if code.value not in have:
-            session.add(m.EventType(code=code.value))
+            session.add(EventType(code=code.value))
 
 
 def sync_config(
@@ -107,20 +124,21 @@ def sync_config(
     source: ConfigSource = ConfigSource.FILE,
     now: datetime | None = None,
 ) -> SyncResult:
-    now = now or m.utcnow()
+    now = now or utcnow()
     bundle = loaded.bundle
 
-    version = session.scalar(select(m.ConfigVersion).where(m.ConfigVersion.sha256 == loaded.sha256))
+    version = session.scalar(select(ConfigVersion).where(ConfigVersion.sha256 == loaded.sha256))
     created = version is None
     if version is None:
-        version = m.ConfigVersion(sha256=loaded.sha256, source=source, loaded_at=now)
+        version = ConfigVersion(sha256=loaded.sha256, source=source, loaded_at=now)
         session.add(version)
     version.activated_at = now
     session.flush()
 
-    profile = session.get(m.Profile, 1) or m.Profile(id=1)
+    profile = session.get(Profile, 1) or Profile(id=1)
     profile.name, profile.timezone = bundle.crest.profile.name, bundle.crest.profile.timezone
     profile.check_back_minutes = bundle.crest.check_back_minutes
+    profile.break_minutes = bundle.crest.break_minutes
     session.add(profile)
 
     _upsert_swells(session, bundle.swells)
@@ -129,11 +147,9 @@ def sync_config(
     session.flush()
 
     archived = {
-        "swells": _archive_missing(session, m.Swell, {s.id for s in bundle.swells}, now),
-        "breaks": _archive_missing(session, m.Break, {b.id for b in bundle.breaks}, now),
-        "principles": _archive_missing(
-            session, m.Principle, {p.id for p in bundle.principles}, now
-        ),
+        "swells": _archive_missing(session, Swell, {s.id for s in bundle.swells}, now),
+        "breaks": _archive_missing(session, Break, {b.id for b in bundle.breaks}, now),
+        "principles": _archive_missing(session, Principle, {p.id for p in bundle.principles}, now),
     }
     if created:
         _write_links(session, bundle, version.id)

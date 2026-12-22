@@ -11,7 +11,6 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from crest import models as m
 from crest.integrations import (
     REDACTED,
     REGISTRY,
@@ -20,6 +19,8 @@ from crest.integrations import (
     NotificationChannel,
     secret_fields,
 )
+from crest.models.base import utcnow
+from crest.models.integration import Integration
 from crest.schemas.integrations import (
     IntegrationCreate,
     IntegrationOut,
@@ -77,7 +78,7 @@ def _redact(config: dict[str, Any], secrets: list[str]) -> dict[str, Any]:
 
 
 class IntegrationService:
-    def __init__(self, session: Session, now: Callable[[], datetime] = m.utcnow):
+    def __init__(self, session: Session, now: Callable[[], datetime] = utcnow):
         self.s, self.now = session, now
 
     # ---- what can be added -------------------------------------------------------------------
@@ -97,34 +98,34 @@ class IntegrationService:
 
     # ---- reading -----------------------------------------------------------------------------
 
-    def _row(self, integration_id: str) -> m.Integration:
-        row = self.s.get(m.Integration, integration_id)
+    def _row(self, integration_id: str) -> Integration:
+        row = self.s.get(Integration, integration_id)
         if row is None:
             raise NotFound(f"integration {integration_id!r} not found")
         return row
 
     @staticmethod
-    def _out(row: m.Integration) -> IntegrationOut:
+    def _out(row: Integration) -> IntegrationOut:
         secrets = secret_fields(kind_of(row.kind).Config)
         out = IntegrationOut.model_validate(row)
         out.config = _redact(row.config, secrets)
         return out
 
     def items(self, category: str | None = None) -> list[IntegrationOut]:
-        q = select(m.Integration).order_by(m.Integration.created_at, m.Integration.id)
+        q = select(Integration).order_by(Integration.created_at, Integration.id)
         if category is not None:
-            q = q.where(m.Integration.category == category)
+            q = q.where(Integration.category == category)
         return [self._out(r) for r in self.s.scalars(q)]
 
     def get(self, integration_id: str) -> IntegrationOut:
         return self._out(self._row(integration_id))
 
-    def enabled(self, category: str) -> list[m.Integration]:
+    def enabled(self, category: str) -> list[Integration]:
         """Raw rows (secrets included) for the dispatcher. Never returned over the API."""
         q = (
-            select(m.Integration)
-            .where(m.Integration.category == category, m.Integration.enabled.is_(True))
-            .order_by(m.Integration.created_at, m.Integration.id)
+            select(Integration)
+            .where(Integration.category == category, Integration.enabled.is_(True))
+            .order_by(Integration.created_at, Integration.id)
         )
         return list(self.s.scalars(q))
 
@@ -133,7 +134,7 @@ class IntegrationService:
     def create(self, data: IntegrationCreate) -> IntegrationOut:
         channel = kind_of(data.kind)
         cfg = parse_config(channel, data.config)
-        row = m.Integration(
+        row = Integration(
             category=channel.category,
             kind=channel.kind,
             name=data.name,

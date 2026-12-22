@@ -1,5 +1,5 @@
 import type { BreakType } from '../../../core/api/models';
-import { clock } from './background-break.view';
+import { clock } from './clock';
 import { BREAK_VIEWS } from './registry';
 
 describe('break views', () => {

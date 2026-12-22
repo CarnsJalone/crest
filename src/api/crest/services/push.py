@@ -13,21 +13,36 @@ from urllib.parse import urlsplit
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from crest import models as m
 from crest.integrations import webpush
 from crest.integrations.base import IntegrationError, Notification
+from crest.models.base import utcnow
+from crest.models.push_subscription import PushSubscription
+from crest.models.vapid_key import VapidKey
 from crest.schemas.integrations import TestOut
 from crest.schemas.push import PushConfigOut, PushSubscribeIn, PushSubscriptionOut
 from crest.services.errors import Invalid, NotFound
 
 MAX_FAILURES = 5  # in a row; some push services keep answering "ok" for dead browsers
-NEEDS_SUBJECT = (
-    "Browser notifications are off: the server needs a contact address. Set "
-    "CREST_VAPID_SUBJECT (a mailto: address) and restart; Setup and troubleshooting has the steps."
-)
+# The contact for push services when crest has no https address. Google, Mozilla and Microsoft
+# take it; Apple refuses it, so Safari needs CREST_PUBLIC_URL (https) or CREST_VAPID_SUBJECT.
+FALLBACK_SUBJECT = "mailto:crest@localhost"
 TEST_NOTE = Notification(
     title="crest", body="This is a test. This is how a check-back arrives.", path="/settings"
 )
+
+
+def contact_for(public_url: str | None, override: str | None = None) -> str:
+    """What the push services are told about us (the VAPID `sub` claim).
+
+    The override (CREST_VAPID_SUBJECT) wins, then crest's own https address, then a fixed fallback.
+    Nothing personal goes in: no email is ever sent to it.
+    """
+    override = (override or "").strip()
+    if override:
+        return override
+    if public_url and public_url.startswith("https://"):
+        return public_url.rstrip("/")
+    return FALLBACK_SUBJECT
 
 
 def _origin_ok(origin: str | None) -> str | None:
@@ -88,49 +103,43 @@ class PushService:
     def __init__(
         self,
         session: Session,
-        now: Callable[[], datetime] = m.utcnow,
+        now: Callable[[], datetime] = utcnow,
         *,
         subject: str | None = None,
         private_key: str | None = None,
     ):
         self.s, self.now = session, now
-        self.subject = (subject or "").strip() or None
+        self.subject = (subject or "").strip() or FALLBACK_SUBJECT
         self.override = (private_key or "").strip() or None
 
     # ---- the key pair ------------------------------------------------------------------------
-
-    @property
-    def available(self) -> bool:
-        return self.subject is not None
 
     def _keys(self) -> tuple[str, str]:
         """(private PEM, public key). Made once and kept."""
         if self.override:
             return self.override, webpush.public_key_of(self.override)
-        row = self.s.get(m.VapidKey, 1)
+        row = self.s.get(VapidKey, 1)
         if row is None:
             pem, public = webpush.generate_keys()
-            row = m.VapidKey(id=1, private_pem=pem, public_b64url=public, created_at=self.now())
+            row = VapidKey(id=1, private_pem=pem, public_b64url=public, created_at=self.now())
             self.s.add(row)
             self.s.commit()
         return row.private_pem, row.public_b64url
 
     def config(self) -> PushConfigOut:
-        if not self.available:
-            return PushConfigOut(available=False, reason=NEEDS_SUBJECT)
         return PushConfigOut(available=True, public_key=self._keys()[1])
 
     # ---- subscriptions -----------------------------------------------------------------------
 
     def items(self) -> list[PushSubscriptionOut]:
-        rows = self.s.scalars(select(m.PushSubscription).order_by(m.PushSubscription.created_at))
+        rows = self.s.scalars(select(PushSubscription).order_by(PushSubscription.created_at))
         return [PushSubscriptionOut.model_validate(r, from_attributes=True) for r in rows]
 
-    def rows(self) -> list[m.PushSubscription]:
-        return list(self.s.scalars(select(m.PushSubscription)))
+    def rows(self) -> list[PushSubscription]:
+        return list(self.s.scalars(select(PushSubscription)))
 
-    def _get(self, sub_id: str) -> m.PushSubscription:
-        row = self.s.get(m.PushSubscription, sub_id)
+    def _get(self, sub_id: str) -> PushSubscription:
+        row = self.s.get(PushSubscription, sub_id)
         if row is None:
             raise NotFound("subscription not found")
         return row
@@ -142,17 +151,15 @@ class PushService:
         request_origin: str | None = None,
     ) -> PushSubscriptionOut:
         """Add a browser, or refresh one we already know (same endpoint)."""
-        if not self.available:
-            raise Invalid(NEEDS_SUBJECT)
         if not data.endpoint.startswith("https://") or not _public_host(data.endpoint):
             raise Invalid("endpoint: not a push service address")
         # Only trust the page's own claim about where it lives if the browser agrees.
         origin = _origin_ok(data.origin) if data.origin == request_origin else None
         row = self.s.scalar(
-            select(m.PushSubscription).where(m.PushSubscription.endpoint == data.endpoint)
+            select(PushSubscription).where(PushSubscription.endpoint == data.endpoint)
         )
         if row is None:
-            row = m.PushSubscription(
+            row = PushSubscription(
                 endpoint=data.endpoint,
                 label=data.label or label_of(user_agent),
                 created_at=self.now(),
@@ -180,8 +187,6 @@ class PushService:
     ) -> int | None:
         """Send to one browser and keep the books. Raises IntegrationError on failure."""
         row = self._get(sub_id)
-        if not self.available or self.subject is None:
-            raise IntegrationError("browser notifications are off")
         pem, _ = self._keys()
         try:
             status = webpush.send(

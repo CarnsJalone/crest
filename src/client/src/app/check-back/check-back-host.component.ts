@@ -39,6 +39,18 @@ import { CheckBackStore } from './check-back.store';
           <crest-icon name="x" label="Not now" />
         </button>
       </div>
+      @if (cb.reason === 'break_timer') {
+        <button
+          crest-button
+          variant="secondary"
+          icon="check"
+          [full]="true"
+          [disabled]="store.busy()"
+          (click)="store.toBreak()"
+        >
+          Back to my break
+        </button>
+      }
       <button
         crest-button
         icon="waves"

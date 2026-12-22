@@ -5,7 +5,6 @@ export const BREAK_TYPES: readonly { id: BreakType; label: string }[] = [
   { id: 'guided-instructions', label: 'Read it, or follow steps' },
   { id: 'background-task', label: 'Go do it, with a timer' },
 ];
-export const DEFAULT_MINUTES = 3;
 
 /** What the form edits. One shape for all three kinds; `toData` keeps only what the kind uses. */
 export interface Draft {
@@ -20,7 +19,11 @@ export interface Draft {
   type: BreakType;
   /** Breaks: one step per line, `text` or `text | seconds`. */
   steps: string;
-  minutes: number;
+  /** Breaks: the timer in minutes; blank = the global default. */
+  minutes: string;
+  /** Breaks: button texts; blank = the break type's default. */
+  startLabel: string;
+  doneLabel: string;
 }
 
 export const emptyDraft = (): Draft => ({
@@ -33,7 +36,9 @@ export const emptyDraft = (): Draft => ({
   refs: [],
   type: 'guided-instructions',
   steps: '',
-  minutes: DEFAULT_MINUTES,
+  minutes: '',
+  startLabel: '',
+  doneLabel: '',
 });
 
 export const KINDS: readonly ShapeKind[] = ['swell', 'break', 'principle'];
@@ -87,7 +92,12 @@ export function toData(kind: ShapeKind, d: Draft): Record<string, unknown> {
     const steps = parseSteps(d.steps);
     if (steps.length) data['steps'] = steps;
   }
-  if (kind === 'break' && d.type === 'background-task') data['minutes'] = d.minutes;
+  if (kind === 'break') {
+    const minutes = parseInt(d.minutes, 10);
+    if (Number.isFinite(minutes)) data['minutes'] = minutes;
+    if (d.startLabel.trim()) data['start_label'] = d.startLabel.trim();
+    if (d.doneLabel.trim()) data['done_label'] = d.doneLabel.trim();
+  }
   const key = REF_KEY[kind];
   if (key) data[key] = d.refs.map((id) => ({ id }));
   return data;
@@ -106,7 +116,9 @@ export function fromData(kind: ShapeKind, data: Record<string, unknown>): Draft 
     refs,
     type: data['type'] === 'background-task' ? 'background-task' : 'guided-instructions',
     steps: stepsToText((data['steps'] as { text: string; seconds?: number }[] | undefined) ?? []),
-    minutes: Number(data['minutes'] ?? DEFAULT_MINUTES),
+    minutes: data['minutes'] === undefined ? '' : String(data['minutes']),
+    startLabel: String(data['start_label'] ?? ''),
+    doneLabel: String(data['done_label'] ?? ''),
   };
 }
 
@@ -115,7 +127,9 @@ export interface CrestDraft {
   name: string;
   timezone: string;
   greetings: string; // one per line
+  /** Edited in Settings › General; carried through here so saving the rest never resets them. */
   checkBack: number;
+  breakMinutes: number;
 }
 
 export function crestToData(d: CrestDraft): Record<string, unknown> {
@@ -126,6 +140,7 @@ export function crestToData(d: CrestDraft): Record<string, unknown> {
       .map((g) => g.trim())
       .filter(Boolean),
     check_back_minutes: d.checkBack,
+    break_minutes: d.breakMinutes,
   };
 }
 
@@ -136,5 +151,6 @@ export function crestFromData(data: Record<string, unknown>): CrestDraft {
     timezone: profile.timezone ?? 'UTC',
     greetings: ((data['greetings'] as string[] | undefined) ?? []).join('\n'),
     checkBack: Number(data['check_back_minutes'] ?? 15),
+    breakMinutes: Number(data['break_minutes'] ?? 3),
   };
 }
