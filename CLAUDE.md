@@ -44,6 +44,12 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
 - Layers: `repositories/` (SQL, return None) → `services/` (logic; each write method is one
   commit; raise `services.errors`) → `api/v1` (thin routes; errors map to 404/409/422). Services
   take `now`/`rng`; the app keeps them on `app.state` so tests can swap them.
+- **One model per file** (user rule, keeps code modular and SOLID): every SQLAlchemy model gets its own
+  module in `crest/models/` (`urge_session.py`, `check_back.py`, ...) and every enum its own module
+  in `crest/models/enums/`; Pydantic schemas likewise where a class stands alone (a tiny private
+  helper may sit beside the one class that uses it). No barrel modules of definitions:
+  `models/__init__.py` only imports the model modules so `Base.metadata` is complete; code
+  imports each class from its own module. Applies to every new or touched model.
 - UI: an Angular SPA in `src/client/` (M6, spec `.rnd/04`; the old JinjaX/htmx/Alpine UI is gone). It talks only to `/api/v1`, using types generated from OpenAPI (`crest openapi` → `src/client/openapi.json` → `npm run api:types`; both are drift-checked). Signals, standalone,
   OnPush, zoneless; feature stores and presentational `shared/ui` components; Chart.js only in the lazy
   reports chunk. The prod build is served by FastAPI from `src/api/crest/spa/`, so there is one image. Style only with
@@ -54,6 +60,10 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   asks reads them. Outbound channels are integrations: `crest/integrations/` (one strategy per kind,
   secrets redacted in the API) fed by `services/notify.py` and the in-process worker `scheduler.py`;
   browser push (`integrations/webpush.py`, `services/push.py`, VAPID) is a built-in target that needs no setup (its contact comes from `CREST_PUBLIC_URL`, `services/push.py::contact_for`); the app shows a check-back first, the worker sends only what is still unseen. Spec: `.rnd/07` (push contact; it resumes after `.rnd/06`).
+- Break flow (spec `.rnd/08`, current): every break is started, timed and locked (`break_run` row,
+  one unfinished per wave), can be extended, ends with a configurable Done label, then a re-rate
+  and three endings (rode it out / still riding = close and open a new linked wave / slipped).
+  The timer defaults to `break_minutes` in `crest.yaml` (Settings › General); a break's `minutes` overrides it.
 - Build in milestone order (PLAN.md §9) and stop after each milestone with a short demo note.
 
 ## Repo facts

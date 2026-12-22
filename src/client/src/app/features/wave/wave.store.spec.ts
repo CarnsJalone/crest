@@ -24,7 +24,17 @@ const session = (over: Partial<Session> = {}): Session => ({
 });
 const detail = (intensity: boolean): SwellDetail => ({
   swell: { id: 'bored', name: 'Bored', intensity },
-  breaks: [{ id: 'walk', name: 'Walk', type: 'guided-instructions', steps: [] }],
+  breaks: [
+    {
+      id: 'walk',
+      name: 'Walk',
+      type: 'guided-instructions',
+      steps: [],
+      minutes: 3,
+      start_label: 'Start',
+      done_label: 'Done',
+    },
+  ],
 });
 
 async function setup() {
@@ -165,19 +175,24 @@ describe('WaveStore', () => {
     expect(store.error()).toBeNull();
   });
 
-  it('starts a timed break and returns when it ends', async () => {
+  const RUN = {
+    id: 'run1',
+    break_id: 'walk',
+    started_at: '2026-03-02T12:00:00Z',
+    ends_at: '2026-03-02T12:03:00Z',
+    extended_minutes: 0,
+    check_back_id: 'cb1',
+  };
+
+  it('starts a break, which locks the wave into it', async () => {
     const { store, http } = await setup();
+    store.session.set(session());
     const done = store.startBreak('walk');
     const req = http.expectOne(`/api/v1/sessions/${SID}/breaks/walk/start`);
     expect(req.request.method).toBe('POST');
-    const body = {
-      break_id: 'walk',
-      type: 'background-task',
-      started_at: '2026-03-02T12:00:00Z',
-      ends_at: '2026-03-02T12:03:00Z',
-    };
-    req.flush(body);
+    req.flush(RUN);
     expect((await done)?.ends_at).toBe('2026-03-02T12:03:00Z');
+    expect(store.activeBreak()?.break_id).toBe('walk');
   });
 
   it('a break that cannot start shows a warm error and returns null', async () => {
@@ -190,24 +205,85 @@ describe('WaveStore', () => {
     expect(store.error()).not.toBeNull();
   });
 
-  it('records how a break ended, then asks how the wave is now', async () => {
+  it('a break already running elsewhere re-reads the wave', async () => {
+    const { store, http } = await setup();
+    const done = store.startBreak('walk');
+    http
+      .expectOne(`/api/v1/sessions/${SID}/breaks/walk/start`)
+      .flush({ detail: 'x', code: 'break_active' }, { status: 409, statusText: 'x' });
+    await tick();
+    http.expectOne(`/api/v1/sessions/${SID}`).flush(session({ active_break: RUN }));
+    expect(await done).toBeNull();
+    expect(store.error()?.code).toBe('break_active');
+    expect(store.activeBreak()?.break_id).toBe('walk');
+  });
+
+  it('adds time to the running break', async () => {
+    const { store, http } = await setup();
+    store.session.set(session({ active_break: RUN }));
+    const done = store.extendBreak(5);
+    const req = http.expectOne(`/api/v1/sessions/${SID}/breaks/active/extend`);
+    expect(req.request.body).toEqual({ minutes: 5 });
+    req.flush({ ...RUN, ends_at: '2026-03-02T12:08:00Z', extended_minutes: 5 });
+    await done;
+    expect(store.activeBreak()?.ends_at).toBe('2026-03-02T12:08:00Z');
+  });
+
+  it('Done frees the wave, then asks how the wave is now', async () => {
     const { store, http, nav } = await setup();
-    const done = store.leaveBreak('walk', 'skipped');
-    const req = http.expectOne(`/api/v1/sessions/${SID}/breaks/walk/finish`);
-    expect(req.request.body).toEqual({ result: 'skipped' });
+    store.session.set(session({ active_break: RUN }));
+    const done = store.finishBreak();
+    const req = http.expectOne(`/api/v1/sessions/${SID}/breaks/active/finish`);
+    expect(req.request.body).toEqual({ result: 'done' });
     req.flush(null, { status: 204, statusText: 'No Content' });
+    await done;
+    expect(store.activeBreak()).toBeNull();
+    expect(nav).toHaveBeenCalledWith(['/s', SID, 'close']);
+  });
+
+  it('Done carries on to the re-rate page even if the break was already over', async () => {
+    const { store, http, nav } = await setup();
+    store.session.set(session({ active_break: RUN }));
+    const done = store.finishBreak();
+    http
+      .expectOne(`/api/v1/sessions/${SID}/breaks/active/finish`)
+      .flush({ detail: 'x', code: 'no_active_break' }, { status: 409, statusText: 'x' });
+    await tick();
+    http.expectOne(`/api/v1/sessions/${SID}`).flush(session());
     await done;
     expect(nav).toHaveBeenCalledWith(['/s', SID, 'close']);
   });
 
-  it('still asks how the wave is now when recording fails', async () => {
+  it('"I\'m still riding" opens the new wave', async () => {
     const { store, http, nav } = await setup();
-    const done = store.leaveBreak('walk', 'done');
-    http
-      .expectOne(`/api/v1/sessions/${SID}/breaks/walk/finish`)
-      .flush({ detail: 'x', code: 'session_closed' }, { status: 409, statusText: 'x' });
+    const done = store.stillRiding(4);
+    const req = http.expectOne(`/api/v1/sessions/${SID}/continue`);
+    expect(req.request.body).toEqual({ intensity_end: 4 });
+    req.flush(session({ id: 'next-wave', continued_from_id: SID, intensity_start: 4 }));
     await done;
-    expect(nav).toHaveBeenCalledWith(['/s', SID, 'close']);
-    expect(store.error()).toBeNull();
+    expect(nav).toHaveBeenCalledWith(['/s', 'next-wave']);
+
+    const again = store.stillRiding(null);
+    expect(http.expectOne(`/api/v1/sessions/${SID}/continue`).request.body).toEqual({});
+    http.match(`/api/v1/sessions/${SID}/continue`);
+    void again;
+  });
+
+  it('"I slipped" saves the rating first, then goes to the slip screens', async () => {
+    const { store, http, nav } = await setup();
+    const done = store.slipFromClose(6);
+    const req = http.expectOne(`/api/v1/sessions/${SID}`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ intensity_end: 6 });
+    req.flush(session({ intensity_end: 6 }));
+    await done;
+    expect(nav).toHaveBeenCalledWith(['/slip'], { queryParams: { sid: SID } });
+  });
+
+  it('"I slipped" with no rating goes straight there', async () => {
+    const { store, http, nav } = await setup();
+    await store.slipFromClose(null);
+    http.expectNone(`/api/v1/sessions/${SID}`);
+    expect(nav).toHaveBeenCalledWith(['/slip'], { queryParams: { sid: SID } });
   });
 });

@@ -7,3 +7,4 @@ greetings:
   - Take a breath. You made it here.
   - Welcome back. No rush.
 check_back_minutes: 20
+break_minutes: 3

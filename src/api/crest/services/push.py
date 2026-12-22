@@ -13,9 +13,11 @@ from urllib.parse import urlsplit
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from crest import models as m
 from crest.integrations import webpush
 from crest.integrations.base import IntegrationError, Notification
+from crest.models.base import utcnow
+from crest.models.push_subscription import PushSubscription
+from crest.models.vapid_key import VapidKey
 from crest.schemas.integrations import TestOut
 from crest.schemas.push import PushConfigOut, PushSubscribeIn, PushSubscriptionOut
 from crest.services.errors import Invalid, NotFound
@@ -101,7 +103,7 @@ class PushService:
     def __init__(
         self,
         session: Session,
-        now: Callable[[], datetime] = m.utcnow,
+        now: Callable[[], datetime] = utcnow,
         *,
         subject: str | None = None,
         private_key: str | None = None,
@@ -116,10 +118,10 @@ class PushService:
         """(private PEM, public key). Made once and kept."""
         if self.override:
             return self.override, webpush.public_key_of(self.override)
-        row = self.s.get(m.VapidKey, 1)
+        row = self.s.get(VapidKey, 1)
         if row is None:
             pem, public = webpush.generate_keys()
-            row = m.VapidKey(id=1, private_pem=pem, public_b64url=public, created_at=self.now())
+            row = VapidKey(id=1, private_pem=pem, public_b64url=public, created_at=self.now())
             self.s.add(row)
             self.s.commit()
         return row.private_pem, row.public_b64url
@@ -130,14 +132,14 @@ class PushService:
     # ---- subscriptions -----------------------------------------------------------------------
 
     def items(self) -> list[PushSubscriptionOut]:
-        rows = self.s.scalars(select(m.PushSubscription).order_by(m.PushSubscription.created_at))
+        rows = self.s.scalars(select(PushSubscription).order_by(PushSubscription.created_at))
         return [PushSubscriptionOut.model_validate(r, from_attributes=True) for r in rows]
 
-    def rows(self) -> list[m.PushSubscription]:
-        return list(self.s.scalars(select(m.PushSubscription)))
+    def rows(self) -> list[PushSubscription]:
+        return list(self.s.scalars(select(PushSubscription)))
 
-    def _get(self, sub_id: str) -> m.PushSubscription:
-        row = self.s.get(m.PushSubscription, sub_id)
+    def _get(self, sub_id: str) -> PushSubscription:
+        row = self.s.get(PushSubscription, sub_id)
         if row is None:
             raise NotFound("subscription not found")
         return row
@@ -154,10 +156,10 @@ class PushService:
         # Only trust the page's own claim about where it lives if the browser agrees.
         origin = _origin_ok(data.origin) if data.origin == request_origin else None
         row = self.s.scalar(
-            select(m.PushSubscription).where(m.PushSubscription.endpoint == data.endpoint)
+            select(PushSubscription).where(PushSubscription.endpoint == data.endpoint)
         )
         if row is None:
-            row = m.PushSubscription(
+            row = PushSubscription(
                 endpoint=data.endpoint,
                 label=data.label or label_of(user_agent),
                 created_at=self.now(),

@@ -15,15 +15,18 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from crest import models as m
 from crest.bootstrap import ShapeContext
+from crest.breaks import REGISTRY
 from crest.config.directions import Probe, build_directions, probe
 from crest.config.effective import ITEM_KINDS, AppItem, Effective, Placed, merge
 from crest.config.export import export_files, filename, to_yaml
 from crest.config.model import KINDS
 from crest.config.sync import sync_config
 from crest.config.validator import ConfigIssue, LoadedConfig, Severity
-from crest.models.enums import ConfigSource
+from crest.models.base import utcnow
+from crest.models.config_item import ConfigItem
+from crest.models.enums.config_source import ConfigSource
+from crest.schemas.break_type_out import BreakTypeOut
 from crest.schemas.shape import (
     ExportFile,
     ExportOut,
@@ -60,7 +63,7 @@ class ShapeService:
         self,
         session: Session,
         ctx: ShapeContext,
-        now: Callable[[], datetime] = m.utcnow,
+        now: Callable[[], datetime] = utcnow,
         probe_env: Callable[[], Probe] | None = None,
     ):
         self.session = session
@@ -70,10 +73,10 @@ class ShapeService:
 
     # ---- reading ---------------------------------------------------------------------------
 
-    def _rows(self) -> list[m.ConfigItem]:
-        return list(self.session.scalars(select(m.ConfigItem)).all())
+    def _rows(self) -> list[ConfigItem]:
+        return list(self.session.scalars(select(ConfigItem)).all())
 
-    def _app(self, rows: list[m.ConfigItem] | None = None) -> list[AppItem]:
+    def _app(self, rows: list[ConfigItem] | None = None) -> list[AppItem]:
         rows = self._rows() if rows is None else rows
         return [AppItem(r.kind, r.id, r.position, r.data) for r in rows]
 
@@ -115,6 +118,13 @@ class ShapeService:
                 principles=by_kind["principle"],
             ),
             issues=[_issue(i) for i in eff.issues],
+            break_types=[
+                BreakTypeOut(
+                    type=t, start_label=b.default_start_label, done_label=b.default_done_label
+                )
+                for t, b in REGISTRY.items()
+                if b.available
+            ],
         )
 
     # ---- writing ---------------------------------------------------------------------------
@@ -163,7 +173,7 @@ class ShapeService:
             raise Conflict(f"there is already a {kind} with the id {item_id!r}")
         rows = self._rows()
         position = 1 + max((r.position for r in rows if r.kind == kind), default=-1)
-        row = m.ConfigItem(kind=kind, id=item_id, position=position, data=data)
+        row = ConfigItem(kind=kind, id=item_id, position=position, data=data)
         self.session.add(row)
         self.session.flush()
         self._save(self._app())
@@ -177,9 +187,9 @@ class ShapeService:
                 raise ReadOnly("crest.yaml comes from your config files")
             data = {**data}
             self._check_data("crest", data)
-            row = self.session.get(m.ConfigItem, ("crest", "crest"))
+            row = self.session.get(ConfigItem, ("crest", "crest"))
             if row is None:
-                row = m.ConfigItem(kind="crest", id="crest", position=0, data=data)
+                row = ConfigItem(kind="crest", id="crest", position=0, data=data)
                 self.session.add(row)
             else:
                 row.data = data
@@ -195,7 +205,7 @@ class ShapeService:
             raise NotFound(f"no {kind} {item_id!r}")
         if placed.origin == "file":
             raise ReadOnly(f"{kind} {item_id!r} comes from your config files")
-        row = self.session.get(m.ConfigItem, (kind, item_id))
+        row = self.session.get(ConfigItem, (kind, item_id))
         assert row is not None
         row.data = data
         self.session.flush()
@@ -214,7 +224,7 @@ class ShapeService:
         referrers = self._referrers(eff, kind, item_id)
         if referrers:
             raise InUse(f"{kind} {item_id!r} is still used by {', '.join(referrers)}", referrers)
-        row = self.session.get(m.ConfigItem, (kind, item_id))
+        row = self.session.get(ConfigItem, (kind, item_id))
         assert row is not None
         self.session.delete(row)
         self.session.flush()

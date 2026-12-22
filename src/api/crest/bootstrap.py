@@ -7,7 +7,6 @@ from pathlib import Path
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from crest import models as m
 from crest.config.effective import AppItem, Mode, merge
 from crest.config.sync import SyncResult, sync_config
 from crest.config.validator import (
@@ -19,7 +18,8 @@ from crest.config.validator import (
 )
 from crest.db import session_scope
 from crest.migrate import upgrade_to_head
-from crest.models.enums import ConfigSource
+from crest.models.config_item import ConfigItem
+from crest.models.enums.config_source import ConfigSource
 from crest.settings import Settings
 
 log = logging.getLogger("crest.bootstrap")
@@ -81,7 +81,7 @@ def resolve_mode(settings: Settings) -> tuple[Mode, Path | None]:
 
 
 def _app_items(session: Session) -> list[AppItem]:
-    rows = session.scalars(select(m.ConfigItem).order_by(m.ConfigItem.kind, m.ConfigItem.position))
+    rows = session.scalars(select(ConfigItem).order_by(ConfigItem.kind, ConfigItem.position))
     return [AppItem(r.kind, r.id, r.position, r.data) for r in rows]
 
 
@@ -92,7 +92,7 @@ def _adopt(session: Session, file_bundle: ConfigBundle) -> None:
         "break": {b.id for b in file_bundle.breaks},
         "principle": {p.id for p in file_bundle.principles},
     }
-    for row in session.scalars(select(m.ConfigItem)).all():
+    for row in session.scalars(select(ConfigItem)).all():
         if row.kind == "crest" or row.id in file_ids.get(row.kind, set()):
             log.info("adopted app item %s/%s from the config files", row.kind, row.id)
             session.delete(row)

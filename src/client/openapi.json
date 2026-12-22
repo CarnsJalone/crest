@@ -1168,7 +1168,7 @@
           "sessions"
         ],
         "summary": "Start Break",
-        "description": "Begin a break on a craving session. A timed break says when it ends (`ends_at`).",
+        "description": "Start a break: it locks the wave and starts its timer. 409 `break_active` if one runs.",
         "operationId": "start_break_api_v1_sessions__session_id__breaks__break_id__start_post",
         "parameters": [
           {
@@ -1196,7 +1196,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BreakStartOut"
+                  "$ref": "#/components/schemas/BreakRunOut"
                 }
               }
             }
@@ -1214,14 +1214,14 @@
         }
       }
     },
-    "/api/v1/sessions/{session_id}/breaks/{break_id}/finish": {
+    "/api/v1/sessions/{session_id}/breaks/active/extend": {
       "post": {
         "tags": [
           "sessions"
         ],
-        "summary": "Finish Break",
-        "description": "Record how a break ended: `done`, `skipped` or `stopped`.",
-        "operationId": "finish_break_api_v1_sessions__session_id__breaks__break_id__finish_post",
+        "summary": "Extend Break",
+        "description": "Add 1, 3, 5 or 10 minutes (at most 120 from the start). 409 `no_active_break`.",
+        "operationId": "extend_break_api_v1_sessions__session_id__breaks_active_extend_post",
         "parameters": [
           {
             "name": "session_id",
@@ -1231,15 +1231,6 @@
               "type": "string",
               "title": "Session Id"
             }
-          },
-          {
-            "name": "break_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Break Id"
-            }
           }
         ],
         "requestBody": {
@@ -1247,7 +1238,67 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BreakFinishIn"
+                "$ref": "#/components/schemas/BreakExtendIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreakRunOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{session_id}/breaks/active/finish": {
+      "post": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Finish Break",
+        "description": "The Done button: free the wave. `result` is `done` (default) or `stopped`.",
+        "operationId": "finish_break_api_v1_sessions__session_id__breaks_active_finish_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/BreakFinishIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Data"
               }
             }
           }
@@ -1255,6 +1306,66 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{session_id}/continue": {
+      "post": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Continue Wave",
+        "description": "\"I'm still riding\": this wave counts as ridden and a new, linked one begins.",
+        "operationId": "continue_wave_api_v1_sessions__session_id__continue_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ContinueIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -1438,7 +1549,7 @@
           "sessions"
         ],
         "summary": "Snooze Check Back",
-        "description": "Ask again in 3, 5 or 10 minutes (at most three snoozes per wave).",
+        "description": "Ask again in 3, 5 or 10 minutes (a break timer moves the break's end instead).",
         "operationId": "snooze_check_back_api_v1_check_backs__check_back_id__snooze_post",
         "parameters": [
           {
@@ -2405,16 +2516,38 @@
         ],
         "title": "BreakDetail"
       },
-      "BreakFinishIn": {
+      "BreakExtendIn": {
         "properties": {
-          "result": {
-            "$ref": "#/components/schemas/BreakResult"
+          "minutes": {
+            "type": "integer",
+            "enum": [
+              1,
+              3,
+              5,
+              10
+            ],
+            "title": "Minutes"
           }
         },
         "type": "object",
         "required": [
-          "result"
+          "minutes"
         ],
+        "title": "BreakExtendIn"
+      },
+      "BreakFinishIn": {
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "done",
+              "stopped"
+            ],
+            "title": "Result",
+            "default": "done"
+          }
+        },
+        "type": "object",
         "title": "BreakFinishIn"
       },
       "BreakOut": {
@@ -2460,15 +2593,16 @@
             "title": "Steps"
           },
           "minutes": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
             "title": "Minutes"
+          },
+          "start_label": {
+            "type": "string",
+            "title": "Start Label"
+          },
+          "done_label": {
+            "type": "string",
+            "title": "Done Label"
           }
         },
         "type": "object",
@@ -2476,27 +2610,22 @@
           "id",
           "name",
           "type",
-          "steps"
+          "steps",
+          "minutes",
+          "start_label",
+          "done_label"
         ],
         "title": "BreakOut"
       },
-      "BreakResult": {
-        "type": "string",
-        "enum": [
-          "done",
-          "skipped",
-          "stopped"
-        ],
-        "title": "BreakResult"
-      },
-      "BreakStartOut": {
+      "BreakRunOut": {
         "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
           "break_id": {
             "type": "string",
             "title": "Break Id"
-          },
-          "type": {
-            "$ref": "#/components/schemas/BreakType"
           },
           "started_at": {
             "type": "string",
@@ -2504,26 +2633,37 @@
             "title": "Started At"
           },
           "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "extended_minutes": {
+            "type": "integer",
+            "title": "Extended Minutes"
+          },
+          "check_back_id": {
             "anyOf": [
               {
-                "type": "string",
-                "format": "date-time"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Ends At"
+            "title": "Check Back Id"
           }
         },
         "type": "object",
         "required": [
+          "id",
           "break_id",
-          "type",
           "started_at",
-          "ends_at"
+          "ends_at",
+          "extended_minutes",
+          "check_back_id"
         ],
-        "title": "BreakStartOut"
+        "title": "BreakRunOut",
+        "description": "A break that was started. While it is unfinished it locks the wave."
       },
       "BreakType": {
         "type": "string",
@@ -2534,6 +2674,29 @@
         ],
         "title": "BreakType",
         "description": "How a break is done. Each type has one strategy on the API and one view in the app."
+      },
+      "BreakTypeOut": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/BreakType"
+          },
+          "start_label": {
+            "type": "string",
+            "title": "Start Label"
+          },
+          "done_label": {
+            "type": "string",
+            "title": "Done Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "start_label",
+          "done_label"
+        ],
+        "title": "BreakTypeOut",
+        "description": "What a break type brings by default, so editors can show it as a placeholder."
       },
       "CheckBackOut": {
         "properties": {
@@ -2597,6 +2760,26 @@
           "wave_open"
         ],
         "title": "CheckBackReason"
+      },
+      "ContinueIn": {
+        "properties": {
+          "intensity_end": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intensity End"
+          }
+        },
+        "type": "object",
+        "title": "ContinueIn",
+        "description": "\"I'm still riding\": how strong the wave is now, if it was rated."
       },
       "CrestOut": {
         "properties": {
@@ -3537,13 +3720,18 @@
           "check_back_minutes": {
             "type": "integer",
             "title": "Check Back Minutes"
+          },
+          "break_minutes": {
+            "type": "integer",
+            "title": "Break Minutes"
           }
         },
         "type": "object",
         "required": [
           "name",
           "timezone",
-          "check_back_minutes"
+          "check_back_minutes",
+          "break_minutes"
         ],
         "title": "ProfileOut"
       },
@@ -3836,6 +4024,27 @@
           "is_test": {
             "type": "boolean",
             "title": "Is Test"
+          },
+          "continued_from_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Continued From Id"
+          },
+          "active_break": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BreakRunOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -4095,6 +4304,13 @@
             },
             "type": "array",
             "title": "Issues"
+          },
+          "break_types": {
+            "items": {
+              "$ref": "#/components/schemas/BreakTypeOut"
+            },
+            "type": "array",
+            "title": "Break Types"
           }
         },
         "type": "object",
@@ -4104,7 +4320,8 @@
           "config_dir",
           "using_examples",
           "items",
-          "issues"
+          "issues",
+          "break_types"
         ],
         "title": "ShapeOverview"
       },

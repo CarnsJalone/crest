@@ -25,7 +25,17 @@ const session = (over: Partial<Session>): Session => ({
 });
 const swell = (intensity: boolean): SwellDetail => ({
   swell: { id: 'bored', name: 'Bored', intensity },
-  breaks: [{ id: 'walk', name: 'Walk', type: 'guided-instructions', steps: [] }],
+  breaks: [
+    {
+      id: 'walk',
+      name: 'Walk',
+      type: 'guided-instructions',
+      steps: [],
+      minutes: 3,
+      start_label: 'Start',
+      done_label: 'Done',
+    },
+  ],
 });
 
 async function run(need: Need, s: Partial<Session>, sw: SwellDetail | null, breakId = 'walk') {
@@ -73,6 +83,27 @@ describe('wave guards', () => {
   it('only opens breaks the swell offers', async () => {
     expect(await run('break', { swell_id: 'bored' }, swell(true), 'walk')).toBe(true);
     expect(await run('break', { swell_id: 'bored' }, swell(true), 'other')).toBe(`/s/${SID}/w`);
+  });
+  describe('while a break is running', () => {
+    const active_break = {
+      id: 'r1',
+      break_id: 'walk',
+      started_at: '2026-03-02T12:00:00Z',
+      ends_at: '2026-03-02T12:03:00Z',
+      extended_minutes: 0,
+      check_back_id: null,
+    };
+    const running = { swell_id: 'bored', active_break };
+    it('keeps the break page open', async () => {
+      expect(await run('break', running, swell(true), 'walk')).toBe(true);
+    });
+    it.each<Need>(['live', 'swell', 'rating', 'break'])(
+      'sends the %s page back to the break',
+      async (need) => {
+        const id = need === 'break' ? 'other' : 'walk';
+        expect(await run(need, running, swell(true), id)).toBe(`/s/${SID}/b/walk`);
+      },
+    );
   });
   it('shows the ridden page only after riding it out', async () => {
     expect(await run('ridden', { outcome: 'rode_it_out' }, null)).toBe(true);

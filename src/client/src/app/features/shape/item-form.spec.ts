@@ -64,6 +64,7 @@ describe('item form', () => {
       profile: { name: 'Sam', timezone: 'UTC' },
       greetings: ['Hi {name}.', 'Welcome back.'],
       check_back_minutes: 20,
+      break_minutes: 4,
     };
     const d = crestFromData(data);
     expect(d.greetings).toBe('Hi {name}.\nWelcome back.');
@@ -94,9 +95,38 @@ describe('item form: break types', () => {
   });
 
   it('writes the type and minutes (and no steps) for a background task', () => {
-    const d = { ...base, type: 'background-task' as const, minutes: 5, steps: 'ignored' };
+    const d = { ...base, type: 'background-task' as const, minutes: '5', steps: 'ignored' };
     expect(toData('break', d)).toMatchObject({ type: 'background-task', minutes: 5 });
     expect(toData('break', d)).not.toHaveProperty('steps');
+  });
+
+  it('writes the timer and button texts for any type, only when set', () => {
+    const d = { ...base, minutes: '10', startLabel: ' Begin ', doneLabel: 'I sent the text' };
+    expect(toData('break', d)).toMatchObject({
+      minutes: 10,
+      start_label: 'Begin',
+      done_label: 'I sent the text',
+    });
+    const blank = toData('break', { ...base, minutes: '  ', startLabel: ' ' });
+    for (const key of ['minutes', 'start_label', 'done_label'])
+      expect(blank).not.toHaveProperty(key);
+  });
+
+  it('round-trips the timer and labels', () => {
+    const data = {
+      id: 'a',
+      name: 'A',
+      minutes: 4,
+      start_label: 'Go',
+      done_label: 'Done!',
+      principles: [],
+    };
+    expect(toData('break', fromData('break', data))).toEqual(data);
+  });
+
+  it('keeps the general settings when the rest of crest.yaml is saved', () => {
+    const d = crestFromData({ profile: { name: 'A' }, greetings: ['x'], break_minutes: 9 });
+    expect(crestToData(d)).toMatchObject({ break_minutes: 9, check_back_minutes: 15 });
   });
 
   it('only breaks get type fields', () => {
@@ -111,7 +141,7 @@ describe('item form: break types', () => {
       type: 'background-task',
       minutes: 7,
     });
-    expect(d).toMatchObject({ type: 'background-task', minutes: 7 });
+    expect(d).toMatchObject({ type: 'background-task', minutes: '7' });
     const g = fromData('break', { id: 'a', name: 'A', steps: [{ text: 'Go', seconds: 5 }] });
     expect(g).toMatchObject({ type: 'guided-instructions', steps: 'Go | 5' });
   });

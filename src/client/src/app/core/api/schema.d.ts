@@ -459,7 +459,7 @@ export interface paths {
         put?: never;
         /**
          * Start Break
-         * @description Begin a break on a craving session. A timed break says when it ends (`ends_at`).
+         * @description Start a break: it locks the wave and starts its timer. 409 `break_active` if one runs.
          */
         post: operations["start_break_api_v1_sessions__session_id__breaks__break_id__start_post"];
         delete?: never;
@@ -468,7 +468,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/sessions/{session_id}/breaks/{break_id}/finish": {
+    "/api/v1/sessions/{session_id}/breaks/active/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extend Break
+         * @description Add 1, 3, 5 or 10 minutes (at most 120 from the start). 409 `no_active_break`.
+         */
+        post: operations["extend_break_api_v1_sessions__session_id__breaks_active_extend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{session_id}/breaks/active/finish": {
         parameters: {
             query?: never;
             header?: never;
@@ -479,9 +499,29 @@ export interface paths {
         put?: never;
         /**
          * Finish Break
-         * @description Record how a break ended: `done`, `skipped` or `stopped`.
+         * @description The Done button: free the wave. `result` is `done` (default) or `stopped`.
          */
-        post: operations["finish_break_api_v1_sessions__session_id__breaks__break_id__finish_post"];
+        post: operations["finish_break_api_v1_sessions__session_id__breaks_active_finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{session_id}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Continue Wave
+         * @description "I'm still riding": this wave counts as ridden and a new, linked one begins.
+         */
+        post: operations["continue_wave_api_v1_sessions__session_id__continue_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -576,7 +616,7 @@ export interface paths {
         put?: never;
         /**
          * Snooze Check Back
-         * @description Ask again in 3, 5 or 10 minutes (at most three snoozes per wave).
+         * @description Ask again in 3, 5 or 10 minutes (a break timer moves the break's end instead).
          */
         post: operations["snooze_check_back_api_v1_check_backs__check_back_id__snooze_post"];
         delete?: never;
@@ -863,9 +903,22 @@ export interface components {
             /** Principles */
             principles: components["schemas"]["PrincipleOut"][];
         };
+        /** BreakExtendIn */
+        BreakExtendIn: {
+            /**
+             * Minutes
+             * @enum {integer}
+             */
+            minutes: 1 | 3 | 5 | 10;
+        };
         /** BreakFinishIn */
         BreakFinishIn: {
-            result: components["schemas"]["BreakResult"];
+            /**
+             * Result
+             * @default done
+             * @enum {string}
+             */
+            result?: "done" | "stopped";
         };
         /** BreakOut */
         BreakOut: {
@@ -881,25 +934,35 @@ export interface components {
             /** Steps */
             steps: components["schemas"]["StepOut"][];
             /** Minutes */
-            minutes?: number | null;
+            minutes: number;
+            /** Start Label */
+            start_label: string;
+            /** Done Label */
+            done_label: string;
         };
         /**
-         * BreakResult
-         * @enum {string}
+         * BreakRunOut
+         * @description A break that was started. While it is unfinished it locks the wave.
          */
-        BreakResult: "done" | "skipped" | "stopped";
-        /** BreakStartOut */
-        BreakStartOut: {
+        BreakRunOut: {
+            /** Id */
+            id: string;
             /** Break Id */
             break_id: string;
-            type: components["schemas"]["BreakType"];
             /**
              * Started At
              * Format: date-time
              */
             started_at: string;
-            /** Ends At */
-            ends_at: string | null;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Extended Minutes */
+            extended_minutes: number;
+            /** Check Back Id */
+            check_back_id: string | null;
         };
         /**
          * BreakType
@@ -907,6 +970,17 @@ export interface components {
          * @enum {string}
          */
         BreakType: "guided-instructions" | "game" | "background-task";
+        /**
+         * BreakTypeOut
+         * @description What a break type brings by default, so editors can show it as a placeholder.
+         */
+        BreakTypeOut: {
+            type: components["schemas"]["BreakType"];
+            /** Start Label */
+            start_label: string;
+            /** Done Label */
+            done_label: string;
+        };
         /** CheckBackOut */
         CheckBackOut: {
             /** Id */
@@ -933,6 +1007,14 @@ export interface components {
          * @enum {string}
          */
         CheckBackReason: "break_timer" | "wave_open";
+        /**
+         * ContinueIn
+         * @description "I'm still riding": how strong the wave is now, if it was rated.
+         */
+        ContinueIn: {
+            /** Intensity End */
+            intensity_end?: number | null;
+        };
         /** CrestOut */
         CrestOut: {
             /** N */
@@ -1264,6 +1346,8 @@ export interface components {
             timezone: string;
             /** Check Back Minutes */
             check_back_minutes: number;
+            /** Break Minutes */
+            break_minutes: number;
         };
         /** PushConfigOut */
         PushConfigOut: {
@@ -1360,6 +1444,9 @@ export interface components {
             config_version_id: number;
             /** Is Test */
             is_test: boolean;
+            /** Continued From Id */
+            continued_from_id?: string | null;
+            active_break?: components["schemas"]["BreakRunOut"] | null;
         };
         /**
          * SessionOutcome
@@ -1456,6 +1543,8 @@ export interface components {
             items: components["schemas"]["ShapeItems"];
             /** Issues */
             issues: components["schemas"]["ShapeIssue"][];
+            /** Break Types */
+            break_types: components["schemas"]["BreakTypeOut"][];
         };
         /** SlipIn */
         SlipIn: {
@@ -2437,7 +2526,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BreakStartOut"];
+                    "application/json": components["schemas"]["BreakRunOut"];
                 };
             };
             /** @description Validation Error */
@@ -2451,19 +2540,53 @@ export interface operations {
             };
         };
     };
-    finish_break_api_v1_sessions__session_id__breaks__break_id__finish_post: {
+    extend_break_api_v1_sessions__session_id__breaks_active_extend_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 session_id: string;
-                break_id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BreakFinishIn"];
+                "application/json": components["schemas"]["BreakExtendIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_break_api_v1_sessions__session_id__breaks_active_finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BreakFinishIn"] | null;
             };
         };
         responses: {
@@ -2473,6 +2596,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    continue_wave_api_v1_sessions__session_id__continue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ContinueIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
             };
             /** @description Validation Error */
             422: {

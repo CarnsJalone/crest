@@ -15,10 +15,14 @@ from sqlalchemy import update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
-from crest import models as m
 from crest.integrations import REGISTRY, IntegrationError, Notification
-from crest.models.enums import CheckBackStatus
+from crest.models.base import utcnow
+from crest.models.check_back import CheckBack
+from crest.models.enums.check_back_status import CheckBackStatus
+from crest.models.integration import Integration
+from crest.models.notification_delivery import NotificationDelivery
 from crest.repositories.tracking import TrackingRepo
+from crest.services.check_backs import check_back_path
 from crest.services.errors import Invalid
 from crest.services.integrations import IntegrationService, parse_config
 from crest.services.push import PushService, contact_for
@@ -48,7 +52,7 @@ class Dispatcher:
     def __init__(
         self,
         session: Session,
-        now: Callable[[], datetime] = m.utcnow,
+        now: Callable[[], datetime] = utcnow,
         *,
         grace_seconds: int = 20,
         public_url: str | None = None,
@@ -69,7 +73,7 @@ class Dispatcher:
 
     # ---- where to send -----------------------------------------------------------------------
 
-    def targets(self, cb: m.CheckBack | None = None) -> list[Target]:
+    def targets(self, cb: CheckBack | None = None) -> list[Target]:
         """Every enabled notification service, and every subscribed browser."""
         found: list[Target] = []
         for row in self.integrations.enabled("notifications"):
@@ -77,7 +81,7 @@ class Dispatcher:
             if channel is None:
                 continue
 
-            def send(note: Notification, row: m.Integration = row, channel=channel) -> int | None:
+            def send(note: Notification, row: Integration = row, channel=channel) -> int | None:
                 return channel.send(parse_config(channel, row.config), note)
 
             found.append(Target(row.kind, row.id, send))
@@ -90,9 +94,14 @@ class Dispatcher:
             found.append(Target("web-push", sub.id, push))
         return found
 
-    def _note(self, cb: m.CheckBack) -> Notification:
-        url = f"{self.public_url}/s/{cb.session_id}/close" if self.public_url else None
-        return Notification(title=TITLE, body=BODY, url=url, path=f"/s/{cb.session_id}/close")
+    def _note(self, cb: CheckBack) -> Notification:
+        path = check_back_path(cb)
+        return Notification(
+            title=TITLE,
+            body=BODY,
+            url=f"{self.public_url}{path}" if self.public_url else None,
+            path=path,
+        )
 
     # ---- the work ----------------------------------------------------------------------------
 
@@ -114,13 +123,13 @@ class Dispatcher:
                 sent += 1
         return sent
 
-    def _claim(self, cb: m.CheckBack, now: datetime) -> bool:
+    def _claim(self, cb: CheckBack, now: datetime) -> bool:
         """Mark it as ours before sending, so two workers (or a reload) never send it twice."""
         claimed = cast(
             CursorResult,
             self.s.execute(
-                update(m.CheckBack)
-                .where(m.CheckBack.id == cb.id, m.CheckBack.dispatched_at.is_(None))
+                update(CheckBack)
+                .where(CheckBack.id == cb.id, CheckBack.dispatched_at.is_(None))
                 .values(dispatched_at=now)
                 .execution_options(synchronize_session=False)
             ),
@@ -129,10 +138,10 @@ class Dispatcher:
         self.s.refresh(cb)
         return claimed.rowcount == 1
 
-    def _send(self, cb: m.CheckBack) -> None:
+    def _send(self, cb: CheckBack) -> None:
         note = self._note(cb)
         for target in self.targets(cb):
-            delivery = m.NotificationDelivery(
+            delivery = NotificationDelivery(
                 check_back_id=cb.id,
                 channel=target.kind,
                 target_id=target.id,

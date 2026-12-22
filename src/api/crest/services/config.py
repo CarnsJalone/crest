@@ -7,10 +7,13 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from crest import models as m
+from crest.breaks import REGISTRY
 from crest.config.model import KINDS, json_schema
 from crest.config.validator import Severity, validate_payload
-from crest.models.enums import PrincipleScope
+from crest.models.base import utcnow
+from crest.models.break_ import Break
+from crest.models.enums.principle_scope import PrincipleScope
+from crest.models.swell import Swell
 from crest.repositories.config import ConfigRepo
 from crest.schemas.config import (
     BreakDetail,
@@ -20,6 +23,7 @@ from crest.schemas.config import (
     PrincipleOut,
     ProfileOut,
     RandomPick,
+    StepOut,
     SwellDetail,
     SwellOut,
     SwellsOut,
@@ -28,9 +32,25 @@ from crest.schemas.config import (
 from crest.services.errors import NotFound, require
 
 
-def swell_out(s: m.Swell) -> SwellOut:
+def swell_out(s: Swell) -> SwellOut:
     return SwellOut(
         id=s.id, name=s.name, description=s.description, icon=s.icon, intensity=s.intensity_enabled
+    )
+
+
+def break_out(b: Break, default_minutes: int) -> BreakOut:
+    """A break as the app sees it: the timer and both button texts are always resolved."""
+    strategy = REGISTRY[b.type]
+    return BreakOut(
+        id=b.id,
+        name=b.name,
+        description=b.description,
+        icon=b.icon,
+        type=b.type,
+        steps=[StepOut(**st) for st in b.steps],
+        minutes=b.minutes or default_minutes,
+        start_label=b.start_label or strategy.default_start_label,
+        done_label=b.done_label or strategy.default_done_label,
     )
 
 
@@ -38,7 +58,7 @@ class ConfigService:
     def __init__(
         self,
         session: Session,
-        now: Callable[[], datetime] = m.utcnow,
+        now: Callable[[], datetime] = utcnow,
         rng: random.Random | None = None,
     ):
         self.repo = ConfigRepo(session)
@@ -59,6 +79,12 @@ class ConfigService:
     def offers_break(self, swell_id: str, break_id: str, version_id: int | None = None) -> bool:
         return break_id in self.repo.swell_break_ids(swell_id, self._version(version_id))
 
+    def break_minutes(self) -> int:
+        return require(self.repo.profile(), "profile").break_minutes
+
+    def break_out(self, b: Break) -> BreakOut:
+        return break_out(b, self.break_minutes())
+
     def swell_intensity(self, swell_id: str) -> bool:
         s = self.repo.swell(swell_id)
         return bool(s and s.intensity_enabled)
@@ -77,9 +103,7 @@ class ConfigService:
         if row is None or swell_id not in self.repo.swell_ids(vid):
             raise NotFound(f"swell {swell_id!r} is not in the current config")
         breaks = self.repo.breaks(self.repo.swell_break_ids(swell_id, vid))
-        return SwellDetail(
-            swell=swell_out(row), breaks=[BreakOut.model_validate(b) for b in breaks]
-        )
+        return SwellDetail(swell=swell_out(row), breaks=[self.break_out(b) for b in breaks])
 
     def break_(self, break_id: str) -> BreakDetail:
         vid = self._version()
@@ -88,7 +112,7 @@ class ConfigService:
             raise NotFound(f"break {break_id!r} is not in the current config")
         principles = self.repo.principles(self.repo.break_principle_ids(break_id, vid))
         return BreakDetail(
-            chosen=BreakOut.model_validate(row),
+            chosen=self.break_out(row),
             principles=[PrincipleOut.model_validate(p) for p in principles],
         )
 

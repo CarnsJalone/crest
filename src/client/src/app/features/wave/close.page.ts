@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
 import { BottomBarComponent } from '../../shared/ui/bottom-bar/bottom-bar.component';
@@ -9,7 +8,10 @@ import { PageTitleComponent } from '../../shared/ui/page-title/page-title.compon
 import { PAGE } from '../../shared/page';
 import { WaveStore } from './wave.store';
 
-/** Step 5: how is the wave now? Rode it out, or slipped. */
+/**
+ * Step 5: how is the wave now? Rate it again (if it rates), then one of three endings: rode it
+ * out, still riding (this wave counts as ridden and a new one begins), or slipped.
+ */
 @Component({
   selector: 'crest-close-page',
   imports: [
@@ -19,7 +21,6 @@ import { WaveStore } from './wave.store';
     ButtonComponent,
     IntensityChipsComponent,
     PageTitleComponent,
-    RouterLink,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: PAGE },
@@ -39,15 +40,26 @@ import { WaveStore } from './wave.store';
         <button crest-button type="submit" [full]="true" icon="waves" [disabled]="store.busy()">
           I rode it out
         </button>
-        <a
+        <button
           crest-button
+          type="button"
+          variant="secondary"
+          [full]="true"
+          [disabled]="store.busy()"
+          (click)="store.stillRiding(value())"
+        >
+          I'm still riding
+        </button>
+        <button
+          crest-button
+          type="button"
           variant="slip"
           [full]="true"
-          routerLink="/slip"
-          [queryParams]="{ sid: store.sid }"
+          [disabled]="store.busy()"
+          (click)="store.slipFromClose(value())"
         >
           I slipped
-        </a>
+        </button>
       </crest-bottom-bar>
     </form>`,
 })

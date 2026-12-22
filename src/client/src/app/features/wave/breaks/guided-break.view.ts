@@ -10,29 +10,37 @@ import {
   untracked,
 } from '@angular/core';
 import type { BreakDetail } from '../../../core/api/models';
-import { WaveStore } from '../wave.store';
 import { BREAK_HOST } from './break-host';
 
 /**
- * Read it and press Done, or, when it has steps, go through them one at a time. A step may have
- * a timer; it only counts down, it never moves you on.
+ * Read it, or, when it has steps, go through them one at a time. Before the break starts the
+ * steps are a preview; once it runs they are shown one by one, with Next on the main button until
+ * the last one (then the page's Done button takes over). A step's timer only counts down.
  */
 @Component({
   selector: 'crest-guided-break',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `@if (step(); as s) {
-    <section class="flex flex-col gap-3 rounded-2xl bg-sand p-5 text-on-sand" aria-live="polite">
-      <p class="text-sm font-medium">Step {{ index() + 1 }} of {{ steps().length }}</p>
-      <p class="font-serif text-2xl leading-snug">{{ s.text }}</p>
-      @if (s.seconds) {
-        <p class="text-lg tabular-nums" aria-hidden="true">{{ left() }}s</p>
+  template: `@if (!running()) {
+      @if (steps().length) {
+        <ol class="flex list-decimal flex-col gap-2 pl-6">
+          @for (s of steps(); track $index) {
+            <li>{{ s.text }}</li>
+          }
+        </ol>
       }
-    </section>
-  }`,
+    } @else if (step(); as s) {
+      <section class="flex flex-col gap-3 rounded-2xl bg-sand p-5 text-on-sand" aria-live="polite">
+        <p class="text-sm font-medium">Step {{ index() + 1 }} of {{ steps().length }}</p>
+        <p class="font-serif text-2xl leading-snug">{{ s.text }}</p>
+        @if (s.seconds) {
+          <p class="text-lg tabular-nums" aria-hidden="true">{{ left() }}s</p>
+        }
+      </section>
+    }`,
 })
 export class GuidedBreakView {
   readonly detail = input.required<BreakDetail>();
-  private readonly store = inject(WaveStore);
+  readonly running = input(false);
   private readonly host = inject(BREAK_HOST);
 
   protected readonly steps = computed(() => this.detail().chosen.steps);
@@ -41,21 +49,20 @@ export class GuidedBreakView {
   protected readonly left = signal(0);
 
   constructor() {
-    // The primary button follows the step: Next until the last one, then Done.
+    // While running, the main button is Next until the last step; then the page shows Done.
     effect(() => {
-      const last = this.index() >= this.steps().length - 1;
-      const id = this.detail().chosen.id;
+      const more = this.running() && this.index() < this.steps().length - 1;
       this.host.primary.set(
-        last
-          ? { label: 'Done', icon: 'check', run: () => void this.store.leaveBreak(id, 'done') }
-          : { label: 'Next', icon: 'chevron-right', run: () => this.index.update((i) => i + 1) },
+        more
+          ? { label: 'Next', icon: 'chevron-right', run: () => this.index.update((i) => i + 1) }
+          : null,
       );
     });
 
     // A step's timer restarts when the step changes.
     let timer: ReturnType<typeof setInterval> | undefined;
     effect(() => {
-      const seconds = this.step()?.seconds ?? 0;
+      const seconds = this.running() ? (this.step()?.seconds ?? 0) : 0;
       untracked(() => {
         clearInterval(timer);
         this.left.set(seconds);

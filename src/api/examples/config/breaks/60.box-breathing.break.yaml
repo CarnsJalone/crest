@@ -4,6 +4,8 @@ name: "Box breathing: in 4, hold 4, out 4, hold 4"
 description: Four rounds. Slow is the point.
 icon: wind
 type: guided-instructions
+minutes: 2
+start_label: Begin
 steps:
   - text: Breathe in slowly through your nose.
     seconds: 4

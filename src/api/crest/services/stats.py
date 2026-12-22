@@ -9,8 +9,10 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
-from crest import models as m
-from crest.models.enums import SessionEntry, SessionOutcome
+from crest.models.base import utcnow
+from crest.models.enums.session_entry import SessionEntry
+from crest.models.enums.session_outcome import SessionOutcome
+from crest.models.urge_session import UrgeSession
 from crest.repositories.config import ConfigRepo
 from crest.repositories.stats import StatsRepo
 from crest.schemas.stats import (
@@ -75,7 +77,7 @@ def _avg(xs: list[float]) -> float | None:
     return round(fmean(xs), 2) if xs else None
 
 
-def _rates(rows: Iterable[tuple[str, str, m.UrgeSession]]) -> RatesOut:
+def _rates(rows: Iterable[tuple[str, str, UrgeSession]]) -> RatesOut:
     count: dict[str, int] = defaultdict(int)
     rode: dict[str, int] = defaultdict(int)
     closed: dict[str, int] = defaultdict(int)
@@ -99,7 +101,7 @@ def _rates(rows: Iterable[tuple[str, str, m.UrgeSession]]) -> RatesOut:
     return RatesOut(items=items)
 
 
-def _cursor(s: m.UrgeSession) -> str:
+def _cursor(s: UrgeSession) -> str:
     return f"{s.started_at.astimezone(UTC).isoformat()}|{s.id}"
 
 
@@ -115,7 +117,7 @@ def _parse_cursor(cursor: str) -> tuple[datetime, str]:
 
 
 class StatsService:
-    def __init__(self, session: Session, now: Callable[[], datetime] = m.utcnow):
+    def __init__(self, session: Session, now: Callable[[], datetime] = utcnow):
         self.repo, self.config, self.now = StatsRepo(session), ConfigRepo(session), now
 
     def _tz(self) -> ZoneInfo:
@@ -142,15 +144,15 @@ class StatsService:
                 raise Invalid(f"the range can be at most {MAX_DAYS} days")
         return DateRange(start, end)
 
-    def _in(self, sessions: Iterable[m.UrgeSession], w: DateRange) -> list[m.UrgeSession]:
+    def _in(self, sessions: Iterable[UrgeSession], w: DateRange) -> list[UrgeSession]:
         return [s for s in sessions if w.start <= self._day(s.started_at) <= w.end]
 
-    def _cravings(self, w: DateRange | None = None) -> list[m.UrgeSession]:
+    def _cravings(self, w: DateRange | None = None) -> list[UrgeSession]:
         found = [s for s in self.repo.sessions() if s.entry is SessionEntry.CRAVING]
         return self._in(found, w) if w else found
 
     @staticmethod
-    def _counts(sessions: Iterable[m.UrgeSession]) -> RangeCounts:
+    def _counts(sessions: Iterable[UrgeSession]) -> RangeCounts:
         found = list(sessions)
         cravings = [s for s in found if s.entry is SessionEntry.CRAVING]
         return RangeCounts(
@@ -190,7 +192,7 @@ class StatsService:
         )
 
     def trend(self, window: DateRange, bucket: Bucket = "week") -> TrendOut:
-        groups: dict[date, list[m.UrgeSession]] = defaultdict(list)
+        groups: dict[date, list[UrgeSession]] = defaultdict(list)
         for s in self._in(self.repo.sessions(), window):
             groups[bucket_start(self._day(s.started_at), bucket)].append(s)
         return TrendOut(
@@ -234,7 +236,7 @@ class StatsService:
         return HourlyOut(counts=counts)
 
     def crest(self, window: DateRange, bucket: Bucket = "week") -> CrestOut:
-        def rated(sessions: Iterable[m.UrgeSession]) -> list[tuple[int, int]]:
+        def rated(sessions: Iterable[UrgeSession]) -> list[tuple[int, int]]:
             return [
                 (s.intensity_start, s.intensity_end)
                 for s in sessions
@@ -249,7 +251,7 @@ class StatsService:
             )
 
         cravings = self._cravings(window)
-        groups: dict[date, list[m.UrgeSession]] = defaultdict(list)
+        groups: dict[date, list[UrgeSession]] = defaultdict(list)
         for s in cravings:
             groups[bucket_start(self._day(s.started_at), bucket)].append(s)
         n, avg_start, avg_end = stats(rated(cravings))

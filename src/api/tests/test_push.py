@@ -8,13 +8,16 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from crest import models as m
 from crest.integrations import webpush
 from crest.integrations.base import IntegrationError, Notification
 from crest.main import create_app
-from crest.models.enums import SessionEntry
+from crest.models.enums.session_entry import SessionEntry
+from crest.models.notification_delivery import NotificationDelivery
+from crest.models.push_subscription import PushSubscription
+from crest.models.vapid_key import VapidKey
 from crest.schemas.push import PushKeys, PushSubscribeIn
-from crest.schemas.sessions import SessionStart, SessionUpdate
+from crest.schemas.sessions.session_start import SessionStart
+from crest.schemas.sessions.session_update import SessionUpdate
 from crest.services.notify import Dispatcher
 from crest.services.push import FALLBACK_SUBJECT, MAX_FAILURES, PushService, contact_for, label_of
 from crest.services.sessions import SessionService
@@ -99,14 +102,14 @@ def test_the_key_pair_is_made_once_and_kept(pclient: TestClient, db: Session) ->
     first = pclient.get(f"{V1}/push/config").json()
     assert first["available"] and len(first["public_key"]) == 87  # an uncompressed P-256 point
     assert pclient.get(f"{V1}/push/config").json() == first
-    assert len(list(db.scalars(select(m.VapidKey)))) == 1
+    assert len(list(db.scalars(select(VapidKey)))) == 1
 
 
 def test_a_supplied_key_wins(db: Session) -> None:
     pem, public = webpush.generate_keys()
     svc = PushService(db, subject=SUBJECT, private_key=pem)
     assert svc.config().public_key == public
-    assert db.scalars(select(m.VapidKey)).first() is None
+    assert db.scalars(select(VapidKey)).first() is None
 
 
 def test_subscribe_upserts_by_endpoint_and_hides_the_keys(pclient: TestClient) -> None:
@@ -140,10 +143,10 @@ def test_only_public_push_addresses_are_accepted(pclient: TestClient, endpoint: 
 
 def test_the_origin_is_kept_only_if_the_browser_agrees(pclient: TestClient, db: Session) -> None:
     pclient.post(f"{V1}/push/subscriptions", json=SUB, headers={"origin": "https://evil.test"})
-    assert db.scalars(select(m.PushSubscription)).one().origin is None
+    assert db.scalars(select(PushSubscription)).one().origin is None
     pclient.post(f"{V1}/push/subscriptions", json=SUB, headers={"origin": SUB["origin"]})
     db.expire_all()
-    assert db.scalars(select(m.PushSubscription)).one().origin == SUB["origin"]
+    assert db.scalars(select(PushSubscription)).one().origin == SUB["origin"]
 
 
 def test_the_test_button_reports_results(pclient: TestClient, pushes: Pushes) -> None:
@@ -209,9 +212,9 @@ def test_a_due_check_back_goes_to_each_browser_once(world) -> None:
     [sent] = pushes.sent
     assert sent["note"].path == f"/s/{sid}/close" and sent["base"] == "https://crest.example.org"
     assert len(sent["topic"]) == 32
-    [d] = db.scalars(select(m.NotificationDelivery))
+    [d] = db.scalars(select(NotificationDelivery))
     assert (d.channel, d.target_id, d.ok) == ("web-push", sub.id, True)
-    assert db.get(m.PushSubscription, sub.id).last_ok_at is not None  # type: ignore[union-attr]
+    assert db.get(PushSubscription, sub.id).last_ok_at is not None  # type: ignore[union-attr]
 
 
 def test_a_gone_browser_is_forgotten(world) -> None:
@@ -219,8 +222,8 @@ def test_a_gone_browser_is_forgotten(world) -> None:
     pushes.raises = webpush.SubscriptionGone("gone")
     clock.advance(minutes=20, seconds=21)
     disp.dispatch_due()
-    assert db.get(m.PushSubscription, sub.id) is None
-    [d] = db.scalars(select(m.NotificationDelivery))
+    assert db.get(PushSubscription, sub.id) is None
+    [d] = db.scalars(select(NotificationDelivery))
     assert d.ok is False and "removed" in (d.error or "")
 
 
@@ -228,10 +231,10 @@ def test_a_browser_that_keeps_failing_is_dropped(world) -> None:
     db, _, pushes, svc, sub, _, _ = world
     pushes.raises = IntegrationError("down")
     for _ in range(MAX_FAILURES):
-        assert db.get(m.PushSubscription, sub.id) is not None
+        assert db.get(PushSubscription, sub.id) is not None
         with pytest.raises(IntegrationError):
             svc.deliver(sub.id, Notification("crest", "x"), base=None)
-    assert db.get(m.PushSubscription, sub.id) is None
+    assert db.get(PushSubscription, sub.id) is None
 
 
 def test_push_does_not_stop_other_channels(db: Session, clock: FakeClock, pushes: Pushes) -> None:

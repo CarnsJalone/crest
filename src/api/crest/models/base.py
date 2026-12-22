@@ -1,10 +1,11 @@
 """Declarative base, shared column types and helpers."""
 
+import uuid
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import DateTime, Dialect, Enum, MetaData, TypeDecorator
+from sqlalchemy import DateTime, Dialect, Enum, MetaData, String, TypeDecorator
 from sqlalchemy.orm import DeclarativeBase
 
 # Deterministic constraint names: Alembic's SQLite batch mode recreates tables and can only
@@ -56,3 +57,11 @@ def str_enum(enum_cls: type[StrEnum], name: str) -> Enum:
         values_callable=lambda e: [m.value for m in e],
         validate_strings=True,
     )
+
+
+SLUG = String(64)
+INTENSITY_CHECK = "BETWEEN 1 AND 10"
+
+
+def new_uuid() -> str:
+    return str(uuid.uuid4())

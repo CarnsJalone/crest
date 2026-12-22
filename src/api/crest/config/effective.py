@@ -22,6 +22,7 @@ DEFAULT_CREST: dict[str, Any] = {
     "profile": {"name": "friend", "timezone": "UTC"},
     "greetings": ["Welcome back. No rush."],
     "check_back_minutes": 15,
+    "break_minutes": 3,
 }
 
 

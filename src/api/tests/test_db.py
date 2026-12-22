@@ -7,9 +7,12 @@ from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from crest import models as m
 from crest.migrate import downgrade_to_base, upgrade_to_head
-from crest.models.enums import ConfigSource, SessionEntry
+from crest.models.base import Base
+from crest.models.config_version import ConfigVersion
+from crest.models.enums.config_source import ConfigSource
+from crest.models.enums.session_entry import SessionEntry
+from crest.models.urge_session import UrgeSession
 
 
 def test_upgrade_downgrade_roundtrip(engine: Engine) -> None:
@@ -28,7 +31,7 @@ def test_models_match_migrations(engine: Engine) -> None:
     upgrade_to_head(engine)
     with engine.connect() as conn:
         ctx = MigrationContext.configure(conn, opts={"compare_type": True})
-        diff = compare_metadata(ctx, m.Base.metadata)
+        diff = compare_metadata(ctx, Base.metadata)
     assert diff == [], f"run: uv run alembic revision --autogenerate -m '...'\n{diff}"
 
 
@@ -38,8 +41,8 @@ def test_sqlite_pragmas(engine: Engine) -> None:
         assert conn.execute(text("PRAGMA journal_mode")).scalar() == "wal"
 
 
-def _version(session: Session) -> m.ConfigVersion:
-    v = m.ConfigVersion(sha256="0" * 64, source=ConfigSource.FILE)
+def _version(session: Session) -> ConfigVersion:
+    v = ConfigVersion(sha256="0" * 64, source=ConfigSource.FILE)
     session.add(v)
     session.flush()
     return v
@@ -47,9 +50,7 @@ def _version(session: Session) -> m.ConfigVersion:
 
 def test_foreign_keys_enforced(factory: sessionmaker[Session]) -> None:
     with factory() as session:
-        session.add(
-            m.UrgeSession(entry=SessionEntry.CRAVING, config_version_id=999, swell_id="nope")
-        )
+        session.add(UrgeSession(entry=SessionEntry.CRAVING, config_version_id=999, swell_id="nope"))
         with pytest.raises(IntegrityError):
             session.flush()
 
@@ -58,7 +59,7 @@ def test_intensity_check_constraint(factory: sessionmaker[Session]) -> None:
     with factory() as session:
         v = _version(session)
         session.add(
-            m.UrgeSession(entry=SessionEntry.CRAVING, config_version_id=v.id, intensity_start=11)
+            UrgeSession(entry=SessionEntry.CRAVING, config_version_id=v.id, intensity_start=11)
         )
         with pytest.raises(IntegrityError):
             session.flush()
@@ -82,12 +83,12 @@ def test_enum_check_constraint(factory: sessionmaker[Session], engine: Engine) -
 def test_datetimes_roundtrip_as_utc(factory: sessionmaker[Session]) -> None:
     with factory() as session:
         v = _version(session)
-        s = m.UrgeSession(entry=SessionEntry.OK_CHECKIN, config_version_id=v.id)
+        s = UrgeSession(entry=SessionEntry.OK_CHECKIN, config_version_id=v.id)
         session.add(s)
         session.commit()
         sid = s.id
     with factory() as session:
-        got = session.get(m.UrgeSession, sid)
+        got = session.get(UrgeSession, sid)
         assert got is not None
         assert isinstance(got.started_at, datetime)
         assert got.started_at.utcoffset() is not None
@@ -98,7 +99,7 @@ def test_naive_datetime_rejected(factory: sessionmaker[Session]) -> None:
     with factory() as session:
         v = _version(session)
         session.add(
-            m.UrgeSession(
+            UrgeSession(
                 entry=SessionEntry.OK_CHECKIN,
                 config_version_id=v.id,
                 started_at=datetime(2026, 1, 1),
@@ -106,3 +107,46 @@ def test_naive_datetime_rejected(factory: sessionmaker[Session]) -> None:
         )
         with pytest.raises(Exception, match="naive datetime"):
             session.flush()
+
+
+def test_break_flow_migration_keeps_existing_rows(engine: Engine) -> None:
+    """Upgrade from the previous head with a session and a check-back already in the DB."""
+    from alembic import command
+
+    from crest.migrate import alembic_config
+
+    cfg = alembic_config()
+    with engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        command.upgrade(cfg, "e5a7c9b1d3f4")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO config_version (id, sha256, source, loaded_at, activated_at) "
+                "VALUES (1, 'x', 'file', '2026-01-01', '2026-01-01')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO profile (id, name, timezone, check_back_minutes) "
+                "VALUES (1, 'a', 'UTC', 15)"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO session (id, started_at, entry, is_test, config_version_id) "
+                "VALUES ('s1', '2026-01-01', 'craving', 0, 1)"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO check_back "
+                "(id, session_id, reason, due_at, created_at, status, snoozes) "
+                "VALUES ('c1', 's1', 'wave_open', '2026-01-01', '2026-01-01', 'pending', 0)"
+            )
+        )
+    upgrade_to_head(engine)
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT break_minutes FROM profile")).scalar_one() == 3
+        assert conn.execute(text("SELECT continued_from_id FROM session")).scalar_one() is None
+        assert conn.execute(text("SELECT break_run_id FROM check_back")).scalar_one() is None

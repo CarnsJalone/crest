@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from crest.models.enums import BreakType
+from crest.models.enums.break_type import BreakType
 
 Slug = Annotated[
     str,
@@ -53,6 +53,9 @@ class CrestFile(_Strict):
         list[Annotated[str, Field(min_length=1, max_length=200)]], Field(min_length=1)
     ]
     check_back_minutes: Annotated[int, Field(ge=1, le=240)] = 15
+    break_minutes: Annotated[int, Field(ge=1, le=60)] = Field(
+        default=3, description="Default timer for a break that does not set its own `minutes`"
+    )
 
 
 class Ref(_Strict):
@@ -79,15 +82,15 @@ class Step(_Strict):
     )
 
 
-DEFAULT_BACKGROUND_MINUTES = 3
+ButtonLabel = Annotated[str, Field(min_length=1, max_length=40)]
 
 
 class Break(_Strict):
     """One thing that helps a rising wave.
 
     `type` decides how it is done: `guided-instructions` (the default; optional `steps`),
-    `background-task` (go do it away from the screen; `minutes` is the timer, default 3) or `game`
-    (not available yet).
+    `background-task` (go do it away from the screen) or `game` (not available yet). Every break
+    is started, timed (`minutes`) and ended with a Done button; the labels are configurable.
     """
 
     id: Slug
@@ -95,11 +98,18 @@ class Break(_Strict):
     description: Description | None = None
     icon: Icon | None = None
     type: BreakType = BreakType.GUIDED_INSTRUCTIONS
+    minutes: Annotated[int, Field(ge=1, le=60)] | None = Field(
+        default=None, description="This break's timer; defaults to `break_minutes` in crest.yaml"
+    )
+    start_label: ButtonLabel | None = Field(
+        default=None, description="Text of the start button (default: the type's own)"
+    )
+    done_label: ButtonLabel | None = Field(
+        default=None,
+        description='Text of the done button, e.g. "I\'m back" or "I sent the text"',
+    )
     steps: Annotated[list[Step], Field(max_length=20)] = Field(
         default_factory=list, description="Only for guided-instructions"
-    )
-    minutes: Annotated[int, Field(ge=1, le=60)] | None = Field(
-        default=None, description="Only for background-task; the timer (default 3)"
     )
     principles: list[Ref] = Field(default_factory=list)
 
@@ -109,8 +119,6 @@ class Break(_Strict):
             raise ValueError("game breaks are not available yet")
         if self.steps and self.type is not BreakType.GUIDED_INSTRUCTIONS:
             raise ValueError(f"steps only apply to {BreakType.GUIDED_INSTRUCTIONS.value} breaks")
-        if self.minutes is not None and self.type is not BreakType.BACKGROUND_TASK:
-            raise ValueError(f"minutes only applies to {BreakType.BACKGROUND_TASK.value} breaks")
         return self
 
 

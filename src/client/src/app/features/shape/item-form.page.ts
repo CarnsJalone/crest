@@ -127,11 +127,6 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
             ></textarea>
             <span class="text-sm text-muted">Use {{ '{name}' }} to include your name.</span>
           </div>
-          <crest-text-field
-            label="Check back after (minutes)"
-            [value]="'' + crest().checkBack"
-            (valueChange)="patchCrest({ checkBack: +$event || 15 })"
-          />
           @for (m of messages(''); track m) {
             <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
           }
@@ -205,16 +200,48 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
                   <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
                 }
               </div>
-            } @else {
+            }
+            <div class="flex flex-col gap-1">
               <crest-text-field
-                label="Come back after (minutes)"
-                [value]="'' + draft().minutes"
-                (valueChange)="patch({ minutes: +$event || 3 })"
+                label="Timer (minutes, optional)"
+                [hint]="
+                  'Blank uses the default, now ' +
+                  globalMinutes() +
+                  ' minutes (Settings › General).'
+                "
+                [value]="draft().minutes"
+                (valueChange)="patch({ minutes: $event })"
               />
               @for (m of messages('/minutes'); track m) {
                 <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
               }
-            }
+            </div>
+            <div class="flex flex-col gap-1">
+              <crest-text-field
+                label="Start button text (optional)"
+                [hint]="'Blank uses “' + defaults().start + '”.'"
+                [value]="draft().startLabel"
+                (valueChange)="patch({ startLabel: $event })"
+              />
+              @for (m of messages('/start_label'); track m) {
+                <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
+              }
+            </div>
+            <div class="flex flex-col gap-1">
+              <crest-text-field
+                label="Done button text (optional)"
+                [hint]="
+                  'Blank uses “' +
+                  defaults().done +
+                  '”. For example: I am back, or I sent the text.'
+                "
+                [value]="draft().doneLabel"
+                (valueChange)="patch({ doneLabel: $event })"
+              />
+              @for (m of messages('/done_label'); track m) {
+                <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
+              }
+            </div>
           }
           @if (which() === 'principle') {
             <div class="flex flex-col gap-2" role="radiogroup" aria-label="Where it shows">
@@ -330,6 +357,7 @@ export class ItemFormPage {
     timezone: 'UTC',
     greetings: '',
     checkBack: 15,
+    breakMinutes: 3,
   });
   private idTouched = false;
   private loaded = false;
@@ -357,6 +385,14 @@ export class ItemFormPage {
     const [fresh, name] = TITLES[this.which()];
     return this.isNew() ? fresh : this.which() === 'crest' ? name : this.draft().name || name;
   });
+  /** The break type's own button texts (from the API), shown as hints. */
+  protected readonly defaults = computed(() => {
+    const info = this.store.overview.value()?.break_types.find((t) => t.type === this.draft().type);
+    return { start: info?.start_label ?? 'Start', done: info?.done_label ?? 'Done' };
+  });
+  protected readonly globalMinutes = computed(
+    () => this.store.item('crest', 'crest')?.data['break_minutes'] ?? 3,
+  );
   protected readonly refKey = computed(() => {
     const k = this.which();
     return k === 'crest' ? undefined : REF_KEY[k];

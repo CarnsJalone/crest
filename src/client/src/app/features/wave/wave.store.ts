@@ -1,16 +1,11 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { BreakApi } from './breaks/break-api';
-import type {
-  BreakResult,
-  BreakStart,
-  NewEvent,
-  Session,
-  SwellDetail,
-} from '../../core/api/models';
+import type { BreakRun, NewEvent, Session, SwellDetail } from '../../core/api/models';
+import type { ExtendMinutes } from '../../shared/ui/extend-chips/extend-chips.component';
 import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
 import { ApiError } from '../../core/http/api-error';
@@ -38,6 +33,9 @@ export class WaveStore {
   readonly swell = signal<SwellDetail | null>(null);
   readonly error = signal<ApiError | null>(null);
   readonly busy = signal(false);
+
+  /** The break running on this wave, if any. While it runs it locks the wave to its page. */
+  readonly activeBreak = computed(() => this.session()?.active_break ?? null);
 
   readonly swells = rxResource({ stream: () => this.api.swells() });
   /** Principles shown behind "Remember why". */
@@ -101,22 +99,59 @@ export class WaveStore {
     await this.router.navigate(['/s', this.sid, 'b', breakId]);
   }
 
-  /** Begin a break. A timed one comes back with when it ends; `null` if it could not start. */
-  async startBreak(breakId: string): Promise<BreakStart | null> {
-    const started = await this.act('other', () =>
-      firstValueFrom(this.breakApi.start(this.sid, breakId)),
-    );
-    return started ?? null;
+  private setRun(run: BreakRun | null): void {
+    this.session.update((s) => (s ? { ...s, active_break: run } : s));
   }
 
-  /** Record how a break ended, then ask how the wave is now. Recording never blocks the way on. */
-  async leaveBreak(breakId: string, result: BreakResult): Promise<void> {
-    try {
-      await firstValueFrom(this.breakApi.finish(this.sid, breakId, result));
-    } catch {
-      // Analytics must never get in the way of someone riding a wave.
-    }
+  /** Start a break (it locks the wave and starts its timer); `null` if it could not start. */
+  async startBreak(breakId: string): Promise<BreakRun | null> {
+    const run = await this.act('other', () =>
+      firstValueFrom(this.breakApi.start(this.sid, breakId)),
+    );
+    if (!run) return null;
+    this.setRun(run);
+    return run;
+  }
+
+  /** Add minutes to the running break. */
+  async extendBreak(minutes: ExtendMinutes): Promise<void> {
+    const run = await this.act('other', () =>
+      firstValueFrom(this.breakApi.extend(this.sid, minutes)),
+    );
+    if (run) this.setRun(run);
+  }
+
+  /** The Done button: free the wave, then ask how it is now. */
+  async finishBreak(): Promise<void> {
+    const done = await this.act('other', async () => {
+      await firstValueFrom(this.breakApi.finish(this.sid));
+      return true;
+    });
+    // "No break is running" means it was already finished elsewhere: carry on all the same.
+    if (!done && !this.error()?.is('no_active_break')) return;
+    this.setRun(null);
     await this.router.navigate(['/s', this.sid, 'close']);
+  }
+
+  /** "I'm still riding": this wave counts as ridden; carry on in a new one. */
+  async stillRiding(intensityEnd: number | null): Promise<void> {
+    const next = await this.act('close', () =>
+      firstValueFrom(this.breakApi.continueWave(this.sid, intensityEnd)),
+    );
+    if (!next) return;
+    await this.router.navigate(['/s', next.id]);
+  }
+
+  /** "I slipped" from the close page: keep the rating they gave, then go to the slip screens. */
+  async slipFromClose(intensityEnd: number | null): Promise<void> {
+    if (intensityEnd !== null) {
+      const session = await this.act('close', () =>
+        firstValueFrom(this.api.updateSession(this.sid, { intensity_end: intensityEnd })),
+      );
+      if (!session) return;
+      this.session.set(session);
+    }
+    await this.router.navigate(['/slip'], { queryParams: { sid: this.sid } });
   }
 
   /** Close with "I rode it out" and an optional ending rating. */
@@ -159,7 +194,11 @@ export class WaveStore {
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
       if (e.is('session_closed')) await this.recover(intent);
-      else this.error.set(e);
+      else {
+        this.error.set(e);
+        // The page showed an out-of-date state (another tab): re-read the wave.
+        if (e.is('break_active', 'no_active_break')) await this.refresh().catch(() => null);
+      }
       return undefined;
     } finally {
       this.busy.set(false);

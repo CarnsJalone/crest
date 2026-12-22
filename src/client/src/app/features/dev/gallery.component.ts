@@ -5,6 +5,7 @@ import { ChoiceListComponent } from '../../shared/ui/choice-list/choice-list.com
 import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
 import { BottomBarComponent } from '../../shared/ui/bottom-bar/bottom-bar.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
+import { ExtendChipsComponent } from '../../shared/ui/extend-chips/extend-chips.component';
 import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
 import { IconComponent } from '../../shared/ui/icon/icon.component';
 import { IntensityChipsComponent } from '../../shared/ui/intensity-chips/intensity-chips.component';
@@ -57,6 +58,7 @@ const PRINCIPLES: Principle[] = [
     BottomBarComponent,
     ButtonComponent,
     EmptyStateComponent,
+    ExtendChipsComponent,
     IconComponent,
     IntensityChipsComponent,
     OptionCardComponent,
@@ -130,6 +132,12 @@ const PRINCIPLES: Principle[] = [
     </section>
 
     <section class="flex flex-col gap-3">
+      <h2 class="text-xl">Extend chips</h2>
+      <crest-extend-chips (picked)="extended.set($event)" />
+      <p class="text-muted">Added: {{ extended() ?? 'nothing' }} minutes</p>
+    </section>
+
+    <section class="flex flex-col gap-3">
       <h2 class="text-xl">Intensity chips, text field</h2>
       <crest-intensity-chips [(value)]="intensity" />
       <p class="text-muted">Chosen: {{ intensity() ?? 'nothing' }}</p>
@@ -175,6 +183,7 @@ export class GalleryComponent {
   ];
   protected readonly chosen = signal<readonly string[]>(['walk']);
   protected readonly intensity = signal<number | null>(null);
+  protected readonly extended = signal<number | null>(null);
   protected readonly note = signal('');
   protected readonly choice = signal<string | null>(null);
   protected readonly choices = [

@@ -8,10 +8,11 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from crest import models as m
 from crest.config.directions import Probe, build_directions
 from crest.config.validator import validate_dir
 from crest.main import create_app
+from crest.models.break_ import Break
+from crest.models.config_item import ConfigItem
 from crest.settings import Settings
 
 V1 = "/api/v1"
@@ -143,7 +144,7 @@ def test_deleting_archives_it_so_history_still_resolves(
     post(client, "break", BREAK)
     client.delete(f"{V1}/shape/break/stretch")
     with client.app.state.session_factory() as db:  # type: ignore[attr-defined]
-        row = db.get(m.Break, "stretch")
+        row = db.get(Break, "stretch")
         assert row is not None and row.archived_at is not None
 
 
@@ -265,7 +266,7 @@ def test_a_file_that_ships_an_app_item_wins_on_the_next_start(
         )
         assert item["origin"] == "file" and item["data"]["name"] == "Stretch (from the file)"
         with c.app.state.session_factory() as db:  # type: ignore[attr-defined]
-            assert db.scalars(select(m.ConfigItem)).all() == []
+            assert db.scalars(select(ConfigItem)).all() == []
 
 
 def test_prod_can_start_without_files_in_auto_but_not_when_files_are_required(

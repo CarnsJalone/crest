@@ -9,6 +9,7 @@ export interface NavItem {
 }
 
 export const SETTINGS_ITEMS: readonly NavItem[] = [
+  { path: '/settings/general', label: 'General', icon: 'sliders-horizontal', exact: false },
   { path: '/settings/integrations', label: 'Integrations', icon: 'plug', exact: false },
   {
     path: '/settings/shape',

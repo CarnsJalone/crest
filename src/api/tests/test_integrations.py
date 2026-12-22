@@ -5,10 +5,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from crest import models as m
 from crest.integrations.base import REDACTED, IntegrationError
-from crest.models.enums import CheckBackStatus, SessionEntry
-from crest.schemas.sessions import SessionStart, SessionUpdate
+from crest.models.check_back import CheckBack
+from crest.models.enums.check_back_status import CheckBackStatus
+from crest.models.enums.session_entry import SessionEntry
+from crest.models.notification_delivery import NotificationDelivery
+from crest.schemas.sessions.session_start import SessionStart
+from crest.schemas.sessions.session_update import SessionUpdate
 from crest.services.notify import Dispatcher
 from crest.services.sessions import SessionService
 from tests.conftest import FakeClock
@@ -133,7 +136,7 @@ def test_a_due_unseen_check_back_is_sent_once(world) -> None:
     [(_, payload)] = net.posts
     assert payload["title"] == "crest" and payload["body"].startswith("How's the water?")
     assert f"https://crest.example.org/s/{sid}/close" in str(payload)
-    [d] = db.scalars(select(m.NotificationDelivery))
+    [d] = db.scalars(select(NotificationDelivery))
     assert (d.channel, d.ok) == ("apprise", True)
 
 
@@ -141,8 +144,8 @@ def test_the_grace_period_and_seen_hold_it_back(world) -> None:
     _, clock, net, _, sessions, _, disp = world
     clock.advance(minutes=20, seconds=5)  # due, but inside the grace period
     assert disp.dispatch_due() == 0
-    [cb] = sessions.check_backs()
-    sessions.check_back_seen(cb.id)  # the app showed it
+    [cb] = sessions.check_backs.pending()
+    sessions.check_backs.seen(cb.id)  # the app showed it
     clock.advance(seconds=30)
     assert disp.dispatch_due() == 0 and net.posts == []
 
@@ -151,7 +154,7 @@ def test_a_very_old_check_back_is_dropped_not_sent(world) -> None:
     db, clock, net, _, _, _, disp = world
     clock.advance(hours=3)
     assert disp.dispatch_due() == 0 and net.posts == []
-    assert db.scalars(select(m.CheckBack.status)).all() == [CheckBackStatus.CANCELLED]
+    assert db.scalars(select(CheckBack.status)).all() == [CheckBackStatus.CANCELLED]
 
 
 def test_one_failing_service_does_not_stop_the_others(world) -> None:
@@ -162,7 +165,7 @@ def test_one_failing_service_does_not_stop_the_others(world) -> None:
     net.fail_first = 1
     clock.advance(minutes=21)
     assert disp.dispatch_due() == 1
-    oks = sorted(d.ok for d in db.scalars(select(m.NotificationDelivery)))
+    oks = sorted(d.ok for d in db.scalars(select(NotificationDelivery)))
     assert oks == [False, True]
 
 
@@ -174,4 +177,4 @@ def test_a_disabled_service_is_skipped(world) -> None:
     svc.update(row.id, IntegrationUpdate(enabled=False))
     clock.advance(minutes=21)
     assert disp.dispatch_due() == 1 and net.posts == []
-    assert db.scalars(select(m.NotificationDelivery)).all() == []
+    assert db.scalars(select(NotificationDelivery)).all() == []

@@ -10,17 +10,28 @@ A check-back is a row in the database with a time on it. The server creates one 
 
 - A wave is still open after your check-back time (`check_back_minutes` in `crest.yaml`). You
   started riding something out and never said how it ended.
-- A timed break has finished: you set a timer for a break, and it ran out.
+- A break's timer ran out. Every break is timed (its own `minutes`, else `break_minutes` in
+  `crest.yaml`). Starting a break makes its timer the only question on that wave; the wave's other
+  pending check-back steps aside.
 
 The server owns the clock, and every way of asking reads the same row, so you are never asked
 twice. Once a check-back has been answered or shown, nothing else asks about it.
 
-You can snooze a check-back up to three times; each snooze schedules a new one for later.
+You can snooze a wave check-back up to three times; each snooze schedules a new one for later.
+
+A break timer works differently. Adding time (+1, +3, +5 or +10 minutes on the break page, up to 120
+minutes from the start) moves the break's end and replaces its check-back, and snoozing a break-timer
+check-back does exactly that. Pressing Done resolves the timer and schedules a fresh wave check-back
+(after `check_back_minutes`), so a wave left on the "How's the wave now?" step still gets asked about.
+Closing the wave resolves everything.
+
+A break-timer notification opens the break page (where Done and more time live), not the close page.
 
 ## The open app always goes first
 
 If crest is open on any device when a check-back comes due, the app shows it right there and
-marks it as seen. Nothing is sent anywhere else.
+marks it as seen. Nothing is sent anywhere else. The break page only counts as showing it when the
+page is open and visible, so a phone in a pocket still gets the notification.
 
 Only a check-back that stays unseen gets sent out. The server waits a short grace period after it
 comes due (20 seconds by default) to give an open app the chance to show it. After that, a

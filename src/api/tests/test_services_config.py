@@ -3,7 +3,7 @@ import random
 import pytest
 from sqlalchemy.orm import Session
 
-from crest.models.enums import PrincipleScope
+from crest.models.enums.principle_scope import PrincipleScope
 from crest.services.config import ConfigService
 from crest.services.errors import NotFound
 from tests.conftest import FakeClock

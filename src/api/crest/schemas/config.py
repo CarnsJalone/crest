@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict
 
-from crest.models.enums import BreakType, PrincipleScope
+from crest.models.enums.break_type import BreakType
+from crest.models.enums.principle_scope import PrincipleScope
 
 
 class Orm(BaseModel):
@@ -11,6 +12,7 @@ class ProfileOut(Orm):
     name: str
     timezone: str
     check_back_minutes: int
+    break_minutes: int
 
 
 class GreetingOut(BaseModel):
@@ -37,14 +39,16 @@ class StepOut(BaseModel):
     seconds: int | None = None
 
 
-class BreakOut(Orm):
+class BreakOut(BaseModel):
     id: str
     name: str
     description: str | None = None
     icon: str | None = None
     type: BreakType
     steps: list[StepOut]  # guided-instructions; empty when the break has none
-    minutes: int | None = None  # background-task: the timer
+    minutes: int  # the timer: this break's own, else the global default (always set)
+    start_label: str  # always set: the break's own, else its type's default
+    done_label: str  # always set: the break's own, else its type's default
 
 
 class SwellsOut(BaseModel):

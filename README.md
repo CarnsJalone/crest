@@ -95,6 +95,7 @@ are errors too, so a typo fails loudly instead of vanishing.
 profile: { name: Friend, timezone: UTC }   # timezone: IANA name; days and hours are bucketed in it
 greetings: ["Hello there. Come on in."]        # one is picked at random; {name} is replaced
 check_back_minutes: 15                      # how long a wave can sit open before "how did it go?"
+break_minutes: 3                            # default timer for a break that sets no `minutes` of its own
 ```
 
 ```yaml
@@ -114,17 +115,25 @@ id: short-walk
 name: Take a short walk
 description: Step outside for a few minutes. Leave your phone behind if you can.
 type: background-task       # optional. guided-instructions (default) | background-task
-minutes: 3                  # background-task only: the timer (default 3)
+minutes: 3                  # optional, any type: this break's timer (default: break_minutes)
+start_label: Head out       # optional: the start button text (default: the type's own)
+done_label: I'm back        # optional: the done button text, e.g. "I sent the text"
 principles:                 # optional: shown on the break's page
   - id: change-the-scene
 ```
+
+Every break is started (the start button locks you into it), timed, and ended with a Done button.
+`minutes`, `start_label` and `done_label` work on every type. The start and done texts default to
+what the type says (guided: Start / Done; background task: Start / I'm back). While it runs you can
+add +1, +3, +5 or +10 minutes. After Done you re-rate the wave and pick one of three endings: I rode
+it out, I'm still riding (this wave counts as ridden and a new, linked one opens), or I slipped.
+`break_minutes` in `crest.yaml` (Settings › General in the app) is the default timer.
 
 A break's `type` decides how it is done:
 
 - `guided-instructions` (the default): read it and press Done, or give it `steps` (one at a time, each
   with an optional `seconds` timer). Steps only apply to this type.
-- `background-task`: go do it away from the screen. Starting it begins a `minutes` timer (default 3);
-  when it ends, or you tap "I'm back", the app asks how the wave is now. `minutes` only applies here.
+- `background-task`: go do it away from the screen; the timer brings you back.
 - `game` is reserved for a short visual game and is refused until it is built.
 
 ```yaml
@@ -158,8 +167,9 @@ scope: break                # break (default) = only with breaks that list it
   and store the links between swells, breaks and principles per config version, so every past wave
   still shows the setup it was ridden with. Changing nothing changes nothing (same content hash).
 - Over HTTP: `GET /api/v1/swells`, `/swells/{id}`, `/swells/{id}/random`, `/breaks/{id}`,
-  `/principles?scope=global`, `POST /api/v1/sessions/{id}/breaks/{break}/start` and `.../finish`
-  (a timed break answers with `ends_at`), and `POST /api/v1/config/validate` to check a config
+  `/principles?scope=global`, `POST /api/v1/sessions/{id}/breaks/{break}/start` (answers with the run and its
+  `ends_at`; 409 `break_active` if one is running), `.../breaks/active/extend`, `.../breaks/active/finish`,
+  `POST /api/v1/sessions/{id}/continue` ("I'm still riding"), and `POST /api/v1/config/validate` to check a config
   without saving it. Check-back routes are in [Notifications](docs/notifications.md#api).
 
 ### Notifications

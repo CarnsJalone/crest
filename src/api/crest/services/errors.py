@@ -21,6 +21,20 @@ class SessionClosed(Conflict):
     code = "session_closed"
 
 
+class BreakActive(Conflict):
+    """A break is already running on this wave, so no other one can start."""
+
+    code = "break_active"
+
+    def __init__(self, message: str, break_id: str):
+        super().__init__(message)
+        self.extra = {"break_id": break_id}
+
+
+class NoActiveBreak(Conflict):
+    code = "no_active_break"
+
+
 class Invalid(ServiceError):
     status_code = 422
     code = "invalid"
