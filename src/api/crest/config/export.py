@@ -21,15 +21,26 @@ def to_yaml(kind: str, data: dict[str, Any], schema_base: str) -> str:
     return f"# yaml-language-server: $schema={schema_base}{SCHEMA_PATH}/{kind}\n{body}"
 
 
-def export_files(bundle: ConfigBundle, schema_base: str) -> dict[str, str]:
-    """{relative path: yaml text} for the whole config."""
-    files = {"crest.yaml": to_yaml("crest", bundle.crest.model_dump(mode="json"), schema_base)}
+def export_files(
+    bundle: ConfigBundle,
+    schema_base: str,
+    *,
+    with_crest: bool = True,
+    offsets: dict[str, int] | None = None,
+) -> dict[str, str]:
+    """{relative path: yaml text}. `offsets` (items per kind already in the files) continue the
+    file numbers, so a partial export sorts after what is there; `with_crest=False` omits
+    `crest.yaml` (the files own the settings)."""
+    offsets = offsets or {}
+    files: dict[str, str] = {}
+    if with_crest:
+        files["crest.yaml"] = to_yaml("crest", bundle.crest.model_dump(mode="json"), schema_base)
     for kind, items in (
         ("swell", bundle.swells),
         ("break", bundle.breaks),
         ("principle", bundle.principles),
     ):
-        for rank, item in enumerate(items):
+        for rank, item in enumerate(items, start=offsets.get(kind, 0)):
             data = item.model_dump(mode="json", exclude_defaults=True)
             files[filename(kind, item.id, rank)] = to_yaml(kind, data, schema_base)
     return files

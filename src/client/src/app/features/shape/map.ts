@@ -3,12 +3,14 @@ import type { ShapeItem } from '../../core/api/models';
 export interface Link {
   from: string; // `kind:id`
   to: string;
+  /** Written from the other end (a break naming its swell), so drawn dashed. */
+  joined: boolean;
 }
 
-const refs = (item: ShapeItem, key: string): string[] =>
-  ((item.data[key] as { id: string }[] | undefined) ?? []).map((r) => r.id);
-
-/** swell -> break and break -> principle, as `kind:id` pairs. Unknown targets are dropped. */
+/**
+ * swell -> break and break -> principle, as `kind:id` pairs, from each item's effective `links`
+ * (so links added from the other end are drawn too). Unknown targets are dropped.
+ */
 export function mapLinks(
   swells: ShapeItem[],
   breaks: ShapeItem[],
@@ -16,11 +18,11 @@ export function mapLinks(
 ): Link[] {
   const known = new Set([...breaks, ...principles].map((i) => `${i.kind}:${i.id}`));
   const links: Link[] = [];
-  for (const s of swells)
-    for (const b of refs(s, 'breaks')) links.push({ from: `swell:${s.id}`, to: `break:${b}` });
-  for (const b of breaks)
-    for (const p of refs(b, 'principles'))
-      links.push({ from: `break:${b.id}`, to: `principle:${p}` });
+  for (const item of [...swells, ...breaks]) {
+    const added = new Set(item.joined ?? []);
+    for (const to of item.links ?? [])
+      links.push({ from: `${item.kind}:${item.id}`, to, joined: added.has(to) });
+  }
   return links.filter((l) => known.has(l.to));
 }
 

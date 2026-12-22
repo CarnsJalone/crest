@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { of, switchMap, timer } from 'rxjs';
 import { isReadOnly, lockText } from './origin';
 import { ShapeApi } from './shape-api';
@@ -20,6 +20,7 @@ import { PAGE } from '../../shared/page';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
+import { FixBadgeComponent } from '../../shared/ui/fix-badge/fix-badge.component';
 import { ChoiceListComponent } from '../../shared/ui/choice-list/choice-list.component';
 import { CodeBlockComponent } from '../../shared/ui/code-block/code-block.component';
 import { IconPickerComponent } from '../../shared/ui/icon-picker/icon-picker.component';
@@ -36,7 +37,10 @@ import {
   crestToData,
   emptyDraft,
   fromData,
+  JOIN_PARAM,
   isKind,
+  linkParts,
+  prefilled,
   slugify,
   toData,
   type CrestDraft,
@@ -58,6 +62,26 @@ const REF_LABELS = {
     add: 'Add a principle…',
   },
 } as const;
+/** The picker for the other end of a link: a break names swells, a principle names breaks. */
+const JOIN_LABELS = {
+  break: {
+    label: 'Swells it helps with',
+    target: 'swell',
+    add: 'Add a swell…',
+    hint: 'A swell from your files or built into crest stays as it is; this break joins it.',
+  },
+  principle: {
+    label: 'Breaks it shows with',
+    target: 'break',
+    add: 'Add a break…',
+    hint: 'A break from your files or built into crest stays as it is; this principle joins it.',
+  },
+} as const;
+/** On a locked swell or break, what you can add to it from here. */
+const ADD_HERE = {
+  swell: { text: 'Add a break to this swell', kind: 'break' },
+  break: { text: 'Add a principle to this break', kind: 'principle' },
+} as const;
 const ICONS = Object.keys(CHOICE_ICONS).sort();
 
 /** Create or edit one swell, break or principle (or the settings). Locked when it comes from files. */
@@ -69,10 +93,12 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
     ButtonComponent,
     ChoiceListComponent,
     CodeBlockComponent,
+    FixBadgeComponent,
     IconPickerComponent,
     LockBadgeComponent,
     OrderedPickerComponent,
     PageTitleComponent,
+    RouterLink,
     SheetComponent,
     SwitchComponent,
     TextFieldComponent,
@@ -104,6 +130,51 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
             }
           </div>
         }
+      }
+      @if (setAside()) {
+        <div class="flex flex-col gap-2 rounded-2xl bg-coral-soft p-4 text-on-coral-soft">
+          <crest-fix-badge />
+          <p>This one can't be used until it's fixed, so it is left out of your waves for now.</p>
+          <ul class="list-disc pl-5">
+            @for (p of problems(); track $index) {
+              <li>{{ p.field ? p.field + ': ' : '' }}{{ p.message }}</li>
+            }
+          </ul>
+        </div>
+      }
+      @if (linkList().length || (readonly() && add())) {
+        <section class="flex flex-col gap-2" aria-labelledby="links-h">
+          <h2 id="links-h" class="text-xl">{{ readonly() ? linkHeading() : 'Also here' }}</h2>
+          @if (!readonly()) {
+            <p class="text-sm text-muted">{{ alsoHint() }}</p>
+          }
+          <ul class="flex flex-col gap-1">
+            @for (l of linkList(); track l.link) {
+              <li class="flex flex-wrap items-center gap-2">
+                <a
+                  [routerLink]="['/settings/shape', l.kind, l.id]"
+                  class="tap flex items-center underline underline-offset-4"
+                  >{{ l.name }}</a
+                >
+                @if (l.added && readonly()) {
+                  <span class="text-sm text-muted">added by you</span>
+                }
+              </li>
+            }
+          </ul>
+          @if (readonly() && add(); as a) {
+            @if (store.writable()) {
+              <a
+                crest-button
+                variant="secondary"
+                icon="plus"
+                [routerLink]="['/settings/shape', a.kind, 'new']"
+                [queryParams]="addQuery()"
+                >{{ a.text }}</a
+              >
+            }
+          }
+        </section>
       }
       @if (store.error(); as e) {
         @if (!store.issues().length) {
@@ -262,6 +333,21 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
               />
             </div>
           }
+          @if (join(); as j) {
+            <div class="flex flex-col gap-1">
+              <crest-ordered-picker
+                [label]="j.label"
+                [addLabel]="j.add"
+                [options]="joinOptions()"
+                [value]="draft().joins"
+                (valueChange)="patch({ joins: $event })"
+              />
+              <span class="text-sm text-muted">{{ j.hint }}</span>
+              @for (m of messages('/' + joinKey()); track m) {
+                <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
+              }
+            </div>
+          }
           @if (refs(); as r) {
             <div class="flex flex-col gap-1">
               <crest-ordered-picker
@@ -355,6 +441,9 @@ export class ItemFormPage {
   /** From the route: `/settings/shape/:kind/new` or `/settings/shape/:kind/:id`. */
   readonly kind = input.required<string>();
   readonly id = input<string | undefined>();
+  /** `?swell=` / `?break=`: a new break or principle that starts out joined to that item. */
+  readonly swell = input<string | undefined>();
+  readonly break = input<string | undefined>();
 
   protected readonly icons = ICONS;
   protected readonly breakTypes = BREAK_TYPES;
@@ -415,6 +504,57 @@ export class ItemFormPage {
     const k = this.which();
     return k === 'swell' || k === 'break' ? REF_LABELS[k] : null;
   });
+  protected readonly join = computed(() => {
+    const k = this.which();
+    if (k === 'break') return JOIN_LABELS.break;
+    return k === 'principle' && this.draft().scope === 'break' ? JOIN_LABELS.principle : null;
+  });
+  protected readonly joinKey = computed(() => {
+    const k = this.which();
+    return k === 'break' ? 'swells' : k === 'principle' ? 'breaks' : undefined;
+  });
+  protected readonly joinOptions = computed(() => {
+    const k = this.which();
+    return k === 'break' || k === 'principle'
+      ? this.store.options(JOIN_LABELS[k].target).filter((o) => o.id !== this.id())
+      : [];
+  });
+  private readonly joinParam = computed(() => {
+    const k = this.which();
+    return k === 'break' ? this.swell() : k === 'principle' ? this.break() : undefined;
+  });
+  protected readonly setAside = computed(() => this.existing()?.status === 'set_aside');
+  protected readonly problems = computed(() => {
+    const k = this.which();
+    return k === 'crest' || this.isNew() ? [] : this.store.problems(k, this.id() ?? '');
+  });
+  /** The links an existing swell or break has: all of them when locked, the joined ones when not. */
+  protected readonly linkList = computed(() => {
+    const found = this.existing();
+    if (!found || this.setAside() || this.isNew()) return [];
+    const joined = new Set(found.joined ?? []);
+    const all = this.readonly() ? (found.links ?? []) : (found.joined ?? []);
+    return all.map((link) => {
+      const { kind, id } = linkParts(link);
+      return { link, kind, id, name: this.store.nameOf(kind, id), added: joined.has(link) };
+    });
+  });
+  protected readonly add = computed(() => {
+    const k = this.which();
+    return !this.isNew() && (k === 'swell' || k === 'break') ? ADD_HERE[k] : null;
+  });
+  protected readonly addQuery = computed(() => {
+    const k = this.which();
+    return k === 'swell' || k === 'break' ? { [JOIN_PARAM[ADD_HERE[k].kind]!]: this.id() } : {};
+  });
+  protected readonly linkHeading = computed(() =>
+    this.which() === 'swell' ? 'Breaks on this swell' : 'Principles on this break',
+  );
+  protected readonly alsoHint = computed(() =>
+    this.which() === 'swell'
+      ? 'Breaks that name this swell, so they help here too.'
+      : 'Principles that name this break, so they show with it.',
+  );
   protected readonly options = computed(() => {
     const k = this.which();
     return k === 'swell' || k === 'break' ? this.store.options(REF_LABELS[k].target) : [];
@@ -448,6 +588,8 @@ export class ItemFormPage {
         if (this.which() === 'crest' && item) this.crest.set(crestFromData(item.data));
         else if (item && this.which() !== 'crest')
           this.draft.set(fromData(this.which() as ShapeKind, item.data));
+        else if (this.isNew() && isKind(this.kind()))
+          this.draft.set(prefilled(this.which() as ShapeKind, this.joinParam()));
         this.idTouched = !this.isNew();
         this.loaded = true;
         this.preview.reload();

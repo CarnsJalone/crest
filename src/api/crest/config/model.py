@@ -72,7 +72,11 @@ class Swell(_Strict):
     description: Description | None = None
     icon: Icon | None = None
     intensity: bool = Field(default=True, description="Ask for a 1-10 rating at start and end")
-    breaks: Annotated[list[Ref], Field(min_length=1)]
+    breaks: list[Ref] = Field(
+        default_factory=list,
+        description="Breaks that help with this swell. A break can also join by naming this "
+        "swell in its `swells`.",
+    )
 
 
 class Step(_Strict):
@@ -112,6 +116,10 @@ class Break(_Strict):
         default_factory=list, description="Only for guided-instructions"
     )
     principles: list[Ref] = Field(default_factory=list)
+    swells: list[Ref] = Field(
+        default_factory=list,
+        description="Swells this break helps with; joins it to them without editing the swell",
+    )
 
     @model_validator(mode="after")
     def _fits_type(self) -> "Break":
@@ -132,6 +140,16 @@ class Principle(_Strict):
         default="break",
         description="`global` shows everywhere; `break` shows with the breaks that list it",
     )
+    breaks: list[Ref] = Field(
+        default_factory=list,
+        description="Breaks this principle shows with; only for scope 'break'",
+    )
+
+    @model_validator(mode="after")
+    def _breaks_need_break_scope(self) -> "Principle":
+        if self.breaks and self.scope == "global":
+            raise ValueError("a global principle already shows everywhere, so it needs no breaks")
+        return self
 
 
 KINDS: dict[str, type[BaseModel]] = {

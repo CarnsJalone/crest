@@ -17,7 +17,11 @@ export class ShapeApi {
   private readonly http = inject(HttpClient);
 
   shape = (): Observable<ShapeOverview> => this.http.get<ShapeOverview>(`${V1}/shape`);
-  shapeExport = (): Observable<ShapeExport> => this.http.get<ShapeExport>(`${V1}/shape/export`);
+  /** `app` = only what was made in the app; the default is everything. */
+  shapeExport = (scope: 'all' | 'app' = 'all'): Observable<ShapeExport> =>
+    this.http.get<ShapeExport>(`${V1}/shape/export`, {
+      params: scope === 'app' ? { scope } : {},
+    });
   shapePreview(kind: ShapeKind | 'crest', data: Record<string, unknown>): Observable<ShapePreview> {
     return this.http.post<ShapePreview>(`${V1}/shape/preview`, { kind, data });
   }

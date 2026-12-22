@@ -676,7 +676,8 @@ export interface paths {
         };
         /**
          * Export
-         * @description All files plus step-by-step directions for putting them in place.
+         * @description The files plus step-by-step directions for putting them in place. `scope=app` holds only
+         *     what was made in the app.
          */
         get: operations["export_api_v1_shape_export_get"];
         put?: never;
@@ -1130,6 +1131,12 @@ export interface components {
              * @enum {string}
              */
             mode: "files" | "app";
+            /**
+             * Scope
+             * @default all
+             * @enum {string}
+             */
+            scope?: "all" | "app";
             /** Files */
             files: components["schemas"]["ExportFile"][];
             /** Zip Url */
@@ -1524,6 +1531,23 @@ export interface components {
             data: {
                 [key: string]: unknown;
             };
+            /**
+             * Status
+             * @description `set_aside`: invalid right now, so it is not in use
+             * @default ok
+             * @enum {string}
+             */
+            status?: "ok" | "set_aside";
+            /**
+             * Links
+             * @description Effective outgoing links as `kind:id` (a swell's breaks, a break's principles), joined from both ends; empty when set aside
+             */
+            links?: string[];
+            /**
+             * Joined
+             * @description The part of `links` added from the other end
+             */
+            joined?: string[];
         };
         /** ShapeItems */
         ShapeItems: {
@@ -2868,7 +2892,9 @@ export interface operations {
     };
     export_api_v1_shape_export_get: {
         parameters: {
-            query?: never;
+            query?: {
+                scope?: "all" | "app";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2884,11 +2910,22 @@ export interface operations {
                     "application/json": components["schemas"]["ExportOut"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     export_zip_api_v1_shape_export_zip_get: {
         parameters: {
-            query?: never;
+            query?: {
+                scope?: "all" | "app";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2902,6 +2939,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

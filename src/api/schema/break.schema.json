@@ -169,6 +169,14 @@
       },
       "title": "Principles",
       "type": "array"
+    },
+    "swells": {
+      "description": "Swells this break helps with; joins it to them without editing the swell",
+      "items": {
+        "$ref": "#/$defs/Ref"
+      },
+      "title": "Swells",
+      "type": "array"
     }
   },
   "required": [

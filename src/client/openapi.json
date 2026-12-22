@@ -1666,8 +1666,24 @@
           "shape"
         ],
         "summary": "Export",
-        "description": "All files plus step-by-step directions for putting them in place.",
+        "description": "The files plus step-by-step directions for putting them in place. `scope=app` holds only\nwhat was made in the app.",
         "operationId": "export_api_v1_shape_export_get",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "app"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Scope"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1675,6 +1691,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ExportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1689,12 +1715,38 @@
         ],
         "summary": "Export Zip",
         "operationId": "export_zip_api_v1_shape_export_zip_get",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "app"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Scope"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -3108,6 +3160,15 @@
             ],
             "title": "Mode"
           },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "all",
+              "app"
+            ],
+            "title": "Scope",
+            "default": "all"
+          },
           "files": {
             "items": {
               "$ref": "#/components/schemas/ExportFile"
@@ -4254,6 +4315,32 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Data"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "set_aside"
+            ],
+            "title": "Status",
+            "description": "`set_aside`: invalid right now, so it is not in use",
+            "default": "ok"
+          },
+          "links": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Links",
+            "description": "Effective outgoing links as `kind:id` (a swell's breaks, a break's principles), joined from both ends; empty when set aside"
+          },
+          "joined": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Joined",
+            "description": "The part of `links` added from the other end"
           }
         },
         "type": "object",

@@ -12,23 +12,46 @@ const item = (
   position: 0,
   data: { id, name: id, ...data },
 });
+const linked = (
+  kind: ShapeItem['kind'],
+  id: string,
+  links: string[],
+  joined: string[] = [],
+): ShapeItem => ({ ...item(kind, id), links, joined });
 
 describe('map links', () => {
   it('joins swells to breaks and breaks to principles', () => {
     const links = mapLinks(
-      [item('swell', 's', { breaks: [{ id: 'a' }, { id: 'b' }] })],
-      [item('break', 'a', { principles: [{ id: 'p' }] }), item('break', 'b')],
+      [linked('swell', 's', ['break:a', 'break:b'])],
+      [linked('break', 'a', ['principle:p']), item('break', 'b')],
       [item('principle', 'p')],
     );
     expect(links).toEqual([
-      { from: 'swell:s', to: 'break:a' },
-      { from: 'swell:s', to: 'break:b' },
-      { from: 'break:a', to: 'principle:p' },
+      { from: 'swell:s', to: 'break:a', joined: false },
+      { from: 'swell:s', to: 'break:b', joined: false },
+      { from: 'break:a', to: 'principle:p', joined: false },
     ]);
   });
 
+  it('draws links added from the other end, marked as joined', () => {
+    const links = mapLinks(
+      [linked('swell', 's', ['break:a', 'break:mine'], ['break:mine'])],
+      [item('break', 'a'), item('break', 'mine')],
+      [],
+    );
+    expect(links.map((l) => [l.to, l.joined])).toEqual([
+      ['break:a', false],
+      ['break:mine', true],
+    ]);
+  });
+
+  it('ignores what is in the stored data: the effective links are the truth', () => {
+    const swell = item('swell', 's', { breaks: [{ id: 'a' }] }); // no links: set aside
+    expect(mapLinks([swell], [item('break', 'a')], [])).toEqual([]);
+  });
+
   it('drops references to things that are not there', () => {
-    const links = mapLinks([item('swell', 's', { breaks: [{ id: 'gone' }] })], [], []);
+    const links = mapLinks([linked('swell', 's', ['break:gone'])], [], []);
     expect(links).toEqual([]);
   });
 

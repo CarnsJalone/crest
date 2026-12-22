@@ -7,6 +7,7 @@ from typing import Annotated
 import typer
 
 from crest.config.builtin import load_builtin
+from crest.config.loader import holds_config
 from crest.config.model import KINDS, json_schema
 from crest.config.validator import ConfigValidationError, validate_dir
 
@@ -84,8 +85,12 @@ def validate(dirs: Annotated[list[Path], typer.Argument(help="config directory(i
     """Validate config director(ies). Exit code 1 if any has errors."""
     failed = False
     for path in dirs:
+        if not holds_config(path):
+            failed = True
+            typer.echo(f"✗ {path}: no crest.yaml, swells/, breaks/ or principles/ found", err=True)
+            continue
         try:
-            loaded = validate_dir(path, load_builtin())
+            loaded = validate_dir(path, load_builtin(), require_crest=False, require_swell=False)
         except ConfigValidationError as e:
             failed = True
             typer.echo(f"✗ {path}: {len(e.issues)} error(s)", err=True)

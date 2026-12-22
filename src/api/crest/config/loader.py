@@ -12,6 +12,13 @@ FOLDERS = {"swell": "swells", "break": "breaks", "principle": "principles"}
 FILENAME = re.compile(r"^(?:(\d+)\.)?([a-z0-9][a-z0-9-]*)\.(swell|break|principle)\.yaml$")
 
 
+def holds_config(path: Path) -> bool:
+    """A config dir has a `crest.yaml`, or at least one of the item folders."""
+    return (path / "crest.yaml").is_file() or any(
+        (path / folder).is_dir() for folder in FOLDERS.values()
+    )
+
+
 class _UniqueKeyLoader(yaml.SafeLoader):
     """PyYAML silently keeps the last of two equal keys; for config that hides typos."""
 

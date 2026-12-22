@@ -15,6 +15,8 @@ export interface Draft {
   intensity: boolean;
   scope: 'break' | 'global';
   refs: readonly string[];
+  /** Breaks: the swells it joins (`swells`). Principles: the breaks it shows with (`breaks`). */
+  joins: readonly string[];
   /** Breaks only. */
   type: BreakType;
   /** Breaks: one step per line, `text` or `text | seconds`. */
@@ -34,6 +36,7 @@ export const emptyDraft = (): Draft => ({
   intensity: true,
   scope: 'break',
   refs: [],
+  joins: [],
   type: 'guided-instructions',
   steps: '',
   minutes: '',
@@ -61,6 +64,29 @@ export const REF_KEY: Partial<Record<ShapeKind, 'breaks' | 'principles'>> = {
   swell: 'breaks',
   break: 'principles',
 };
+
+/** The key under which a break or principle names the things it joins from its own side. */
+export const JOIN_KEY: Partial<Record<ShapeKind, 'swells' | 'breaks'>> = {
+  break: 'swells',
+  principle: 'breaks',
+};
+
+/** The query param a "new" form is opened with to join an existing item (`?swell=` / `?break=`). */
+export const JOIN_PARAM: Partial<Record<ShapeKind, 'swell' | 'break'>> = {
+  break: 'swell',
+  principle: 'break',
+};
+
+/** `break:short-walk` -> its kind and id (links come from the API as `kind:id`). */
+export function linkParts(link: string): { kind: ShapeKind; id: string } {
+  const [kind = '', ...rest] = link.split(':');
+  return { kind: kind as ShapeKind, id: rest.join(':') };
+}
+
+/** A new draft that already joins the item named in the query (blank = none). */
+export function prefilled(kind: ShapeKind, joinId: string | undefined): Draft {
+  return { ...emptyDraft(), joins: joinId && JOIN_KEY[kind] ? [joinId] : [] };
+}
 
 /** `Breathe in | 4` -> `{text, seconds}`; blank lines are skipped. */
 export function parseSteps(text: string): { text: string; seconds?: number }[] {
@@ -100,12 +126,17 @@ export function toData(kind: ShapeKind, d: Draft): Record<string, unknown> {
   }
   const key = REF_KEY[kind];
   if (key) data[key] = d.refs.map((id) => ({ id }));
+  const join = JOIN_KEY[kind];
+  const wanted = kind !== 'principle' || d.scope === 'break'; // a global principle shows everywhere
+  if (join && wanted && d.joins.length) data[join] = d.joins.map((id) => ({ id }));
   return data;
 }
 
 export function fromData(kind: ShapeKind, data: Record<string, unknown>): Draft {
   const key = REF_KEY[kind];
   const refs = key ? ((data[key] as { id: string }[] | undefined) ?? []).map((r) => r.id) : [];
+  const join = JOIN_KEY[kind];
+  const joins = join ? ((data[join] as { id: string }[] | undefined) ?? []).map((r) => r.id) : [];
   return {
     id: String(data['id'] ?? ''),
     name: String(data['name'] ?? ''),
@@ -114,6 +145,7 @@ export function fromData(kind: ShapeKind, data: Record<string, unknown>): Draft 
     intensity: data['intensity'] !== false,
     scope: data['scope'] === 'global' ? 'global' : 'break',
     refs,
+    joins,
     type: data['type'] === 'background-task' ? 'background-task' : 'guided-instructions',
     steps: stepsToText((data['steps'] as { text: string; seconds?: number }[] | undefined) ?? []),
     minutes: data['minutes'] === undefined ? '' : String(data['minutes']),

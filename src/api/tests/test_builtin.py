@@ -197,7 +197,8 @@ def test_the_shipped_example_config_is_valid_on_top_of_the_built_ins() -> None:
     loaded = validate_dir(EXAMPLE, load_builtin())
     assert loaded.warnings == []
     assert [s.id for s in loaded.bundle.swells] == ["after-work"]
-    assert [b.id for b in loaded.bundle.breaks] == ["cold-water"]  # replaces the built-in
+    # one replaces a built-in; one joins the built-in "bored" swell from its own side
+    assert [b.id for b in loaded.bundle.breaks] == ["cold-water", "sit-outside"]
 
 
 def test_a_dir_that_lists_a_built_in_break_needs_the_built_ins_to_validate(

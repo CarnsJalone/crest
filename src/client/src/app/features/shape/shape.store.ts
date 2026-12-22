@@ -48,6 +48,17 @@ export class ShapeStore {
     return kind === 'crest' ? o.items.crest : this.items(kind).find((i) => i.id === id);
   }
 
+  /** What is wrong with an item right now (a set-aside item says why), as the server saw it. */
+  problems(kind: ShapeKind, id: string): ShapeIssue[] {
+    const o = this.overview.value();
+    return (o?.issues ?? []).filter((i) => i.item === `${kind}:${id}`);
+  }
+
+  /** The name of an item of any kind, for showing a link as words. */
+  nameOf(kind: ShapeKind, id: string): string {
+    return String(this.item(kind, id)?.data['name'] ?? id);
+  }
+
   options(kind: ShapeKind): PickOption[] {
     return this.items(kind).map((i) => ({ id: i.id, name: String(i.data['name'] ?? i.id) }));
   }

@@ -23,6 +23,7 @@ import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
 import { CodeBlockComponent } from '../../shared/ui/code-block/code-block.component';
 import { IconPickerComponent } from '../../shared/ui/icon-picker/icon-picker.component';
+import { FixBadgeComponent } from '../../shared/ui/fix-badge/fix-badge.component';
 import { LockBadgeComponent } from '../../shared/ui/lock-badge/lock-badge.component';
 import { OrderedPickerComponent } from '../../shared/ui/ordered-picker/ordered-picker.component';
 import { SwitchComponent } from '../../shared/ui/switch/switch.component';
@@ -50,6 +51,7 @@ const PRINCIPLES: Principle[] = [
     CodeBlockComponent,
     IconPickerComponent,
     LockBadgeComponent,
+    FixBadgeComponent,
     OrderedPickerComponent,
     SwitchComponent,
     AlertComponent,
@@ -85,6 +87,7 @@ const PRINCIPLES: Principle[] = [
       />
       <crest-lock-badge />
       <crest-lock-badge text="Built into crest" />
+      <crest-fix-badge />
       <crest-icon-picker [icons]="pickable" [(value)]="icon" />
       <crest-ordered-picker
         label="Breaks"

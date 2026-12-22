@@ -94,6 +94,19 @@ and rewrite the words. If `config/` has no `crest.yaml`, dev and test fall back 
 `CREST_ENV=prod` the app runs on the built-ins plus what you make in Shape (or refuses to start when
 `CREST_CONFIG_MODE=files`).
 
+**`crest.yaml` is optional.** A config dir counts as found when it holds `crest.yaml` or any of
+`swells/`, `breaks/`, `principles/`. With `crest.yaml`, the settings (name, greetings, timers) come
+from it and are locked in the app. Without it, the settings are the app's: edit them in Settings
+and Shape. That way items can live in git while the personal settings stay in the database.
+
+**Files and the app, side by side.** Ownership is per item. A file item is locked in the app; what
+you make in Shape sits next to it and can link to it (an app break can join a file swell). The
+files stand alone: a file may only point at other files and built-ins, never at an app item, so a
+lost database never breaks them. App items fit around the files: if a file item an app item points
+at goes away, that link is left out (it returns with the item); an app item that is invalid because
+of that is *set aside* (not in use, shown as "Needs a fix" in Shape) instead of stopping startup.
+Only errors in the files stop the app.
+
 **Files.** `[N.]name.<kind>.yaml` inside the matching folder. The optional number sets display order
 (lowest first; unnumbered files come after, by name). The `id` *inside* the file is the real key;
 renaming a file changes nothing, but renaming an `id` makes a new item and starts its history over.
@@ -115,9 +128,26 @@ name: Bored and restless
 description: Nothing to do, and the urge is filling the gap.   # optional
 icon: cloud                 # optional Lucide id (see src/client/src/app/shared/ui/icon/icon-set.ts); unknown falls back to a circle
 intensity: true             # optional, default true. false = no 1-10 rating for this swell
-breaks:                     # at least one, shown in this order
+breaks:                     # shown in this order; may be left out if breaks join it (below)
   - id: short-walk
 ```
+
+Links can be written from either end. A break can name the swells it helps with, and a principle the
+breaks it shows with, so something new can join a swell or break that is locked (in a file or built
+in) without editing it. The links are the union of both ends: the swell's own `breaks` first, then
+the breaks that name it in `swells`, in display order. A swell still needs at least one break once
+the links are joined.
+
+```yaml
+# breaks/20.sit-outside.break.yaml
+id: sit-outside
+name: Sit outside for a few minutes
+swells:                     # optional: swells this break joins
+  - id: bored
+```
+
+A principle does the same with `breaks:` (only for `scope: break`; a `global` principle already
+shows everywhere).
 
 ```yaml
 # breaks/10.short-walk.break.yaml
@@ -209,12 +239,15 @@ Apprise (email, chat and more). How it works, setup and settings:
 - **Modes** (`CREST_CONFIG_MODE`, default `auto`): `files` when a config directory is found,
   otherwise `app`, where everything (name, greetings and all) is made in Shape. `CREST_EDITOR_WRITES=false`
   makes a file-driven deployment strictly read-only.
-- **Bring it ashore.** The download is a zip of your whole config as YAML files, with step-by-step
+- **Bring it ashore.** The download is a zip of your whole config as YAML files (or, with
+  `scope=app` / "Only what I made here", just the items made in the app, numbered to follow the
+  files already there, and `crest.yaml` only if the app owns it). It comes with step-by-step
   directions worked out for this server (container or not, where the config folder is, git). The app
   never writes the config folder itself. After you copy the files in and restart, those items come
   from your files.
 - API: `GET /api/v1/shape`, `POST|PUT|DELETE /shape/{kind}[/{id}]`, `POST /shape/{kind}/order`,
-  `POST /shape/preview`, `GET /shape/export` (JSON with `directions`) and `/shape/export.zip`.
+  `POST /shape/preview`, `GET /shape/export?scope=all|app` (JSON with `directions`) and
+  `/shape/export.zip?scope=all|app`.
 
 ## Database changes
 

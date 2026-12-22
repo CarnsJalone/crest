@@ -21,6 +21,17 @@ class ShapeItem(BaseModel):
     origin: Literal["builtin", "file", "app"]
     position: int
     data: dict[str, Any]
+    status: Literal["ok", "set_aside"] = Field(
+        default="ok", description="`set_aside`: invalid right now, so it is not in use"
+    )
+    links: list[str] = Field(
+        default_factory=list,
+        description="Effective outgoing links as `kind:id` (a swell's breaks, a break's "
+        "principles), joined from both ends; empty when set aside",
+    )
+    joined: list[str] = Field(
+        default_factory=list, description="The part of `links` added from the other end"
+    )
 
 
 class ShapeItems(BaseModel):
@@ -63,9 +74,13 @@ class ExportFile(BaseModel):
 class ExportOut(BaseModel):
     status: Literal["success"] = "success"
     mode: Literal["files", "app"]
+    scope: Literal["all", "app"] = "all"
     files: list[ExportFile]
     zip_url: str
     directions: list[str]
+
+
+ExportScope = Literal["all", "app"]
 
 
 class OrderIn(BaseModel):

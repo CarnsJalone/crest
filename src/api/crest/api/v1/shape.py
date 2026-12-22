@@ -5,6 +5,7 @@ from fastapi import APIRouter, Body, Depends, Request, Response
 from crest.api.v1.deps import Db
 from crest.schemas.shape import (
     ExportOut,
+    ExportScope,
     ItemKind,
     Kind,
     OrderIn,
@@ -44,15 +45,17 @@ def preview(body: PreviewIn, svc: Shape, request: Request) -> PreviewOut:
 
 
 @router.get("/shape/export", response_model=ExportOut)
-def export(svc: Shape, request: Request) -> ExportOut:
-    """All files plus step-by-step directions for putting them in place."""
-    return svc.export(_base(request), f"{_base(request)}/api/v1/shape/export.zip")
+def export(svc: Shape, request: Request, scope: ExportScope = "all") -> ExportOut:
+    """The files plus step-by-step directions for putting them in place. `scope=app` holds only
+    what was made in the app."""
+    query = "?scope=app" if scope == "app" else ""
+    return svc.export(_base(request), f"{_base(request)}/api/v1/shape/export.zip{query}", scope)
 
 
 @router.get("/shape/export.zip")
-def export_zip(svc: Shape, request: Request) -> Response:
+def export_zip(svc: Shape, request: Request, scope: ExportScope = "all") -> Response:
     return Response(
-        svc.export_zip(_base(request)),
+        svc.export_zip(_base(request), scope),
         media_type="application/zip",
         headers={"Content-Disposition": 'attachment; filename="crest-config.zip"'},
     )

@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../schema/break.schema.json
+# A break that joins a swell from its own side: `swells` adds it to the built-in "bored" swell
+# without editing that swell. (A swell can list its breaks too; either end works.)
+id: sit-outside
+name: Sit outside for a few minutes
+description: Fresh air and nothing to do but watch the sky.
+icon: cloud
+swells:
+  - id: bored

@@ -4,6 +4,7 @@ import {
   emptyDraft,
   fromData,
   isKind,
+  prefilled,
   slugify,
   toData,
 } from './item-form';
@@ -37,6 +38,32 @@ describe('item form', () => {
     });
     expect(toData('principle', { ...base, scope: 'global' })['scope']).toBe('global');
     expect(toData('principle', base)).not.toHaveProperty('breaks');
+  });
+
+  it('writes the swells a break joins, and the breaks a principle shows with', () => {
+    const base = { ...emptyDraft(), id: 'a', name: 'A' };
+    expect(toData('break', { ...base, joins: ['bored', 'tired'] })['swells']).toEqual([
+      { id: 'bored' },
+      { id: 'tired' },
+    ]);
+    expect(toData('break', base)).not.toHaveProperty('swells');
+    expect(toData('principle', { ...base, joins: ['b'] })['breaks']).toEqual([{ id: 'b' }]);
+    // a global principle shows everywhere, so it names no breaks
+    expect(toData('principle', { ...base, scope: 'global', joins: ['b'] })).not.toHaveProperty(
+      'breaks',
+    );
+    expect(toData('swell', { ...base, joins: ['x'] })).not.toHaveProperty('swells');
+  });
+
+  it('reads the joined ends back, and a new form can start already joined', () => {
+    expect(fromData('break', { id: 'a', name: 'A', swells: [{ id: 's' }] }).joins).toEqual(['s']);
+    expect(fromData('principle', { id: 'p', name: 'P', breaks: [{ id: 'b' }] }).joins).toEqual([
+      'b',
+    ]);
+    expect(prefilled('break', 'bored').joins).toEqual(['bored']);
+    expect(prefilled('principle', 'short-walk').joins).toEqual(['short-walk']);
+    expect(prefilled('break', undefined).joins).toEqual([]);
+    expect(prefilled('swell', 'bored').joins).toEqual([]); // swells list their breaks instead
   });
 
   it('round-trips through the saved shape', () => {

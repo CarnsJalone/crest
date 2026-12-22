@@ -5,11 +5,16 @@ over app items (an app item with a taken id is skipped). Display order is files,
 the app (by position), then the built-ins that were not replaced.
 The merged result goes through the same validator as a config directory, so references can cross
 origins (an app swell can list a file break).
+
+The files stand alone, but app items fit around them: a reference from an app item to an id that
+is gone is left out of the effective config (the stored data is untouched, so the link returns
+with the item), and an app item that is still invalid is set aside (not synced, shown in Shape as
+needing a fix). Only errors in the files and built-ins stop the app.
 """
 
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from crest.config.loader import FOLDERS
@@ -44,7 +49,7 @@ class AppItem:
 
 @dataclass(frozen=True)
 class Placed:
-    """One item of the merged config, in display order."""
+    """One item of the merged config, in display order. `data` is always what was stored."""
 
     kind: str
     id: str
@@ -52,12 +57,17 @@ class Placed:
     data: dict[str, Any]
 
 
+Key = tuple[str, str]  # (kind, id)
+
+
 @dataclass(frozen=True)
 class Effective:
-    bundle: ConfigBundle | None
+    bundle: ConfigBundle | None  # without the items that were set aside
     items: list[Placed]  # swells, then breaks, then principles; the crest row is separate
     crest_origin: Origin
     issues: list[ConfigIssue]  # errors and warnings, pointers already mapped to `kind:id`
+    # App items left out because they are invalid, with why. Not counted in `errors`.
+    set_aside: dict[Key, list[ConfigIssue]] = field(default_factory=dict)
 
     @property
     def errors(self) -> list[ConfigIssue]:
@@ -72,17 +82,55 @@ def _dump(model: Any, *, full: bool = False) -> dict[str, Any]:
     )
 
 
+# Which fields of an item name other items, and of what kind.
+REF_FIELDS: dict[str, dict[str, str]] = {
+    "swell": {"breaks": "break"},
+    "break": {"principles": "principle", "swells": "swell"},
+    "principle": {"breaks": "break"},
+}
+
+
+def _drop_gone_refs(
+    p: Placed, known: dict[str, set[str]]
+) -> tuple[dict[str, Any], list[ConfigIssue]]:
+    """An app item's data without refs to ids that are gone, and a note for each one left out."""
+    out = p.data
+    notes: list[ConfigIssue] = []
+    for name, target in REF_FIELDS[p.kind].items():
+        refs = p.data.get(name)
+        if not isinstance(refs, list):
+            continue
+        keep: list[Any] = []
+        for j, ref in enumerate(refs):
+            ref_id = ref.get("id") if isinstance(ref, dict) else None
+            if isinstance(ref_id, str) and ref_id not in known[target]:
+                msg = f"/{name}/{j}/id: {target} {ref_id!r} is gone, so it is left out"
+                notes.append(ConfigIssue(f"{p.kind}:{p.id}", msg, Severity.WARNING))
+            else:
+                keep.append(ref)
+        if len(keep) != len(refs):
+            out = {**out, name: keep}
+    return out, notes
+
+
 def merge(
     file_bundle: ConfigBundle | None,
     app_items: Iterable[AppItem],
     *,
     require_swell: bool,
     builtin: ItemSet | None = None,
+    file_crest: bool = True,
+    strict: Key | None = None,
 ) -> Effective:
-    """Merge, validate, and translate issue pointers to `kind:id` + a field path."""
+    """Merge, fit the app items around the files, validate, and translate pointers to `kind:id`.
+
+    `file_crest` says whether the files held a `crest.yaml`; without one the settings come from
+    the app. `strict` names one app item (the one being saved) that is never fitted or set aside:
+    its bad refs stay errors, so a write can be refused.
+    """
     app = list(app_items)
     crest_row = next((a for a in app if a.kind == "crest"), None)
-    if file_bundle is not None:
+    if file_bundle is not None and file_crest:
         crest, crest_origin = _dump(file_bundle.crest, full=True), "file"
     else:
         crest, crest_origin = (crest_row.data if crest_row else DEFAULT_CREST), "app"
@@ -107,15 +155,50 @@ def merge(
         placed += [Placed(kind, a.id, "app", a.data) for a in mine if a.id not in taken]
         placed += [Placed(kind, it.id, "builtin", _dump(it)) for it in built]
 
-    payload: dict[str, Any] = {"crest": crest}
-    for kind in ITEM_KINDS:
-        payload[FOLDERS[kind]] = [p.data for p in placed if p.kind == kind]
-    bundle, raw = validate_payload(payload, require_swell=require_swell)
+    aside: dict[Key, list[ConfigIssue]] = {}
+    while True:
+        active = [p for p in placed if (p.kind, p.id) not in aside]
+        known = {k: {p.id for p in active if p.kind == k} for k in ITEM_KINDS}
+        notes: list[ConfigIssue] = []
+        payload: dict[str, Any] = {"crest": crest}
+        for kind in ITEM_KINDS:
+            rows: list[dict[str, Any]] = []
+            for p in active:
+                if p.kind != kind:
+                    continue
+                if p.origin == "app" and (p.kind, p.id) != strict:
+                    data, found = _drop_gone_refs(p, known)
+                    notes += found
+                    rows.append(data)
+                else:
+                    rows.append(p.data)
+            payload[FOLDERS[kind]] = rows
+        bundle, raw = validate_payload(payload, require_swell=require_swell)
+        issues = [_locate(i, active) for i in raw] + notes
+        failing = {
+            (i.where.partition(":")[0], i.where.partition(":")[2])
+            for i in issues
+            if i.severity is Severity.ERROR
+        }
+        fresh = {
+            (p.kind, p.id)
+            for p in active
+            if p.origin == "app" and (p.kind, p.id) != strict and (p.kind, p.id) in failing
+        }
+        if not fresh:
+            break
+        for key in fresh:
+            aside[key] = [
+                i
+                for i in issues
+                if i.where == f"{key[0]}:{key[1]}" and (i.severity is Severity.ERROR or i in notes)
+            ]
     return Effective(
         bundle=bundle,
         items=placed,
         crest_origin=crest_origin,
-        issues=[_locate(i, placed) for i in raw],
+        issues=issues,
+        set_aside=aside,
     )
 
 
@@ -124,6 +207,7 @@ _PLURAL = {v: k for k, v in FOLDERS.items()}
 
 
 def _locate(issue: ConfigIssue, placed: list[Placed]) -> ConfigIssue:
+    """`placed` is the list that went into the payload, so a pointer's index lines up."""
     """`/swells/2/breaks/0/id` -> where `swell:<id>`, message `/breaks/0/id: ...`."""
     m = _POINTER.match(issue.where)
     if issue.where.startswith("/crest"):

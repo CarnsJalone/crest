@@ -15,7 +15,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from crest.config import model as cfg
-from crest.config.validator import ConfigBundle, LoadedConfig
+from crest.config.validator import ConfigBundle, LoadedConfig, joined
 from crest.models.base import utcnow
 from crest.models.break_ import Break
 from crest.models.break_principle import BreakPrinciple
@@ -125,7 +125,7 @@ def sync_config(
     now: datetime | None = None,
 ) -> SyncResult:
     now = now or utcnow()
-    bundle = loaded.bundle
+    bundle = joined(loaded.bundle)  # links are stored on the owning side, joiners included
 
     version = session.scalar(select(ConfigVersion).where(ConfigVersion.sha256 == loaded.sha256))
     created = version is None

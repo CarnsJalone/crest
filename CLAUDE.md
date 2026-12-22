@@ -46,7 +46,13 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   **Shape** (`/shape`, `services/shape.py`) makes items in the app: they live in `config_item`, are merged
   with the files at startup (the file wins on an id clash; the app copy is dropped), validated together,
   and synced as a new config version on every write. File items are read-only in the API and UI; the
-  app never writes the config dir (export is a download). Spec: `.rnd/06`.
+  app never writes the config dir (export is a download; `scope=app` exports only app items). Spec: `.rnd/06`, `.rnd/11`.
+  **Files and the app side by side** (`.rnd/11`): ownership is per item. Links can be written from either
+  end (`Break.swells`, `Principle.breaks`; `validator.joined()` folds them, sync stores the joined links),
+  so an app break can join a locked file swell. Files stand alone (they never reference app items);
+  app items fit around the files (`effective.merge`): refs to gone ids are left out and an invalid app
+  item is set aside, never stopping startup; only the item being saved is strict. `crest.yaml` is optional
+  in a config dir; without it the settings are the app's (`items.crest.origin` decides the lock, not `mode`).
 - SQLite + SQLAlchemy 2 + Alembic (one `baseline` revision: history was flattened pre-launch on
   2026-12-22; a DB stamped by an older revision is refused, move it aside). Migrations run at startup, with foreign keys off
   (`migrations/env.py`; batch mode drops tables, which would otherwise cascade-delete child rows). One instance only.
