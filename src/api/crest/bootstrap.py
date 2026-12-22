@@ -1,7 +1,7 @@
 """Startup sequence shared by the web app and the CLI: migrate -> validate config -> sync."""
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -19,6 +19,7 @@ from crest.config.validator import (
     ItemSet,
     LoadedConfig,
     Severity,
+    joined,
     validate_dir,
 )
 from crest.db import session_scope
@@ -45,6 +46,7 @@ class ShapeContext:
     builtin: ItemSet
     writes_enabled: bool
     file_crest: bool = True  # the loaded directory held a crest.yaml (else settings are the app's)
+    file_paths: dict[tuple[str, str], str] = field(default_factory=dict)  # (kind, id) -> file
 
     @property
     def crest_origin(self) -> Literal["file", "app"]:
@@ -115,6 +117,24 @@ def _adopt(
         if files_own_crest or row.id in file_ids.get(row.kind, set()):
             log.info("adopted app item %s/%s from the config files or built-ins", row.kind, row.id)
             session.delete(row)
+    # A link made in the app that a file now holds is redundant: the file has it, so the row goes.
+    if file_bundle is not None:
+        held = {
+            *(
+                (f"swell:{s.id}", f"break:{r.id}")
+                for s in joined(file_bundle).swells
+                for r in s.breaks
+            ),
+            *(
+                (f"break:{b.id}", f"principle:{r.id}")
+                for b in joined(file_bundle).breaks
+                for r in b.principles
+            ),
+        }
+        for row in session.scalars(select(ConfigItem).where(ConfigItem.kind == "link")).all():
+            if (row.data.get("from"), row.data.get("to")) in held:
+                log.info("adopted app link %s from the config files", row.id)
+                session.delete(row)
     session.flush()
 
 
@@ -127,10 +147,12 @@ def boot(settings: Settings, engine: Engine, factory: sessionmaker[Session]) -> 
     loaded: LoadedConfig | None = None
     warnings: list[ConfigIssue] = []
     file_crest = False
+    file_paths: dict[tuple[str, str], str] = {}
     if path is not None:
         # A directory may be only part of the config; the merged config is checked below.
         loaded = validate_dir(path, builtin, require_crest=False, require_swell=False)
         file_bundle, warnings, file_crest = loaded.bundle, loaded.warnings, loaded.has_crest
+        file_paths = loaded.paths
     with session_scope(factory) as session:
         _adopt(session, file_bundle, builtin, file_crest)
         app = _app_items(session)
@@ -168,5 +190,6 @@ def boot(settings: Settings, engine: Engine, factory: sessionmaker[Session]) -> 
         builtin=builtin,
         writes_enabled=settings.editor_writes,
         file_crest=file_crest,
+        file_paths=file_paths,
     )
     return BootResult(config_dir=path, sync=result, shape=shape)

@@ -114,4 +114,26 @@ describe('ShapeStore', () => {
     await store.move('break', 'b2', -1); // already first among yours: no request
     http.expectNone('/api/v1/shape/break/order');
   });
+
+  it('joins and unjoins two items through the links endpoint, then re-reads the config', async () => {
+    const { store, http } = await setup();
+    const joining = store.link('swell:s1', 'break:b2');
+    await tick();
+    const post = http.expectOne('/api/v1/shape/links');
+    expect(post.request.method).toBe('POST');
+    expect(post.request.body).toEqual({ from: 'swell:s1', to: 'break:b2' });
+    post.flush(item('swell', 's1', 'file'), { status: 201, statusText: 'Created' });
+    expect(await joining).toBe(true);
+    await settle();
+    http.expectOne('/api/v1/shape').flush(OVERVIEW);
+
+    const leaving = store.unlink('swell:s1', 'break:b2');
+    await tick();
+    const del = http.expectOne((r) => r.method === 'DELETE' && r.url === '/api/v1/shape/links');
+    expect(del.request.params.get('from')).toBe('swell:s1');
+    expect(del.request.params.get('to')).toBe('break:b2');
+    del.flush({ detail: 'x', code: 'read_only' }, { status: 409, statusText: 'Conflict' });
+    expect(await leaving).toBe(false);
+    expect(store.error()?.is('read_only')).toBe(true);
+  });
 });

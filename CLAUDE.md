@@ -53,6 +53,8 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   app items fit around the files (`effective.merge`): refs to gone ids are left out and an invalid app
   item is set aside, never stopping startup; only the item being saved is strict. `crest.yaml` is optional
   in a config dir; without it the settings are the app's (`items.crest.origin` decides the lock, not `mode`).
+  One "Add a break/principle" sheet (`.rnd/12`) picks an existing item or makes one; a link between two locked
+  items is a `config_item` row of kind `link` (`ShapeService.link`), and export folds it into an owner file.
 - SQLite + SQLAlchemy 2 + Alembic (one `baseline` revision: history was flattened pre-launch on
   2026-12-22; a DB stamped by an older revision is refused, move it aside). Migrations run at startup, with foreign keys off
   (`migrations/env.py`; batch mode drops tables, which would otherwise cascade-delete child rows). One instance only.

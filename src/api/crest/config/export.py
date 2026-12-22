@@ -27,11 +27,14 @@ def export_files(
     *,
     with_crest: bool = True,
     offsets: dict[str, int] | None = None,
+    paths: dict[tuple[str, str], str] | None = None,
 ) -> dict[str, str]:
     """{relative path: yaml text}. `offsets` (items per kind already in the files) continue the
     file numbers, so a partial export sorts after what is there; `with_crest=False` omits
-    `crest.yaml` (the files own the settings)."""
+    `crest.yaml` (the files own the settings). `paths` keeps an item under a given path (a file it
+    replaces) instead of numbering it."""
     offsets = offsets or {}
+    paths = paths or {}
     files: dict[str, str] = {}
     if with_crest:
         files["crest.yaml"] = to_yaml("crest", bundle.crest.model_dump(mode="json"), schema_base)
@@ -40,7 +43,12 @@ def export_files(
         ("break", bundle.breaks),
         ("principle", bundle.principles),
     ):
-        for rank, item in enumerate(items, start=offsets.get(kind, 0)):
+        rank = offsets.get(kind, 0)
+        for item in items:
             data = item.model_dump(mode="json", exclude_defaults=True)
+            if (kind, item.id) in paths:
+                files[paths[(kind, item.id)]] = to_yaml(kind, data, schema_base)
+                continue
             files[filename(kind, item.id, rank)] = to_yaml(kind, data, schema_base)
+            rank += 1
     return files

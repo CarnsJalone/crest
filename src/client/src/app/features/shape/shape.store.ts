@@ -81,6 +81,15 @@ export class ShapeStore {
     return this.write(() => firstValueFrom(this.api.shapeDelete(kind, id)));
   }
 
+  /** Join two items (`kind:id` each); the server writes the link where it fits. */
+  link(from: string, to: string) {
+    return this.write(() => firstValueFrom(this.api.shapeLink(from, to)));
+  }
+
+  unlink(from: string, to: string) {
+    return this.write(() => firstValueFrom(this.api.shapeUnlink(from, to)));
+  }
+
   async move(kind: ShapeKind, id: string, by: -1 | 1): Promise<void> {
     const mine = this.items(kind)
       .filter((i) => i.origin === 'app')

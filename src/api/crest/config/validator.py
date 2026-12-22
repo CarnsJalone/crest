@@ -37,9 +37,15 @@ class ConfigBundle(BaseModel):
     swells: list[Swell]
     breaks: list[Break]
     principles: list[Principle]
+    # Links made in the app between two locked items, as `("swell:<id>", "break:<id>")` or
+    # `("break:<id>", "principle:<id>")`, in creation order. They only add to the effective links.
+    links: list[tuple[str, str]] = []
 
     def canonical_sha256(self) -> str:
-        blob = json.dumps(self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+        dump = self.model_dump(mode="json")
+        if not self.links:  # keeps the hash of a config without app links as it was
+            dump.pop("links")
+        blob = json.dumps(dump, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(blob.encode()).hexdigest()
 
 
@@ -90,21 +96,36 @@ def joined(bundle: ConfigBundle) -> ConfigBundle:
         for r in p.breaks:
             by_break.setdefault(r.id, []).append(p.id)
 
-    def fold(own: list[Ref], extra: list[str]) -> list[Ref]:
-        ids = list(dict.fromkeys([*(r.id for r in own), *extra]))
+    app_breaks: dict[str, list[str]] = {}
+    app_principles: dict[str, list[str]] = {}
+    for src, dst in bundle.links:  # made in the app: after the joiners, in creation order
+        (kind, _, owner), (_, _, target) = src.partition(":"), dst.partition(":")
+        (app_breaks if kind == "swell" else app_principles).setdefault(owner, []).append(target)
+
+    def fold(own: list[Ref], extra: list[str], app: list[str]) -> list[Ref]:
+        ids = list(dict.fromkeys([*(r.id for r in own), *extra, *app]))
         return [Ref(id=i) for i in ids]
 
     return ConfigBundle(
         crest=bundle.crest,
         swells=[
-            s.model_copy(update={"breaks": fold(s.breaks, by_swell.get(s.id, []))})
+            s.model_copy(
+                update={"breaks": fold(s.breaks, by_swell.get(s.id, []), app_breaks.get(s.id, []))}
+            )
             for s in bundle.swells
         ],
         breaks=[
-            b.model_copy(update={"principles": fold(b.principles, by_break.get(b.id, []))})
+            b.model_copy(
+                update={
+                    "principles": fold(
+                        b.principles, by_break.get(b.id, []), app_principles.get(b.id, [])
+                    )
+                }
+            )
             for b in bundle.breaks
         ],
         principles=bundle.principles,
+        links=bundle.links,
     )
 
 
@@ -114,6 +135,7 @@ class LoadedConfig:
     sha256: str
     warnings: list[ConfigIssue] = field(default_factory=list)
     has_crest: bool = True  # False when the directory held no crest.yaml (a placeholder stands in)
+    paths: dict[tuple[str, str], str] = field(default_factory=dict)  # (kind, id) -> file path
 
 
 class ConfigValidationError(Exception):
@@ -312,7 +334,16 @@ def validate_dir(
                 msg = f"filename says {stem!r} but the id is {item.id!r}"
                 warnings.append(ConfigIssue(locate(kind, i), msg, Severity.WARNING))
     has_crest = any(d.kind == "crest" for d in docs)
-    return LoadedConfig(bundle, bundle.canonical_sha256(), warnings, has_crest)
+    where = {
+        (kind, item.id): locate(kind, i)
+        for kind, items in (
+            ("swell", bundle.swells),
+            ("break", bundle.breaks),
+            ("principle", bundle.principles),
+        )
+        for i, item in enumerate(items)
+    }
+    return LoadedConfig(bundle, bundle.canonical_sha256(), warnings, has_crest, where)
 
 
 def validate_payload(

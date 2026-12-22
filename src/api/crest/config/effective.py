@@ -12,6 +12,7 @@ with the item), and an app item that is still invalid is set aside (not synced, 
 needing a fix). Only errors in the files and built-ins stop the app.
 """
 
+import hashlib
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -23,12 +24,23 @@ from crest.config.validator import (
     ConfigIssue,
     ItemSet,
     Severity,
+    joined,
     validate_payload,
 )
 
 Origin = Literal["builtin", "file", "app"]
 Mode = Literal["files", "app"]
 ITEM_KINDS = ("swell", "break", "principle")
+LINK_KIND = "link"  # `config_item` rows holding a link made in the app between two locked items
+# (owner kind, target kind) pairs a link may join, and the field of the owner that lists the target
+LINK_PAIRS = {("swell", "break"): "breaks", ("break", "principle"): "principles"}
+
+
+def link_id(owner: str, target: str) -> str:
+    """The id of an app link: stable for the pair, short enough for a slug column.
+    `owner` and `target` are `kind:id`."""
+    return "lnk-" + hashlib.sha256(f"{owner}>{target}".encode()).hexdigest()[:16]
+
 
 # What an app-mode install starts with, until the user edits it in Shape.
 DEFAULT_CREST: dict[str, Any] = {
@@ -193,6 +205,10 @@ def merge(
                 for i in issues
                 if i.where == f"{key[0]}:{key[1]}" and (i.severity is Severity.ERROR or i in notes)
             ]
+    if bundle is not None:
+        links, notes = _app_links(app, bundle)
+        issues += notes
+        bundle = bundle.model_copy(update={"links": links})
     return Effective(
         bundle=bundle,
         items=placed,
@@ -200,6 +216,38 @@ def merge(
         issues=issues,
         set_aside=aside,
     )
+
+
+def _app_links(
+    app: list[AppItem], bundle: ConfigBundle
+) -> tuple[list[tuple[str, str]], list[ConfigIssue]]:
+    """The links made in the app that still add something, in creation order, plus a note for each
+    one left out: an end is gone or set aside, or an item already holds the link."""
+    have = {
+        *(f"swell:{s.id}" for s in bundle.swells),
+        *(f"break:{b.id}" for b in bundle.breaks),
+        *(f"principle:{p.id}" for p in bundle.principles),
+    }
+    full = joined(bundle)
+    held = {(f"swell:{s.id}", f"break:{r.id}") for s in full.swells for r in s.breaks} | {
+        (f"break:{b.id}", f"principle:{r.id}") for b in full.breaks for r in b.principles
+    }
+    out: list[tuple[str, str]] = []
+    notes: list[ConfigIssue] = []
+    rows = sorted((a for a in app if a.kind == LINK_KIND), key=lambda a: (a.position, a.id))
+    for row in rows:
+        pair = (str(row.data.get("from", "")), str(row.data.get("to", "")))
+        where = f"{LINK_KIND}:{row.id}"
+        if not all(end in have for end in pair):
+            gone = next(end for end in pair if end not in have)
+            msg = f"{gone} is gone, so this link is left out"
+            notes.append(ConfigIssue(where, msg, Severity.WARNING))
+        elif pair in held or pair in out:
+            msg = f"{pair[0]} already lists {pair[1]}, so this link adds nothing"
+            notes.append(ConfigIssue(where, msg, Severity.WARNING))
+        else:
+            out.append(pair)
+    return out, notes
 
 
 _POINTER = re.compile(r"^/(swells|breaks|principles)/(\d+)(/.*)?$")

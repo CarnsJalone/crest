@@ -21,6 +21,7 @@ import { IconComponent } from '../../shared/ui/icon/icon.component';
 import { LockBadgeComponent } from '../../shared/ui/lock-badge/lock-badge.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
 import { SheetComponent } from '../../shared/ui/sheet/sheet.component';
+import { AddLinkSheetComponent } from './add-link/add-link-sheet.component';
 import { splitStep } from './directions';
 import { isReadOnly, lockText } from './origin';
 import { ShapeStore } from './shape.store';
@@ -68,6 +69,7 @@ const SCOPES = [
 @Component({
   selector: 'crest-shape-page',
   imports: [
+    AddLinkSheetComponent,
     AlertComponent,
     ButtonComponent,
     ChoiceListComponent,
@@ -206,9 +208,15 @@ const SCOPES = [
             }
           </ul>
           @if (o.writable) {
-            <a crest-button variant="secondary" icon="plus" [routerLink]="[s.kind, 'new']">{{
-              s.add
-            }}</a>
+            @if (s.kind === 'swell') {
+              <a crest-button variant="secondary" icon="plus" [routerLink]="[s.kind, 'new']">{{
+                s.add
+              }}</a>
+            } @else {
+              <button crest-button variant="secondary" icon="plus" (click)="openAdd(s.kind)">
+                {{ s.add }}
+              </button>
+            }
           }
         </section>
       }
@@ -216,6 +224,9 @@ const SCOPES = [
     @if (overview.error()) {
       <crest-alert message="We couldn't load your config. Try again in a moment." />
     }
+
+    <crest-add-link-sheet #addBreak target="break" mode="browse" />
+    <crest-add-link-sheet #addPrinciple target="principle" mode="browse" />
 
     <crest-sheet
       #sheet
@@ -276,6 +287,8 @@ export class ShapePage {
   readonly saved = input<string | undefined>();
 
   protected readonly sheet = viewChild.required<SheetComponent>('sheet');
+  private readonly addBreak = viewChild.required<AddLinkSheetComponent>('addBreak');
+  private readonly addPrinciple = viewChild.required<AddLinkSheetComponent>('addPrinciple');
   protected readonly wanted = signal(false);
   protected readonly scopes = SCOPES;
   protected readonly scope = signal<'all' | 'app'>('all');
@@ -283,6 +296,11 @@ export class ShapePage {
     params: () => (this.wanted() ? this.scope() : undefined),
     stream: ({ params }) => this.api.shapeExport(params),
   });
+
+  /** "Add a break" / "Add a principle": pick one you have, or make a new one. */
+  protected openAdd(kind: ShapeKind): void {
+    (kind === 'break' ? this.addBreak() : this.addPrinciple()).open();
+  }
 
   protected openExport(): void {
     this.scope.set('all');

@@ -15,6 +15,7 @@ import { of, switchMap, timer } from 'rxjs';
 import { isReadOnly, lockText } from './origin';
 import { ShapeApi } from './shape-api';
 import type { ShapeIssue, ShapeKind } from '../../core/api/models';
+import { IconComponent } from '../../shared/ui/icon/icon.component';
 import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
 import { PAGE } from '../../shared/page';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
@@ -37,7 +38,6 @@ import {
   crestToData,
   emptyDraft,
   fromData,
-  JOIN_PARAM,
   isKind,
   linkParts,
   prefilled,
@@ -46,6 +46,7 @@ import {
   type CrestDraft,
   type Draft,
 } from './item-form';
+import { AddLinkSheetComponent } from './add-link/add-link-sheet.component';
 import { ShapeStore } from './shape.store';
 
 const TITLES: Record<ShapeKind | 'crest', [string, string]> = {
@@ -55,11 +56,11 @@ const TITLES: Record<ShapeKind | 'crest', [string, string]> = {
   crest: ['Settings', 'Settings'],
 };
 const REF_LABELS = {
-  swell: { label: 'Breaks that help with this swell', target: 'break', add: 'Add a break…' },
+  swell: { label: 'Breaks that help with this swell', target: 'break', add: 'Add a break' },
   break: {
     label: 'Principles to show with this break',
     target: 'principle',
-    add: 'Add a principle…',
+    add: 'Add a principle',
   },
 } as const;
 /** The picker for the other end of a link: a break names swells, a principle names breaks. */
@@ -88,12 +89,14 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
 @Component({
   selector: 'crest-item-form-page',
   imports: [
+    AddLinkSheetComponent,
     AlertComponent,
     BackLinkComponent,
     ButtonComponent,
     ChoiceListComponent,
     CodeBlockComponent,
     FixBadgeComponent,
+    IconComponent,
     IconPickerComponent,
     LockBadgeComponent,
     OrderedPickerComponent,
@@ -159,19 +162,24 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
                 @if (l.added && readonly()) {
                   <span class="text-sm text-muted">added by you</span>
                 }
+                @if (l.removable && readonly() && store.writable()) {
+                  <button
+                    type="button"
+                    class="tap flex items-center justify-center rounded-xl text-muted"
+                    [disabled]="store.busy()"
+                    (click)="removeLink(l.link)"
+                  >
+                    <crest-icon name="x" label="Remove {{ l.name }} from {{ title() }}" />
+                  </button>
+                }
               </li>
             }
           </ul>
           @if (readonly() && add(); as a) {
             @if (store.writable()) {
-              <a
-                crest-button
-                variant="secondary"
-                icon="plus"
-                [routerLink]="['/settings/shape', a.kind, 'new']"
-                [queryParams]="addQuery()"
-                >{{ a.text }}</a
-              >
+              <button crest-button variant="secondary" icon="plus" (click)="openAdd()">
+                {{ a.text }}
+              </button>
             }
           }
         </section>
@@ -355,8 +363,18 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
                 [addLabel]="r.add"
                 [options]="options()"
                 [value]="draft().refs"
+                [addable]="false"
                 (valueChange)="patch({ refs: $event })"
               />
+              <button
+                type="button"
+                crest-button
+                variant="secondary"
+                icon="plus"
+                (click)="openAdd()"
+              >
+                {{ r.add }}
+              </button>
               @for (m of messages('/' + refKey()); track m) {
                 <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
               }
@@ -406,6 +424,17 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
       }
     } @else if (store.overview.value()) {
       <crest-alert message="We couldn't find that." />
+    }
+
+    @if (addTarget(); as target) {
+      <crest-add-link-sheet
+        #addLink
+        [target]="target"
+        [owner]="owner()"
+        [mode]="readonly() ? 'link' : 'draft'"
+        [have]="readonly() ? null : draft().refs"
+        (picked)="added($event)"
+      />
     }
 
     <crest-sheet #confirm heading="Save to this app?">
@@ -462,6 +491,9 @@ export class ItemFormPage {
   protected readonly confirm = viewChild.required<SheetComponent>('confirm');
   protected readonly del = viewChild.required<SheetComponent>('del');
   protected readonly inUse = viewChild.required<SheetComponent>('inUse');
+  private readonly addSheet = viewChild<AddLinkSheetComponent>('addLink');
+  /** A write held back until the once-per-visit "Save to this app?" is answered. */
+  private pending: (() => Promise<void>) | null = null;
 
   protected readonly which = computed<ShapeKind | 'crest'>(() => {
     const k = this.kind();
@@ -534,18 +566,35 @@ export class ItemFormPage {
     if (!found || this.setAside() || this.isNew()) return [];
     const joined = new Set(found.joined ?? []);
     const all = this.readonly() ? (found.links ?? []) : (found.joined ?? []);
+    const removable = new Set(found.removable ?? []);
     return all.map((link) => {
       const { kind, id } = linkParts(link);
-      return { link, kind, id, name: this.store.nameOf(kind, id), added: joined.has(link) };
+      return {
+        link,
+        kind,
+        id,
+        name: this.store.nameOf(kind, id),
+        added: joined.has(link),
+        removable: removable.has(link),
+      };
     });
   });
   protected readonly add = computed(() => {
     const k = this.which();
     return !this.isNew() && (k === 'swell' || k === 'break') ? ADD_HERE[k] : null;
   });
-  protected readonly addQuery = computed(() => {
+  /** What the add sheet adds: a swell's breaks, a break's principles. */
+  protected readonly addTarget = computed(() => {
     const k = this.which();
-    return k === 'swell' || k === 'break' ? { [JOIN_PARAM[ADD_HERE[k].kind]!]: this.id() } : {};
+    return (k === 'swell' || k === 'break') && this.store.overview.value() && !this.missing()
+      ? REF_LABELS[k].target
+      : null;
+  });
+  /** The saved swell or break the sheet adds to (none while the form is still new). */
+  protected readonly owner = computed(() => {
+    const k = this.which();
+    const id = this.id();
+    return (k === 'swell' || k === 'break') && id !== undefined ? { kind: k, id } : null;
   });
   protected readonly linkHeading = computed(() =>
     this.which() === 'swell' ? 'Breaks on this swell' : 'Principles on this break',
@@ -624,14 +673,39 @@ export class ItemFormPage {
   }
 
   protected onSave(): void {
-    if (this.store.mode() === 'files' && this.store.needsConfirm()) this.confirm().open();
-    else void this.save();
+    this.guarded(() => this.save());
   }
 
   protected confirmSave(): void {
     this.store.confirm();
     this.confirm().close();
-    void this.save();
+    const run = this.pending;
+    this.pending = null;
+    if (run) void run();
+  }
+
+  private guarded(run: () => Promise<void>): void {
+    if (this.store.mode() === 'files' && this.store.needsConfirm()) {
+      this.pending = run;
+      this.confirm().open();
+    } else void run();
+  }
+
+  protected openAdd(): void {
+    this.addSheet()?.open();
+  }
+
+  /** A pick from the sheet. A locked page is already joined and refreshed; a form adds it to its
+   * unsaved list and saves with the rest. */
+  protected added(id: string): void {
+    if (this.readonly() || this.draft().refs.includes(id)) return;
+    this.patch({ refs: [...this.draft().refs, id] });
+  }
+
+  protected removeLink(link: string): void {
+    const owner = this.owner();
+    if (owner)
+      this.guarded(async () => void (await this.store.unlink(`${owner.kind}:${owner.id}`, link)));
   }
 
   private async save(): Promise<void> {

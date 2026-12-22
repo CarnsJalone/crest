@@ -43,8 +43,21 @@ const overview = (over: { swells?: object[]; issues?: object[]; writable?: boole
   },
 });
 
-async function setup(kind: string, id: string | undefined, ov = overview(), query: object = {}) {
+async function setup(
+  kind: string,
+  id: string | undefined,
+  ov = overview(),
+  query: object = {},
+  confirmed = false,
+) {
   sessionStorage.clear();
+  if (confirmed) sessionStorage.setItem('crest-shape-confirmed', '1');
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  }; // jsdom has no modal dialogs
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
   TestBed.configureTestingModule({
     providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), ShapeStore],
   });
@@ -69,11 +82,15 @@ describe('Shape item form: links from either end', () => {
     expect(text(el)).toContain('Breaks on this swell');
     expect(text(el)).toContain('Name of porch');
     expect(text(el)).toContain('added by you');
-    const add = Array.from(el.querySelectorAll('a')).find((a) =>
-      a.textContent?.includes('Add a break to this swell'),
+    const add = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Add a break to this swell'),
     );
     expect(add).toBeTruthy();
-    expect(add!.getAttribute('href')).toBe('/settings/shape/break/new?swell=bored');
+    add!.click();
+    const sheet = el.querySelector('crest-add-link-sheet dialog') as HTMLDialogElement;
+    expect(sheet.hasAttribute('open')).toBe(true);
+    expect(text(sheet)).toContain('Pick one you have');
+    expect(text(sheet)).toContain('Your config files stay as they are');
   });
 
   it('offers no add button when saving is off', async () => {
@@ -84,10 +101,92 @@ describe('Shape item form: links from either end', () => {
 
   it('on a locked break offers to add a principle', async () => {
     const { el } = await setup('break', 'walk');
-    const add = Array.from(el.querySelectorAll('a')).find((a) =>
-      a.textContent?.includes('Add a principle to this break'),
+    const add = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Add a principle to this break'),
     );
-    expect(add!.getAttribute('href')).toBe('/settings/shape/principle/new?break=walk');
+    expect(add).toBeTruthy();
+    add!.click();
+    expect(text(el.querySelector('crest-add-link-sheet dialog')!)).toContain('Add a principle');
+  });
+
+  it('on a locked swell only links the app can remove get a Remove button', async () => {
+    const swells = [
+      item(
+        'swell',
+        'bored',
+        'file',
+        {
+          links: ['break:walk', 'break:porch'],
+          joined: ['break:porch'],
+          removable: ['break:porch'],
+        },
+        { breaks: [{ id: 'walk' }] },
+      ),
+    ];
+    const { http, el } = await setup('swell', 'bored', overview({ swells }), {}, true);
+    const remove = (name: string) =>
+      el.querySelector(`[aria-label="Remove ${name} from Name of bored"]`);
+    expect(remove('Name of walk')).toBeNull(); // written in a file
+    const porch = remove('Name of porch')!;
+    expect(porch).toBeTruthy();
+    (porch.closest('button') as HTMLButtonElement).click();
+    await settle();
+    const req = http.expectOne((r) => r.method === 'DELETE' && r.url === '/api/v1/shape/links');
+    expect(req.request.params.get('from')).toBe('swell:bored');
+    expect(req.request.params.get('to')).toBe('break:porch');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('asks "Save to this app?" once before a Remove in files mode', async () => {
+    const swells = [
+      item('swell', 'bored', 'file', { links: ['break:porch'], removable: ['break:porch'] }),
+    ];
+    const { http, el } = await setup('swell', 'bored', overview({ swells }));
+    (
+      el
+        .querySelector('[aria-label="Remove Name of porch from Name of bored"]')!
+        .closest('button') as HTMLButtonElement
+    ).click();
+    await settle();
+    http.expectNone((r) => r.method === 'DELETE');
+    const yes = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Save it'),
+    )!;
+    yes.click();
+    await settle();
+    http
+      .expectOne((r) => r.method === 'DELETE' && r.url === '/api/v1/shape/links')
+      .flush(null, {
+        status: 204,
+        statusText: 'No Content',
+      });
+  });
+
+  it('on a swell you made, "Add a break" opens the sheet and a pick is added to the unsaved list', async () => {
+    const { f, http, el } = await setup('swell', 'mine');
+    expect(el.querySelector('select')).toBeNull(); // the add row is a button now
+    const open = Array.from(el.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Add a break',
+    );
+    expect(open).toBeTruthy();
+    open!.click();
+    const sheet = el.querySelector('crest-add-link-sheet dialog') as HTMLDialogElement;
+    expect(sheet.hasAttribute('open')).toBe(true);
+    const walk = Array.from(sheet.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Name of walk'),
+    ) as HTMLButtonElement;
+    expect(walk.disabled).toBe(true); // already on the swell
+    expect(walk.textContent).toContain('Already here');
+    const porch = Array.from(sheet.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Name of porch'),
+    ) as HTMLButtonElement;
+    porch.click();
+    f.detectChanges();
+    await settle();
+    http.expectNone((r) => r.method !== 'GET'); // nothing is saved until Save
+    expect(Array.from(el.querySelectorAll('ol li')).map((li) => li.textContent)).toEqual(
+      expect.arrayContaining([expect.stringContaining('Name of porch')]),
+    );
   });
 
   it('on a swell you made lists only the breaks that joined it, under "Also here"', async () => {

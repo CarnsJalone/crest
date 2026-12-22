@@ -106,4 +106,24 @@ describe('Shape page', () => {
     const { el } = await setup('app');
     expect(el.querySelectorAll('input[type=radio]').length).toBe(0);
   });
+
+  it('opens the add sheet for breaks and principles, and keeps a plain link for swells', async () => {
+    const { el } = await setup();
+    const links = Array.from(el.querySelectorAll('a')).map((a) => a.textContent?.trim());
+    expect(links).toContain('Add a swell');
+    expect(links).not.toContain('Add a break');
+    const add = Array.from(el.querySelectorAll('section button')).find(
+      (b) => b.textContent?.trim() === 'Add a break',
+    ) as HTMLButtonElement;
+    add.click();
+    const sheet = el.querySelector('crest-add-link-sheet dialog') as HTMLDialogElement;
+    expect(sheet.hasAttribute('open')).toBe(true);
+    expect(text(sheet)).toContain('Pick one you have');
+    expect(text(sheet)).toContain('Make a new one');
+    expect(
+      Array.from(el.querySelectorAll('section button')).some(
+        (b) => b.textContent?.trim() === 'Add a principle',
+      ),
+    ).toBe(true);
+  });
 });

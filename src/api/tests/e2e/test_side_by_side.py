@@ -83,31 +83,31 @@ def test_add_a_break_to_a_locked_swell(browser: Any, files_url: str, shots: Path
     expect(page.get_by_text("Deep breath").first).to_be_visible()  # its effective breaks
     _check(page, shots, "side-by-side", "1-locked-swell")
 
-    # The locked swell offers a way in: the new break joins it, the swell file is untouched.
-    page.get_by_text("Add a break to this swell").click()
-    expect(page.get_by_role("heading", name="New break")).to_be_visible()
-    expect(page.get_by_text("Swells it helps with")).to_be_visible()
-    expect(page.get_by_text("Tides").first).to_be_visible()  # pre-filled from ?swell=tides
-    _fill(page, "Name", "Skip stones")
-    page.get_by_role("button", name="Save").click()
-    page.get_by_role("button", name="Save it").click()
-    expect(page.get_by_role("status")).to_contain_text("Saved Skip stones")
+    # The locked swell offers a way in: the sheet's "Make a new one" joins the new break to it,
+    # and the swell file is untouched. (.rnd/12: this used to open the full new-break form.)
+    page.get_by_role("button", name="Add a break to this swell").click()
+    sheet = page.get_by_role("dialog")
+    expect(sheet.get_by_role("heading", name="Add a break")).to_be_visible()
+    sheet.get_by_role("button", name="Make a new one").click()
+    _fill(sheet, "Name", "Skip stones")
+    sheet.get_by_role("button", name="Save", exact=True).click()
+    sheet.get_by_role("button", name="Save it").click()
+    expect(sheet).to_be_hidden()
 
     # The locked swell now lists it, marked as added from the app.
-    page.goto(files_url + "/settings/shape/swell/tides")
     expect(page.get_by_text("Skip stones").first).to_be_visible()
     expect(page.get_by_text("added by you")).to_be_visible()
     expect(page.get_by_role("button", name="Save")).to_have_count(0)
     _check(page, shots, "side-by-side", "2-joined")
 
     tides = _item(_overview(ctx, files_url), "swell", "tides")
-    assert [l for l in tides["links"]] == ["break:deep-breath", "break:skip-stones"]
+    assert tides["links"] == ["break:deep-breath", "break:skip-stones"]
     assert tides["joined"] == ["break:skip-stones"]
 
     # And it is live: a wave on that swell offers it.
     sid = ctx.request.post(f"{files_url}/api/v1/sessions", data={"entry": "craving"}).json()["id"]
     ctx.request.patch(f"{files_url}/api/v1/sessions/{sid}", data={"swell_id": "tides"})
-    page.goto(f"{files_url}/s/{sid}")
+    page.goto(f"{files_url}/s/{sid}/w")
     expect(page.get_by_text("Skip stones").first).to_be_visible()
     ctx.request.post(f"{files_url}/api/v1/sessions", data={"entry": "ok_checkin"})
     ctx.close()
@@ -150,7 +150,7 @@ def test_a_missing_file_sets_an_app_swell_aside(browser: Any, tmp_path: Path) ->
     page = ctx.new_page()
     expect = sync_api.expect
     page.goto(url + "/settings/shape")
-    expect(page.get_by_text("On edge")).to_be_visible()
+    expect(page.get_by_text("On edge", exact=True)).to_be_visible()
     expect(page.get_by_text("Needs a fix").first).to_be_visible()
     page.goto(url + "/settings/shape/swell/edge")
     expect(page.get_by_text("Needs a fix").first).to_be_visible()
@@ -160,7 +160,7 @@ def test_a_missing_file_sets_an_app_swell_aside(browser: Any, tmp_path: Path) ->
     page.goto(url + "/")
     page.get_by_role("button", name="Riding a wave").click()
     expect(page.get_by_role("button", name="Tides")).to_be_visible()
-    expect(page.get_by_role("button", name="On edge")).to_have_count(0)
+    expect(page.get_by_role("button", name="On edge", exact=True)).to_have_count(0)
     ctx.close()
     next(second, None)
 
@@ -212,8 +212,7 @@ def test_export_only_what_i_made_here(browser: Any, files_url: str, shots: Path)
     dialog = page.get_by_role("dialog")
     dialog.get_by_text("Only what I made here").click()
     expect(dialog.get_by_text("next to the files already there")).to_be_visible()
-    expect(dialog.get_by_text("skip-stones.break.yaml")).to_be_visible()
-    expect(dialog.get_by_text("deep-breath")).to_have_count(0)
+    expect(dialog.get_by_text("1 file in one zip")).to_be_visible()  # the sheet counts, not lists
     _check(page, shots, "side-by-side", "3-export-app")
 
     link = dialog.get_by_role("link", name="Download crest-config.zip")

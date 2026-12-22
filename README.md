@@ -239,6 +239,14 @@ Apprise (email, chat and more). How it works, setup and settings:
 - **Modes** (`CREST_CONFIG_MODE`, default `auto`): `files` when a config directory is found,
   otherwise `app`, where everything (name, greetings and all) is made in Shape. `CREST_EDITOR_WRITES=false`
   makes a file-driven deployment strictly read-only.
+- **Add a break you already have.** "Add a break" (on the overview, on a swell page, or in a swell's
+  form) opens one sheet: pick a break from yours, your files or the built-ins, or make a new one
+  (a break's principles work the same way). Joining two locked items (a built-in break on a file
+  swell) is stored as an *app link*, a `config_item` row of kind `link` with id `lnk-<16 hex>`; with
+  an app item at either end the link is written into that item instead. App links add to the
+  effective links, can be removed in the app (links written in files can't), and export folds them
+  into the owner: `scope=all` puts them in its file, `scope=app` puts them in an app item when
+  there is one, else replaces the owner's file (it says which) or writes a built-in as an override.
 - **Bring it ashore.** The download is a zip of your whole config as YAML files (or, with
   `scope=app` / "Only what I made here", just the items made in the app, numbered to follow the
   files already there, and `crest.yaml` only if the app owns it). It comes with step-by-step
@@ -246,6 +254,7 @@ Apprise (email, chat and more). How it works, setup and settings:
   never writes the config folder itself. After you copy the files in and restart, those items come
   from your files.
 - API: `GET /api/v1/shape`, `POST|PUT|DELETE /shape/{kind}[/{id}]`, `POST /shape/{kind}/order`,
+  `POST /shape/links` (`{from, to}` as `swell:<id>` / `break:<id>`) and `DELETE /shape/links?from=&to=`,
   `POST /shape/preview`, `GET /shape/export?scope=all|app` (JSON with `directions`) and
   `/shape/export.zip?scope=all|app`.
 

@@ -25,6 +25,7 @@ import { CodeBlockComponent } from '../../shared/ui/code-block/code-block.compon
 import { IconPickerComponent } from '../../shared/ui/icon-picker/icon-picker.component';
 import { FixBadgeComponent } from '../../shared/ui/fix-badge/fix-badge.component';
 import { LockBadgeComponent } from '../../shared/ui/lock-badge/lock-badge.component';
+import { ItemChooserComponent } from '../../shared/ui/item-chooser/item-chooser.component';
 import { OrderedPickerComponent } from '../../shared/ui/ordered-picker/ordered-picker.component';
 import { SwitchComponent } from '../../shared/ui/switch/switch.component';
 import { SHAPE_ICONS } from '../shape/shape-icons';
@@ -53,6 +54,7 @@ const PRINCIPLES: Principle[] = [
     LockBadgeComponent,
     FixBadgeComponent,
     OrderedPickerComponent,
+    ItemChooserComponent,
     SwitchComponent,
     AlertComponent,
     ChoiceListComponent,
@@ -94,6 +96,12 @@ const PRINCIPLES: Principle[] = [
         addLabel="Add a break…"
         [options]="options"
         [(value)]="chosen"
+      />
+      <crest-item-chooser
+        [groups]="chooserGroups"
+        [disabled]="['walk']"
+        query=""
+        (choose)="picked.set($event)"
       />
       <crest-code-block text="id: stretch&#10;name: Stretch it out" label="Example" />
     </section>
@@ -191,6 +199,14 @@ export class GalleryComponent {
     { id: 'walk', name: 'Short walk' },
     { id: 'call', name: 'Call a friend' },
     { id: 'water', name: 'Cold water' },
+  ];
+  protected readonly picked = signal('');
+  protected readonly chooserGroups = [
+    {
+      label: 'Yours',
+      items: [{ id: 'walk', name: 'Short walk', description: 'Around the block' }],
+    },
+    { label: 'Built into crest', items: [{ id: 'water', name: 'Cold water', icon: 'waves' }] },
   ];
   protected readonly chosen = signal<readonly string[]>(['walk']);
   protected readonly intensity = signal<number | null>(null);

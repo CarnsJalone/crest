@@ -705,6 +705,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shape/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link
+         * @description Join two items (`swell:<id>` takes `break:<id>`, `break:<id>` takes `principle:<id>`). The
+         *     link is written where it can be, so a swell or break from your files stays as it is.
+         */
+        post: operations["link_api_v1_shape_links_post"];
+        /**
+         * Unlink
+         * @description Remove a link made in the app. One written in your config files is `read_only`.
+         */
+        delete: operations["unlink_api_v1_shape_links_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shape/{kind}/order": {
         parameters: {
             query?: never;
@@ -1295,6 +1320,22 @@ export interface components {
             /** Secrets */
             secrets: string[];
         };
+        /**
+         * LinkIn
+         * @description Join two items: `from` (a swell or a break) takes `to` (a break or a principle).
+         */
+        LinkIn: {
+            /**
+             * From
+             * @description `swell:<id>` or `break:<id>`
+             */
+            from: string;
+            /**
+             * To
+             * @description `break:<id>` or `principle:<id>`
+             */
+            to: string;
+        };
         /** OpenSessionOut */
         OpenSessionOut: {
             session: components["schemas"]["SessionOut"] | null;
@@ -1548,6 +1589,11 @@ export interface components {
              * @description The part of `links` added from the other end
              */
             joined?: string[];
+            /**
+             * Removable
+             * @description The part of `links` that can be removed in the app (links made here); the rest are written in your config files or built into crest
+             */
+            removable?: string[];
         };
         /** ShapeItems */
         ShapeItems: {
@@ -2940,6 +2986,69 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_api_v1_shape_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShapeItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlink_api_v1_shape_links_delete: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

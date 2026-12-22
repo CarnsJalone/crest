@@ -8,6 +8,7 @@ directory itself is never written; export is a download.
 import io
 import zipfile
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -17,10 +18,21 @@ from sqlalchemy.orm import Session
 
 from crest.bootstrap import ShapeContext
 from crest.breaks import REGISTRY
+from crest.config import model as cfg
 from crest.config.directions import Probe, build_directions, probe
-from crest.config.effective import ITEM_KINDS, AppItem, Effective, Key, Placed, merge
+from crest.config.effective import (
+    ITEM_KINDS,
+    LINK_KIND,
+    LINK_PAIRS,
+    AppItem,
+    Effective,
+    Key,
+    Placed,
+    link_id,
+    merge,
+)
 from crest.config.export import export_files, filename, to_yaml
-from crest.config.model import KINDS
+from crest.config.model import KINDS, Ref
 from crest.config.sync import sync_config
 from crest.config.validator import ConfigBundle, ConfigIssue, LoadedConfig, Severity, joined
 from crest.models.base import utcnow
@@ -46,6 +58,27 @@ REFS = (
     ("break", "swells", "swell"),
     ("principle", "breaks", "break"),
 )
+
+
+# the field of the target that names the owner (a break's `swells`, a principle's `breaks`)
+REVERSE = {("swell", "break"): "swells", ("break", "principle"): "breaks"}
+
+
+@dataclass(frozen=True)
+class _Export:
+    """What an export holds: the items, whether `crest.yaml` is in it, the file numbers it
+    continues from, files it replaces (kept under their own path) and those paths."""
+
+    bundle: ConfigBundle
+    with_crest: bool
+    offsets: dict[str, int]
+    paths: dict[Key, str]
+    replaced: list[str]
+
+
+def _key(ref: str) -> Key:
+    kind, _, item_id = ref.partition(":")
+    return kind, item_id
 
 
 class InvalidConfig(Invalid):
@@ -118,9 +151,37 @@ class ShapeService:
             )
         return out
 
+    @staticmethod
+    def _removable(
+        eff: Effective, links: dict[Key, tuple[list[str], list[str]]]
+    ) -> dict[Key, set[str]]:
+        """Per owner, the effective links the app can remove: app links, and links written in an
+        item made in the app (an app swell's `breaks`, an app break's `swells`, ...)."""
+        out: dict[Key, set[str]] = {}
+
+        def add(owner: str, target: str) -> None:
+            if target in links.get(_key(owner), ([], []))[0]:
+                out.setdefault(_key(owner), set()).add(target)
+
+        for src, dst in eff.bundle.links if eff.bundle else []:
+            add(src, dst)
+        for p in eff.items:
+            if p.origin != "app":
+                continue
+            me = f"{p.kind}:{p.id}"
+            for (owner_kind, target_kind), name in LINK_PAIRS.items():
+                if p.kind == owner_kind:
+                    for r in p.data.get(name, []):
+                        add(me, f"{target_kind}:{r['id']}")
+                if p.kind == target_kind:
+                    for r in p.data.get(REVERSE[(owner_kind, target_kind)], []):
+                        add(f"{owner_kind}:{r['id']}", me)
+        return out
+
     def overview(self) -> ShapeOverview:
         eff = self._merge(self._app())
         links = self._links(eff)
+        removable = self._removable(eff, links)
         by_kind: dict[str, list[ShapeItem]] = {k: [] for k in ITEM_KINDS}
         for p in eff.items:
             rank = len(by_kind[p.kind])
@@ -135,6 +196,7 @@ class ShapeService:
                     status="set_aside" if (p.kind, p.id) in eff.set_aside else "ok",
                     links=mine,
                     joined=added,
+                    removable=[x for x in mine if x in removable.get((p.kind, p.id), set())],
                 )
             )
         crest = (
@@ -288,9 +350,105 @@ class ShapeService:
         row = self.session.get(ConfigItem, (kind, item_id))
         assert row is not None
         before = self._aside()
+        ref = f"{kind}:{item_id}"
+        for link in self._rows():  # a link means nothing without its ends
+            if link.kind == LINK_KIND and ref in (link.data.get("from"), link.data.get("to")):
+                self.session.delete(link)
         self.session.delete(row)
         self.session.flush()
         self._save(self._app(), None, before)
+        self.session.commit()
+
+    # ---- links -----------------------------------------------------------------------------
+
+    def _ends(self, owner: str, target: str) -> tuple[Key, Key, Effective]:
+        o, t = _key(owner), _key(target)
+        if o[0] not in ITEM_KINDS or t[0] not in ITEM_KINDS or not o[1] or not t[1]:
+            raise Invalid("name each end as kind:id, for example swell:bored")
+        if (o[0], t[0]) not in LINK_PAIRS:
+            raise Invalid(
+                f"a {o[0]} cannot take a {t[0]}: join a swell to a break, or a break to a principle"
+            )
+        eff = self._merge(self._app())
+        placed = {(p.kind, p.id) for p in eff.items}
+        for kind, item_id in (o, t):
+            if (kind, item_id) not in placed:
+                raise NotFound(f"no {kind} {item_id!r}")
+            if (kind, item_id) in eff.set_aside:
+                raise Invalid(f"{kind} {item_id!r} needs a fix first, so it cannot be linked")
+        return o, t, eff
+
+    def link(self, owner: str, target: str) -> ShapeItem:
+        """Add `target` to `owner`. Written where it can be: the owner's own list when the owner is
+        made in the app, else the target's reverse list when that one is, else an app link."""
+        self._writable()
+        o, t, eff = self._ends(owner, target)
+        if target in self._links(eff).get(o, ([], []))[0]:
+            raise Conflict(f"{t[0]} {t[1]!r} is already here")
+        by = {(p.kind, p.id): p for p in eff.items}
+        po, pt = by[o], by[t]
+        before = self._aside()
+        strict: Key | None = None
+
+        def append(key: Key, name: str, item_id: str) -> None:
+            row = self.session.get(ConfigItem, key)
+            assert row is not None
+            row.data = {**row.data, name: [*row.data.get(name, []), {"id": item_id}]}
+
+        reverse_ok = not (t[0] == "principle" and pt.data.get("scope", "break") == "global")
+        if po.origin == "app":
+            append(o, LINK_PAIRS[(o[0], t[0])], t[1])
+            strict = o
+        elif pt.origin == "app" and reverse_ok:
+            append(t, REVERSE[(o[0], t[0])], o[1])
+            strict = t
+        else:
+            rows = [r for r in self._rows() if r.kind == LINK_KIND]
+            self.session.add(
+                ConfigItem(
+                    kind=LINK_KIND,
+                    id=link_id(owner, target),
+                    position=1 + max((r.position for r in rows), default=-1),
+                    data={"from": owner, "to": target},
+                )
+            )
+        self.session.flush()
+        self._save(self._app(), strict, before)
+        self.session.commit()
+        return self._item(*o)
+
+    def unlink(self, owner: str, target: str) -> None:
+        """Remove a link made in the app. A link written in a config file or built into crest
+        stays: `ReadOnly`."""
+        self._writable()
+        o, t, eff = self._ends(owner, target)
+        links = self._links(eff)
+        if target not in links.get(o, ([], []))[0]:
+            raise NotFound(f"{t[0]} {t[1]!r} is not linked to {o[0]} {o[1]!r}")
+        if target not in self._removable(eff, links).get(o, set()):
+            raise ReadOnly("this link is in your config files")
+        before = self._aside()
+        strict: Key | None = None
+        for row in self._rows():
+            if row.kind == LINK_KIND and (row.data.get("from"), row.data.get("to")) == (
+                owner,
+                target,
+            ):
+                self.session.delete(row)
+
+        def drop(key: Key, name: str, item_id: str) -> bool:
+            row = self.session.get(ConfigItem, key)
+            if row is None or not any(r["id"] == item_id for r in row.data.get(name, [])):
+                return False
+            row.data = {**row.data, name: [r for r in row.data[name] if r["id"] != item_id]}
+            return True
+
+        if drop(o, LINK_PAIRS[(o[0], t[0])], t[1]):
+            strict = o
+        if drop(t, REVERSE[(o[0], t[0])], o[1]):
+            strict = strict or t
+        self.session.flush()
+        self._save(self._app(), strict, before)
         self.session.commit()
 
     @staticmethod
@@ -354,41 +512,76 @@ class ShapeService:
         path = "crest.yaml" if kind == "crest" else filename(kind, item_id or "new", rank)
         return PreviewOut(path=path, yaml=to_yaml(kind, data, schema_base), issues=issues)
 
-    def _bundle(self, scope: ExportScope) -> tuple[ConfigBundle, bool, dict[str, int]]:
+    def _bundle(self, scope: ExportScope) -> _Export:
         """What an export holds, whether it has a crest.yaml, and how many files already exist.
 
         Never built-ins that no file replaces (they ship). Scope `app` is only the items made
         here, plus the crest when the app owns it; their file numbers continue after the file
-        items of their kind.
+        items of their kind. Links made in the app are folded into an item: the owner's list for
+        scope `all`; for scope `app` the target's list when it is made here (no file is replaced),
+        else the owner's. A locked owner is then exported whole: a file owner under its own path
+        (it replaces that file), a built-in owner as an override file.
         """
         eff = self._merge(self._app())
         if eff.bundle is None:
             raise InvalidConfig([_issue(i) for i in eff.errors])
-        origin = {(p.kind, p.id): p.origin for p in eff.items}
+        by = {(p.kind, p.id): p for p in eff.items}
 
-        def keep(kind: str, item_id: str) -> bool:
-            made_here = origin.get((kind, item_id)) == "app"
-            return made_here if scope == "app" else origin.get((kind, item_id)) != "builtin"
+        def keep(key: Key) -> bool:
+            made_here = by[key].origin == "app"
+            return made_here if scope == "app" else by[key].origin != "builtin"
+
+        # item -> (field, ids to add) for every link folded into an item
+        folded: dict[Key, dict[str, list[str]]] = {}
+        for src, dst in eff.bundle.links:
+            o, t = _key(src), _key(dst)
+            reverse_ok = not (t[0] == "principle" and by[t].data.get("scope", "break") == "global")
+            if scope == "app" and by[t].origin == "app" and reverse_ok:
+                key, name, item_id = t, REVERSE[(o[0], t[0])], o[1]
+            else:
+                key, name, item_id = o, LINK_PAIRS[(o[0], t[0])], t[1]
+            folded.setdefault(key, {}).setdefault(name, []).append(item_id)
+
+        def build[T: (cfg.Swell, cfg.Break, cfg.Principle)](kind: str, items: list[T]) -> list[T]:
+            out: list[T] = []
+            for it in items:
+                key = (kind, it.id)
+                if not (keep(key) or key in folded):
+                    continue
+                extra = {
+                    name: [*getattr(it, name), *(Ref(id=i) for i in ids)]
+                    for name, ids in folded.get(key, {}).items()
+                }
+                out.append(it.model_copy(update=extra) if extra else it)
+            return out
 
         b = eff.bundle
         bundle = ConfigBundle(
             crest=b.crest,
-            swells=[x for x in b.swells if keep("swell", x.id)],
-            breaks=[x for x in b.breaks if keep("break", x.id)],
-            principles=[x for x in b.principles if keep("principle", x.id)],
+            swells=build("swell", b.swells),
+            breaks=build("break", b.breaks),
+            principles=build("principle", b.principles),
         )
         offsets: dict[str, int] = {}
+        paths: dict[Key, str] = {}
         if scope == "app":
             offsets = {
                 k: sum(1 for p in eff.items if p.kind == k and p.origin == "file")
                 for k in ITEM_KINDS
             }
+            paths = {
+                key: self.ctx.file_paths[key]
+                for key in folded
+                if by[key].origin == "file" and key in self.ctx.file_paths
+            }
         with_crest = scope == "all" or eff.crest_origin == "app"
-        return bundle, with_crest, offsets
+        return _Export(bundle, with_crest, offsets, paths, sorted(paths.values()))
 
     def _export_files(self, scope: ExportScope, schema_base: str) -> dict[str, str]:
-        bundle, with_crest, offsets = self._bundle(scope)
-        return export_files(bundle, schema_base, with_crest=with_crest, offsets=offsets)
+        x = self._bundle(scope)
+        return export_files(
+            x.bundle, schema_base, with_crest=x.with_crest, offsets=x.offsets, paths=x.paths
+        )
 
     def export(self, schema_base: str, zip_url: str, scope: ExportScope = "all") -> ExportOut:
         files = self._export_files(scope, schema_base)
@@ -397,7 +590,13 @@ class ShapeService:
             scope=scope,
             files=[ExportFile(path=p, yaml=y) for p, y in files.items()],
             zip_url=zip_url,
-            directions=build_directions(self._probe(), scope),
+            directions=[
+                *build_directions(self._probe(), scope),
+                *(
+                    f"This replaces {path}: it is your file with the links you added."
+                    for path in self._bundle(scope).replaced
+                ),
+            ],
         )
 
     def export_zip(self, schema_base: str, scope: ExportScope = "all") -> bytes:

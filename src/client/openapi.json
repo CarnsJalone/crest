@@ -1753,6 +1753,91 @@
         }
       }
     },
+    "/api/v1/shape/links": {
+      "post": {
+        "tags": [
+          "shape"
+        ],
+        "summary": "Link",
+        "description": "Join two items (`swell:<id>` takes `break:<id>`, `break:<id>` takes `principle:<id>`). The\nlink is written where it can be, so a swell or break from your files stays as it is.",
+        "operationId": "link_api_v1_shape_links_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShapeItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "shape"
+        ],
+        "summary": "Unlink",
+        "description": "Remove a link made in the app. One written in your config files is `read_only`.",
+        "operationId": "unlink_api_v1_shape_links_delete",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/shape/{kind}/order": {
       "post": {
         "tags": [
@@ -3640,6 +3725,27 @@
         ],
         "title": "KindOut"
       },
+      "LinkIn": {
+        "properties": {
+          "from": {
+            "type": "string",
+            "title": "From",
+            "description": "`swell:<id>` or `break:<id>`"
+          },
+          "to": {
+            "type": "string",
+            "title": "To",
+            "description": "`break:<id>` or `principle:<id>`"
+          }
+        },
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "title": "LinkIn",
+        "description": "Join two items: `from` (a swell or a break) takes `to` (a break or a principle)."
+      },
       "OpenSessionOut": {
         "properties": {
           "session": {
@@ -4341,6 +4447,14 @@
             "type": "array",
             "title": "Joined",
             "description": "The part of `links` added from the other end"
+          },
+          "removable": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Removable",
+            "description": "The part of `links` that can be removed in the app (links made here); the rest are written in your config files or built into crest"
           }
         },
         "type": "object",

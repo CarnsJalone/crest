@@ -32,6 +32,11 @@ class ShapeItem(BaseModel):
     joined: list[str] = Field(
         default_factory=list, description="The part of `links` added from the other end"
     )
+    removable: list[str] = Field(
+        default_factory=list,
+        description="The part of `links` that can be removed in the app (links made here); the "
+        "rest are written in your config files or built into crest",
+    )
 
 
 class ShapeItems(BaseModel):
@@ -85,3 +90,14 @@ ExportScope = Literal["all", "app"]
 
 class OrderIn(BaseModel):
     ids: list[str]
+
+
+class LinkIn(BaseModel):
+    """Join two items: `from` (a swell or a break) takes `to` (a break or a principle)."""
+
+    from_: str = Field(
+        alias="from", serialization_alias="from", description="`swell:<id>` or `break:<id>`"
+    )
+    to: str = Field(description="`break:<id>` or `principle:<id>`")
+
+    model_config = {"populate_by_name": True}

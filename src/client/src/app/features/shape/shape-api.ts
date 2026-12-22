@@ -34,6 +34,13 @@ export class ShapeApi {
   shapeDelete(kind: ShapeKind, id: string): Observable<void> {
     return this.http.delete<void>(`${V1}/shape/${kind}/${id}`);
   }
+  /** Join two items (`swell:<id>` takes `break:<id>`, `break:<id>` takes `principle:<id>`). */
+  shapeLink(from: string, to: string): Observable<ShapeItem> {
+    return this.http.post<ShapeItem>(`${V1}/shape/links`, { from, to });
+  }
+  shapeUnlink(from: string, to: string): Observable<void> {
+    return this.http.delete<void>(`${V1}/shape/links`, { params: { from, to } });
+  }
   shapeReorder(kind: ShapeKind, ids: string[]): Observable<void> {
     return this.http.post<void>(`${V1}/shape/${kind}/order`, { ids });
   }

@@ -1,6 +1,6 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Request, Response
+from fastapi import APIRouter, Body, Depends, Query, Request, Response
 
 from crest.api.v1.deps import Db
 from crest.schemas.shape import (
@@ -8,6 +8,7 @@ from crest.schemas.shape import (
     ExportScope,
     ItemKind,
     Kind,
+    LinkIn,
     OrderIn,
     PreviewIn,
     PreviewOut,
@@ -59,6 +60,24 @@ def export_zip(svc: Shape, request: Request, scope: ExportScope = "all") -> Resp
         media_type="application/zip",
         headers={"Content-Disposition": 'attachment; filename="crest-config.zip"'},
     )
+
+
+@router.post("/shape/links", response_model=ShapeItem, status_code=CREATED)
+def link(body: LinkIn, svc: Shape) -> ShapeItem:
+    """Join two items (`swell:<id>` takes `break:<id>`, `break:<id>` takes `principle:<id>`). The
+    link is written where it can be, so a swell or break from your files stays as it is."""
+    return svc.link(body.from_, body.to)
+
+
+@router.delete("/shape/links", status_code=204)
+def unlink(
+    svc: Shape,
+    from_: Annotated[str, Query(alias="from")],
+    to: Annotated[str, Query()],
+) -> Response:
+    """Remove a link made in the app. One written in your config files is `read_only`."""
+    svc.unlink(from_, to)
+    return Response(status_code=204)
 
 
 @router.post("/shape/{kind}/order", status_code=204)
