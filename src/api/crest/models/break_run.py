@@ -42,3 +42,6 @@ class BreakRun(Base):
     result: Mapped[BreakResult | None] = mapped_column(str_enum(BreakResult, "break_result"))
     # The re-rating after this break ("How's the wave now?").
     intensity_after: Mapped[int | None] = mapped_column(Integer)
+    # The game a game break picked (a `GameId` value). A plain string, not an enum: an enum CHECK
+    # would need a migration for every new game.
+    game: Mapped[str | None] = mapped_column(String(64))

@@ -14,7 +14,8 @@ import { Router, RouterLink } from '@angular/router';
 import { of, switchMap, timer } from 'rxjs';
 import { isReadOnly, lockText } from './origin';
 import { ShapeApi } from './shape-api';
-import type { ShapeIssue, ShapeKind } from '../../core/api/models';
+import type { GameId, ShapeIssue, ShapeKind } from '../../core/api/models';
+import { GAMES } from '../../games/registry';
 import { IconComponent } from '../../shared/ui/icon/icon.component';
 import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
 import { PAGE } from '../../shared/page';
@@ -264,12 +265,27 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
               legend="How it's done"
               [options]="breakTypes"
               [value]="draft().type"
-              (valueChange)="
-                patch({
-                  type: $event === 'background-task' ? 'background-task' : 'guided-instructions',
-                })
-              "
+              (valueChange)="setType($event)"
             />
+            @if (draft().type === 'game') {
+              <fieldset class="flex flex-col gap-3">
+                <legend class="font-semibold">Which games</legend>
+                @for (g of games; track g.id) {
+                  <crest-switch
+                    [label]="g.title"
+                    [hint]="g.howTo"
+                    [checked]="draft().games.includes(g.id)"
+                    (checkedChange)="toggleGame(g.id, $event)"
+                  />
+                }
+                <span class="text-sm text-muted">
+                  Leave all off to get a different game each time.
+                </span>
+                @for (m of messages('/games'); track m) {
+                  <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
+                }
+              </fieldset>
+            }
             @if (draft().type === 'guided-instructions') {
               <div class="flex flex-col gap-2">
                 <label class="font-semibold" for="steps">Steps (optional)</label>
@@ -476,6 +492,17 @@ export class ItemFormPage {
 
   protected readonly icons = ICONS;
   protected readonly breakTypes = BREAK_TYPES;
+  protected readonly games = (Object.keys(GAMES) as GameId[]).map((id) => ({ id, ...GAMES[id] }));
+
+  protected setType(value: string | null): void {
+    const type = BREAK_TYPES.find((t) => t.id === value)?.id ?? 'guided-instructions';
+    this.patch({ type, ...(type === 'game' ? {} : { games: [] }) });
+  }
+
+  protected toggleGame(id: GameId, on: boolean): void {
+    const rest = this.draft().games.filter((g) => g !== id);
+    this.patch({ games: on ? [...rest, id] : rest });
+  }
   protected readonly showYaml = signal(false);
   protected readonly draft = signal<Draft>(emptyDraft());
   protected readonly crest = signal<CrestDraft>({

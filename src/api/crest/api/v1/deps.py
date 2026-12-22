@@ -35,7 +35,7 @@ def session_service(db: Db, request: Request) -> SessionService:
 
 
 def break_service(db: Db, request: Request) -> BreakService:
-    return BreakService(db, request.app.state.clock)
+    return BreakService(db, request.app.state.clock, request.app.state.rng)
 
 
 def check_back_service(db: Db, request: Request) -> CheckBackService:

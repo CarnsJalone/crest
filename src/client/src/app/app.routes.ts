@@ -8,6 +8,11 @@ const dev: Routes = isDevMode()
         loadComponent: () =>
           import('./features/dev/gallery.component').then((m) => m.GalleryComponent),
       },
+      {
+        path: 'dev/games',
+        title: 'Game lab',
+        loadComponent: () => import('./features/dev/game-lab.page').then((m) => m.GameLabPage),
+      },
     ]
   : [];
 

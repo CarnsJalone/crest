@@ -8,3 +8,4 @@ breaks:
   - id: call-a-friend
   - id: tidy-one-thing
   - id: hunger-check
+  - id: play-a-game

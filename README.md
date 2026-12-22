@@ -50,8 +50,8 @@ npm run lint && npm test
 ```
 
 `crest openapi --check ../client/openapi.json` (and a test) fails if the committed spec is stale;
-`npm run api:check` fails if the generated TypeScript types are stale. First-load budget (gzipped
-CSS+JS of the build): `uv run python tools/check_budget.py`.
+`npm run api:check` fails if the generated TypeScript types are stale. Size budgets (gzipped; first load 110 KB, each game 16 KB):
+`uv run python tools/check_budget.py`.
 
 Checks (all must pass before a milestone is done):
 
@@ -154,7 +154,7 @@ shows everywhere).
 id: short-walk
 name: Take a short walk
 description: Step outside for a few minutes. Leave your phone behind if you can.
-type: background-task       # optional. guided-instructions (default) | background-task
+type: background-task       # optional. guided-instructions (default) | background-task | game
 minutes: 3                  # optional, any type: this break's timer (default: break_minutes)
 start_label: Head out       # optional: the start button text (default: the type's own)
 done_label: I'm back        # optional: the done button text, e.g. "I sent the text"
@@ -175,7 +175,9 @@ A break's `type` decides how it is done:
 - `guided-instructions` (the default): read it and press Done, or give it `steps` (one at a time, each
   with an optional `seconds` timer). Steps only apply to this type.
 - `background-task`: go do it away from the screen; the timer brings you back.
-- `game` is reserved for a short visual game and is refused until it is built.
+- `game`: a short game that fills the screen until the timer runs out, then a wave washes it away.
+  The game is picked at random each time; `games: [current]` (a list of game ids) narrows the pool, or
+  pins one. Only for this type. See [Games](docs/games.md).
 
 ```yaml
 # breaks/60.box-breathing.break.yaml (a guided break with steps)
@@ -222,6 +224,13 @@ README), so crest is useful with no config files at all. They sit underneath you
   `ends_at`; 409 `break_active` if one is running), `.../breaks/active/extend`, `.../breaks/active/finish`,
   `POST /api/v1/sessions/{id}/still-riding` ("I'm still riding": same wave, the rating goes on the break just finished), and `POST /api/v1/config/validate` to check a config
   without saving it. Check-back routes are in [Notifications](docs/notifications.md#api).
+
+### Games
+
+A game break is a small puzzle for your eyes and hands, played for the break's timer and ended by a
+wave. Two ship with crest (Current and Tidepool), built into one "Play a quick game" break. They are
+lazy-loaded, a few KB each, with no scores and no losing. How they work, how to add one and how to
+test one on its own (the game lab): [docs/games.md](docs/games.md).
 
 ### Notifications
 

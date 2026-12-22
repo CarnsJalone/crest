@@ -31,6 +31,72 @@ module.exports = defineConfig([
     },
   },
   {
+    // Games are plain TypeScript: no framework, so a game chunk stays tiny and portable.
+    files: ['src/app/games/**/*.ts'],
+    ignores: ['src/app/games/stage/**', '**/*.spec.ts', 'src/app/games/test-env.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['@angular/*', 'rxjs', 'rxjs/*'], message: 'Games use no framework.' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Frames, timers, input and resizing come only from the kit, so leaks are countable.
+    files: ['src/app/games/**/*.ts'],
+    ignores: [
+      'src/app/games/kit/**',
+      'src/app/games/stage/**',
+      '**/*.spec.ts',
+      'src/app/games/test-env.ts',
+    ],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...[
+          'requestAnimationFrame',
+          'cancelAnimationFrame',
+          'setTimeout',
+          'clearTimeout',
+          'setInterval',
+          'clearInterval',
+          'ResizeObserver',
+        ].map((name) => ({ name, message: 'Use the game kit (games/kit).' })),
+      ],
+      'no-restricted-properties': [
+        'error',
+        { property: 'addEventListener', message: 'Use createInput from the game kit.' },
+        { object: 'Math', property: 'random', message: 'Use the seeded rng (games/kit/rng).' },
+      ],
+    },
+  },
+  {
+    // Rules stay pure and testable without a screen.
+    files: ['src/app/games/**/logic.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...[
+          'requestAnimationFrame',
+          'cancelAnimationFrame',
+          'setTimeout',
+          'clearTimeout',
+          'setInterval',
+          'clearInterval',
+          'ResizeObserver',
+          'window',
+          'document',
+          'navigator',
+          'performance',
+        ].map((name) => ({ name, message: 'logic.ts is pure: no browser.' })),
+      ],
+    },
+  },
+  {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {

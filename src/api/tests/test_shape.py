@@ -355,3 +355,23 @@ def test_directions_for_source_control() -> None:
     assert "own private repository" in ignored and "git init" in ignored
     tracked = text(Probe(**{**BASE.__dict__, "git_root": "/srv/crest"}))
     assert "git -C /srv/crest add" in tracked
+
+
+def test_an_app_game_break_saves_exports_and_keeps_its_games(app_client: TestClient) -> None:
+    made = post(
+        app_client,
+        "break",
+        {"id": "pool-time", "name": "Pool time", "type": "game", "games": ["tidepool"]},
+    )
+    assert made.status_code == 201, made.text
+    swell = post(
+        app_client, "swell", {"id": "fidgety", "name": "Fidgety", "breaks": [{"id": "pool-time"}]}
+    )
+    assert swell.status_code == 201, swell.text
+    detail = app_client.get(f"{V1}/breaks/pool-time").json()["chosen"]
+    assert detail["type"] == "game" and detail["games"] == ["tidepool"]
+    exported = app_client.get(f"{V1}/shape/export").json()["files"]
+    file = next(f for f in exported if f["path"].endswith("pool-time.break.yaml"))
+    assert "type: game" in file["yaml"] and "tidepool" in file["yaml"]
+    refused = post(app_client, "break", {"id": "bad", "name": "Bad", "games": ["current"]})
+    assert refused.status_code == 422

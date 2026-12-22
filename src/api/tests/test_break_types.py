@@ -51,13 +51,9 @@ def test_type_specific_fields_must_fit_the_type(config_dir: Path) -> None:
     )
 
 
-def test_unknown_and_unavailable_types_are_refused(config_dir: Path) -> None:
+def test_unknown_types_are_refused(config_dir: Path) -> None:
     walk = "10.short-walk.break.yaml"
     assert break_errors(config_dir, walk, lambda d: d.update(type="teleport"))
-    assert any(
-        "not available yet" in e
-        for e in break_errors(config_dir, walk, lambda d: d.update(type="game"))
-    )
 
 
 def test_step_and_timer_limits(config_dir: Path) -> None:
@@ -96,7 +92,7 @@ def test_payload_validation_reports_type_errors_with_pointers() -> None:
         {
             "crest": {"profile": {"name": "A"}, "greetings": ["Hi"]},
             "swells": [],
-            "breaks": [{"id": "b", "name": "B", "type": "game"}],
+            "breaks": [{"id": "b", "name": "B", "type": "teleport"}],
             "principles": [],
         },
         require_swell=False,

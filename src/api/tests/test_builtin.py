@@ -55,9 +55,8 @@ def test_the_built_in_folder_is_items_only_and_stems_match_ids() -> None:
         assert yaml.safe_load(path.read_text())["id"] == stem, path
 
 
-def test_built_ins_use_no_game_and_every_break_is_offered() -> None:
+def test_every_built_in_break_is_offered() -> None:
     shipped = load_builtin()
-    assert BreakType.GAME not in {b.type for b in shipped.breaks}
     offered = {r.id for s in shipped.swells for r in s.breaks}
     assert {b.id for b in shipped.breaks} <= offered
 
@@ -226,3 +225,11 @@ def test_the_validate_endpoint_lets_a_payload_list_a_built_in_break(
     assert res.status_code == 200 and res.json()["valid"] is True
     body["swells"][0]["breaks"] = [{"id": "no-such-break"}]  # type: ignore[index]
     assert bare_client.post(f"{V1}/config/validate", json=body).json()["valid"] is False
+
+
+def test_the_built_in_game_break_is_typed_and_offered() -> None:
+    shipped = load_builtin()
+    game = next(b for b in shipped.breaks if b.id == "play-a-game")
+    assert game.type is BreakType.GAME and game.games == []
+    bored = next(s for s in shipped.swells if s.id == "bored")
+    assert "play-a-game" in {r.id for r in bored.breaks}

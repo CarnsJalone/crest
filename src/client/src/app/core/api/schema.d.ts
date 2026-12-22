@@ -961,6 +961,8 @@ export interface components {
             type: components["schemas"]["BreakType"];
             /** Steps */
             steps: components["schemas"]["StepOut"][];
+            /** Games */
+            games: components["schemas"]["GameId"][];
             /** Minutes */
             minutes: number;
             /** Start Label */
@@ -1005,6 +1007,7 @@ export interface components {
             intensity_after?: number | null;
             /** Check Back Id */
             check_back_id: string | null;
+            game?: components["schemas"]["GameId"] | null;
         };
         /**
          * BreakType
@@ -1169,6 +1172,14 @@ export interface components {
             /** Directions */
             directions: string[];
         };
+        /**
+         * GameId
+         * @description Ids are permanent analytics keys: never rename one, add a new id instead.
+         *
+         *     Every id needs a game in the app (`GAMES` in `src/client/src/app/games/registry.ts`).
+         * @enum {string}
+         */
+        GameId: "current" | "tidepool";
         /** GreetingOut */
         GreetingOut: {
             /** Text */

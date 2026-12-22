@@ -31,6 +31,7 @@ const swell = (intensity: boolean): SwellDetail => ({
       name: 'Walk',
       type: 'guided-instructions',
       steps: [],
+      games: [],
       minutes: 3,
       start_label: 'Start',
       done_label: 'Done',

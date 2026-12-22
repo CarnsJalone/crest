@@ -76,6 +76,8 @@ def _break_settings(it: cfg.Break) -> dict[str, Any] | None:
         out["steps"] = [s.model_dump(mode="json") for s in it.steps]
     if it.minutes is not None:
         out["minutes"] = it.minutes
+    if it.games:
+        out["games"] = [g.value for g in it.games]
     if it.start_label:
         out["start_label"] = it.start_label
     if it.done_label:

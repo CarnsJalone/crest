@@ -109,15 +109,31 @@ def test_naive_datetime_rejected(factory: sessionmaker[Session]) -> None:
             session.flush()
 
 
-def test_single_baseline() -> None:
-    """Pre-launch the history is one revision; a second one means a real migration is due."""
+def test_one_linear_history() -> None:
+    """One baseline (no parent), then a straight line of revisions with a single head."""
     from alembic.script import ScriptDirectory
 
     from crest.migrate import alembic_config
 
-    revisions = list(ScriptDirectory.from_config(alembic_config()).walk_revisions())
-    assert len(revisions) == 1
-    assert revisions[0].down_revision is None
+    script = ScriptDirectory.from_config(alembic_config())
+    revisions = list(script.walk_revisions())
+    assert sum(1 for r in revisions if r.down_revision is None) == 1
+    assert all(isinstance(r.down_revision, str | None) for r in revisions)
+    assert len(script.get_heads()) == 1
+
+
+def test_a_baseline_database_upgrades_and_gains_the_game_column(engine: Engine) -> None:
+    from alembic import command
+
+    from crest.migrate import alembic_config
+
+    cfg = alembic_config()
+    with engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        command.upgrade(cfg, "9c2d46c674a5")
+    assert "game" not in {c["name"] for c in inspect(engine).get_columns("break_run")}
+    upgrade_to_head(engine)
+    assert "game" in {c["name"] for c in inspect(engine).get_columns("break_run")}
 
 
 def test_config_source_accepts_builtin(factory: sessionmaker[Session], engine: Engine) -> None:

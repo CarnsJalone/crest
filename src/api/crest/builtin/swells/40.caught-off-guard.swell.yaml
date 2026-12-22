@@ -7,3 +7,4 @@ intensity: false   # no 1-10 rating for this one: just get to a break fast
 breaks:
   - id: cold-water
   - id: name-five-things
+  - id: play-a-game

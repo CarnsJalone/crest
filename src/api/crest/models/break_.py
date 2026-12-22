@@ -8,6 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from crest.models.base import SLUG, Base, UTCDateTime, str_enum
 from crest.models.enums.break_type import BreakType
+from crest.models.enums.game_id import GameId
 
 
 class Break(Base):
@@ -48,3 +49,9 @@ class Break(Base):
     @property
     def done_label(self) -> str | None:
         return (self.settings or {}).get("done_label")
+
+    @property
+    def games(self) -> list[GameId]:
+        """The pool of a game break; ids that are no longer a game are dropped."""
+        known = {g.value for g in GameId}
+        return [GameId(g) for g in (self.settings or {}).get("games") or [] if g in known]

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { Principle } from '../../core/api/models';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { ChoiceListComponent } from '../../shared/ui/choice-list/choice-list.component';
@@ -18,6 +19,7 @@ import { StatComponent } from '../../shared/ui/stat/stat.component';
 import { TextFieldComponent } from '../../shared/ui/text-field/text-field.component';
 import { ThemeToggleComponent } from '../../shared/ui/theme-toggle/theme-toggle.component';
 import { TypedTextComponent } from '../../shared/ui/typed-text/typed-text.component';
+import { WaveWashComponent } from '../../shared/ui/wave-wash/wave-wash.component';
 
 import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
@@ -49,6 +51,7 @@ const PRINCIPLES: Principle[] = [
 @Component({
   selector: 'crest-gallery',
   imports: [
+    RouterLink,
     CodeBlockComponent,
     IconPickerComponent,
     LockBadgeComponent,
@@ -74,6 +77,7 @@ const PRINCIPLES: Principle[] = [
     TextFieldComponent,
     ThemeToggleComponent,
     TypedTextComponent,
+    WaveWashComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -186,12 +190,32 @@ const PRINCIPLES: Principle[] = [
       </crest-sheet>
     </section>
 
+    <section class="flex flex-col gap-3">
+      <h2 class="text-xl">Wave wash</h2>
+      <div class="relative h-40 overflow-hidden rounded-2xl bg-sand p-4 text-on-sand">
+        <p>A wave washes over this box, then the app moves on.</p>
+        <crest-wave-wash [play]="washing()" (done)="washDone.set(true)" />
+      </div>
+      <button crest-button variant="secondary" (click)="replayWash()">Replay</button>
+      @if (washDone()) {
+        <p class="text-sm text-muted">Done.</p>
+      }
+      <a routerLink="/dev/games" class="underline underline-offset-4">Open the game lab</a>
+    </section>
+
     <crest-bottom-bar>
       <button crest-button [full]="true">Bottom bar action</button>
     </crest-bottom-bar>
   `,
 })
 export class GalleryComponent {
+  protected readonly washing = signal(false);
+  protected readonly washDone = signal(false);
+  protected replayWash(): void {
+    this.washDone.set(false);
+    this.washing.set(false);
+    queueMicrotask(() => this.washing.set(true));
+  }
   protected readonly on = signal(true);
   protected readonly icon = signal('cloud');
   protected readonly pickable = Object.keys(CHOICE_ICONS).slice(0, 8);

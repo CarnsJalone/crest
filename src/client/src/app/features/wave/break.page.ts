@@ -4,6 +4,7 @@ import {
   DestroyRef,
   computed,
   effect,
+  forwardRef,
   inject,
   input,
   resource,
@@ -23,13 +24,16 @@ import { registerIcons } from '../../shared/ui/icon/icon-registry';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
 import { PAGE } from '../../shared/page';
 import { BreakApi } from './breaks/break-api';
-import { BREAK_HOST, type BreakHost, type PrimaryAction } from './breaks/break-host';
+import {
+  BREAK_HOST,
+  type BreakHost,
+  type BreakPhase,
+  type PrimaryAction,
+} from './breaks/break-host';
 import { clock } from './breaks/clock';
 import { BREAK_VIEWS } from './breaks/registry';
 import { RememberWhyComponent } from './remember-why.component';
 import { WaveStore } from './wave.store';
-
-type Phase = 'before' | 'running' | 'over';
 
 /**
  * Step 4: one break, the same shell for every type. Before it starts: what it is and its start
@@ -50,12 +54,7 @@ type Phase = 'before' | 'running' | 'over';
     RememberWhyComponent,
     SafetyFooterComponent,
   ],
-  providers: [
-    {
-      provide: BREAK_HOST,
-      useFactory: (): BreakHost => ({ primary: signal<PrimaryAction | null>(null) }),
-    },
-  ],
+  providers: [{ provide: BREAK_HOST, useExisting: forwardRef(() => BreakPage) }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: PAGE },
   template: `@if (detail.value(); as d) {
@@ -63,10 +62,18 @@ type Phase = 'before' | 'running' | 'over';
       <crest-back-link [to]="['/s', store.sid, 'w']" label="Try another" />
     }
     <crest-page-title>{{ d.chosen.name }}</crest-page-title>
-    @if (d.chosen.description) {
+    @if (d.chosen.description && !immersive()) {
       <p class="text-lg">{{ d.chosen.description }}</p>
     }
-    @if (phase() !== 'before') {
+    @if (immersive()) {
+      <div
+        class="h-1.5 w-full overflow-hidden rounded-full bg-primary-soft"
+        role="timer"
+        [attr.aria-label]="'Time left ' + remaining()"
+      >
+        <div class="h-full rounded-full bg-primary" [style.width.%]="tide() * 100"></div>
+      </div>
+    } @else if (phase() !== 'before') {
       <section
         class="flex flex-col items-center gap-2 rounded-2xl bg-sand p-6 text-on-sand"
         aria-label="Break timer"
@@ -76,7 +83,7 @@ type Phase = 'before' | 'running' | 'over';
       </section>
     }
     <div aria-live="polite">
-      @if (phase() === 'over') {
+      @if (phase() === 'over' && !immersive()) {
         <p class="text-center text-lg">
           Time's up. No rush: tap "{{ d.chosen.done_label }}" when you're ready, or take a few more
           minutes.
@@ -86,10 +93,10 @@ type Phase = 'before' | 'running' | 'over';
     @if (view.value(); as v) {
       <ng-container *ngComponentOutlet="v; inputs: { detail: d, running: phase() !== 'before' }" />
     }
-    @if (phase() !== 'before') {
+    @if (phase() !== 'before' && !immersive()) {
       <crest-extend-chips [disabled]="store.busy()" (picked)="store.extendBreak($event)" />
     }
-    @if (d.principles.length) {
+    @if (d.principles.length && !immersive()) {
       <section class="flex flex-col gap-3" aria-labelledby="keep-in-mind">
         <h2 id="keep-in-mind" class="text-xl">Keep in mind</h2>
         @for (p of d.principles; track p.id) {
@@ -108,7 +115,8 @@ type Phase = 'before' | 'running' | 'over';
         <button
           crest-button
           type="button"
-          [full]="true"
+          [variant]="immersive() ? 'ghost' : 'primary'"
+          [full]="!immersive()"
           [icon]="a.icon"
           [disabled]="a.disabled ?? false"
           (click)="a.run()"
@@ -117,7 +125,7 @@ type Phase = 'before' | 'running' | 'over';
         </button>
       }
       @if (store.principles.value(); as principles) {
-        @if (principles.length) {
+        @if (principles.length && !immersive()) {
           <crest-remember-why
             [principles]="principles"
             [full]="true"
@@ -128,9 +136,12 @@ type Phase = 'before' | 'running' | 'over';
     </crest-bottom-bar>
   }`,
 })
-export class BreakPage {
+export class BreakPage implements BreakHost {
   protected readonly store = inject(WaveStore);
-  protected readonly host = inject(BREAK_HOST);
+  /** What this page offers the view it hosts (the page is the host). */
+  protected readonly host: BreakHost = this;
+  readonly primary = signal<PrimaryAction | null>(null);
+  readonly immersive = signal(false);
   private readonly api = inject(ApiClient);
   private readonly breakApi = inject(BreakApi);
 
@@ -147,7 +158,7 @@ export class BreakPage {
   });
 
   /** This break's run, if it is the one running on the wave (the server's record). */
-  private readonly run = computed(() => {
+  readonly run = computed(() => {
     const r = this.store.activeBreak();
     return r && r.break_id === this.breakId() ? r : null;
   });
@@ -155,7 +166,7 @@ export class BreakPage {
   private readonly visible = signal(document.visibilityState === 'visible');
   private markedSeen: string | null = null;
 
-  protected readonly phase = computed<Phase>(() => {
+  readonly phase = computed<BreakPhase>(() => {
     const r = this.run();
     if (!r) return 'before';
     return this.now() >= Date.parse(r.ends_at) ? 'over' : 'running';
@@ -164,6 +175,17 @@ export class BreakPage {
     const r = this.run();
     return clock(r ? Date.parse(r.ends_at) - this.now() : 0);
   });
+  /** The share of the break still to go, 0..1: the width of the quiet tide line. */
+  protected readonly tide = computed(() => {
+    const r = this.run();
+    if (!r) return 0;
+    const total = Date.parse(r.ends_at) - Date.parse(r.started_at);
+    return total > 0 ? Math.min(1, Math.max(0, (Date.parse(r.ends_at) - this.now()) / total)) : 0;
+  });
+
+  async finish(): Promise<void> {
+    await this.store.finishBreak();
+  }
 
   /** Start before it begins; Done (or the view's Next) once it runs. Labels come from the API. */
   protected readonly action = computed<PrimaryAction | null>(() => {

@@ -11,6 +11,15 @@
       "title": "BreakType",
       "type": "string"
     },
+    "GameId": {
+      "description": "Ids are permanent analytics keys: never rename one, add a new id instead.\n\nEvery id needs a game in the app (`GAMES` in `src/client/src/app/games/registry.ts`).",
+      "enum": [
+        "current",
+        "tidepool"
+      ],
+      "title": "GameId",
+      "type": "string"
+    },
     "Ref": {
       "additionalProperties": false,
       "description": "A reference to another item by id. A mapping (not a bare string) leaves room for options.",
@@ -62,7 +71,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "Something solid for a rising wave to break on: one thing that helps.\n\n`type` decides how it is done: `guided-instructions` (the default; optional `steps`),\n`background-task` (go do it away from the screen) or `game` (not available yet). Every break\nis started, timed (`minutes`) and ended with a Done button; the labels are configurable.",
+  "description": "Something solid for a rising wave to break on: one thing that helps.\n\n`type` decides how it is done: `guided-instructions` (the default; optional `steps`),\n`background-task` (go do it away from the screen) or `game` (a short game; `games` narrows\nwhich). Every break\nis started, timed (`minutes`) and ended with a Done button; the labels are configurable.",
   "properties": {
     "id": {
       "description": "Stable id (lowercase-kebab). It is the analytics key: renaming = a new item.",
@@ -161,6 +170,15 @@
       },
       "maxItems": 20,
       "title": "Steps",
+      "type": "array"
+    },
+    "games": {
+      "description": "Only for game breaks: the games to pick from at random; empty means every game. List one to always play it.",
+      "items": {
+        "$ref": "#/$defs/GameId"
+      },
+      "maxItems": 20,
+      "title": "Games",
       "type": "array"
     },
     "principles": {

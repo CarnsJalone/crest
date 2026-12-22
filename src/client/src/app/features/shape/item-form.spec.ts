@@ -172,4 +172,20 @@ describe('item form: break types', () => {
     const g = fromData('break', { id: 'a', name: 'A', steps: [{ text: 'Go', seconds: 5 }] });
     expect(g).toMatchObject({ type: 'guided-instructions', steps: 'Go | 5' });
   });
+
+  it('a game break keeps its games, and drops them when it is not a game', () => {
+    const base = { ...emptyDraft(), id: 'g', name: 'G', type: 'game' as const };
+    expect(toData('break', base)).toMatchObject({ type: 'game' });
+    expect(toData('break', base)).not.toHaveProperty('games');
+    const pinned = { ...base, games: ['tidepool' as const] };
+    expect(toData('break', pinned)).toMatchObject({ type: 'game', games: ['tidepool'] });
+    expect(fromData('break', toData('break', pinned))).toMatchObject({
+      type: 'game',
+      games: ['tidepool'],
+    });
+    expect(toData('break', { ...pinned, type: 'background-task' })).not.toHaveProperty('games');
+    expect(fromData('break', { id: 'a', name: 'A', type: 'teleport' }).type).toBe(
+      'guided-instructions',
+    );
+  });
 });

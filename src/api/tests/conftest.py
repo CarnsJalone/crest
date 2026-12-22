@@ -18,6 +18,14 @@ from crest.settings import Settings
 SRC = Path(__file__).resolve().parent.parent
 EXAMPLE = SRC / "examples" / "config"  # the demo that ships
 FIXTURE = SRC / "tests" / "fixtures" / "config"  # the files the tests run on
+GAMES_OVERLAY = SRC / "tests" / "fixtures" / "games"  # pinned game breaks, laid over FIXTURE
+
+
+def games_config(dest: Path) -> Path:
+    """The fixture config plus a swell `playful` offering a game break pinned to each game."""
+    shutil.copytree(FIXTURE, dest)
+    shutil.copytree(GAMES_OVERLAY, dest, dirs_exist_ok=True)
+    return dest
 
 
 @pytest.fixture
@@ -38,6 +46,11 @@ def config_dir(tmp_path: Path) -> Path:
     dest = tmp_path / "cfg"
     shutil.copytree(FIXTURE, dest)
     return dest
+
+
+@pytest.fixture
+def games_config_dir(tmp_path: Path) -> Path:
+    return games_config(tmp_path / "games-cfg")
 
 
 def put(

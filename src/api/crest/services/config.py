@@ -49,6 +49,7 @@ def break_out(b: Break, default_minutes: int) -> BreakOut:
         icon=b.icon,
         type=b.type,
         steps=[StepOut(**st) for st in b.steps],
+        games=b.games,
         minutes=b.minutes or default_minutes,
         start_label=b.start_label or strategy.default_start_label,
         done_label=b.done_label or strategy.default_done_label,

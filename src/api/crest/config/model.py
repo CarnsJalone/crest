@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from crest.models.enums.break_type import BreakType
+from crest.models.enums.game_id import GameId
 
 Slug = Annotated[
     str,
@@ -93,7 +94,8 @@ class Break(_Strict):
     """Something solid for a rising wave to break on: one thing that helps.
 
     `type` decides how it is done: `guided-instructions` (the default; optional `steps`),
-    `background-task` (go do it away from the screen) or `game` (not available yet). Every break
+    `background-task` (go do it away from the screen) or `game` (a short game; `games` narrows
+    which). Every break
     is started, timed (`minutes`) and ended with a Done button; the labels are configurable.
     """
 
@@ -115,6 +117,11 @@ class Break(_Strict):
     steps: Annotated[list[Step], Field(max_length=20)] = Field(
         default_factory=list, description="Only for guided-instructions"
     )
+    games: Annotated[list[GameId], Field(max_length=20)] = Field(
+        default_factory=list,
+        description="Only for game breaks: the games to pick from at random; empty means every "
+        "game. List one to always play it.",
+    )
     principles: list[Ref] = Field(default_factory=list)
     swells: list[Ref] = Field(
         default_factory=list,
@@ -123,8 +130,10 @@ class Break(_Strict):
 
     @model_validator(mode="after")
     def _fits_type(self) -> "Break":
-        if self.type is BreakType.GAME:
-            raise ValueError("game breaks are not available yet")
+        if self.games and self.type is not BreakType.GAME:
+            raise ValueError(f"games only apply to {BreakType.GAME.value} breaks")
+        if len(set(self.games)) != len(self.games):
+            raise ValueError("games must not repeat")
         if self.steps and self.type is not BreakType.GUIDED_INSTRUCTIONS:
             raise ValueError(f"steps only apply to {BreakType.GUIDED_INSTRUCTIONS.value} breaks")
         return self

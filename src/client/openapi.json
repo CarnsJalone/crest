@@ -2729,6 +2729,13 @@
             "type": "array",
             "title": "Steps"
           },
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/GameId"
+            },
+            "type": "array",
+            "title": "Games"
+          },
           "minutes": {
             "type": "integer",
             "title": "Minutes"
@@ -2748,6 +2755,7 @@
           "name",
           "type",
           "steps",
+          "games",
           "minutes",
           "start_label",
           "done_label"
@@ -2838,6 +2846,16 @@
               }
             ],
             "title": "Check Back Id"
+          },
+          "game": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameId"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -3281,6 +3299,15 @@
           "directions"
         ],
         "title": "ExportOut"
+      },
+      "GameId": {
+        "type": "string",
+        "enum": [
+          "current",
+          "tidepool"
+        ],
+        "title": "GameId",
+        "description": "Ids are permanent analytics keys: never rename one, add a new id instead.\n\nEvery id needs a game in the app (`GAMES` in `src/client/src/app/games/registry.ts`)."
       },
       "GreetingOut": {
         "properties": {
