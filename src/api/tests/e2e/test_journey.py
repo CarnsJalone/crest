@@ -337,6 +337,38 @@ def test_every_break_page_fits_a_small_phone(browser: Any, base_url: str, shots:
 
 
 @pytest.mark.e2e
+def test_every_break_ends_on_a_visible_re_rating(browser: Any, base_url: str, shots: Path) -> None:
+    """After any break of a swell that rates, "How's the wave now?" shows the 1-10 chips.
+
+    Regression: the second rating was missing after some breaks. Each break is finished through
+    the real buttons, and the next one is reached through "I'm still riding", as a person would.
+    """
+    ctx = _context(browser, "Pixel 7", "dark")
+    page = ctx.new_page()
+    api = f"{base_url}/api/v1"
+    for swell in ("bored", "late-night", "stressed", "caught-off-guard"):
+        rates = ctx.request.get(f"{api}/swells/{swell}").json()["swell"]["intensity"]
+        sid = ctx.request.post(f"{api}/sessions", data={"entry": "craving"}).json()["id"]
+        ctx.request.patch(f"{api}/sessions/{sid}", data={"swell_id": swell})
+        for b in ctx.request.get(f"{api}/swells/{swell}").json()["breaks"]:
+            page.goto(f"{base_url}/s/{sid}/b/{b['id']}")
+            print("DBG", swell, b["id"], b["type"], flush=True)
+            _finish_break(page)
+            chips = page.get_by_role("radio", name="7", exact=True)
+            where = f"{swell} / {b['id']}"
+            if rates:
+                sync_api.expect(page.get_by_text("Rate it again (optional)")).to_be_visible()
+                sync_api.expect(chips).to_have_count(1)
+                assert page.locator("label.tap", has_text="7").first.is_visible(), where
+            else:
+                sync_api.expect(chips).to_have_count(0)
+            page.get_by_role("button", name="I'm still riding").click()
+            page.wait_for_url(f"**/s/{sid}/w")
+        ctx.request.patch(f"{api}/sessions/{sid}", data={"outcome": "rode_it_out"})
+    ctx.close()
+
+
+@pytest.mark.e2e
 def test_back_then_resubmit_is_not_a_dead_end(browser: Any, base_url: str, shots: Path) -> None:
     ctx = _context(browser, "Pixel 7", "light")
     page = ctx.new_page()
