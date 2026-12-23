@@ -3,7 +3,7 @@
 # Build context is the REPO ROOT: `docker build -t crest:<version> .`
 
 # ---- web stage: compile the Angular app to static files (it ships inside the Python wheel) ----
-FROM node:22-bookworm-slim AS web
+FROM node:25-bookworm-slim AS web
 WORKDIR /build/src/client
 COPY src/client/package.json src/client/package-lock.json ./
 RUN npm ci
