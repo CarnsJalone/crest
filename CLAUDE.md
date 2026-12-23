@@ -123,8 +123,9 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   (gitignored by the user's choice); they exist in the working copy but not on GitHub. `.rnd/NN.*.md` are numbered; the highest-numbered plan is the current spec (a later plan can be a detour; it says which plan resumes after it). Research behind a plan lives in `.rnd/research/` (`reports/<title>.md`, notes in `research_notes/<title>/`). Opus writes a plan; Sonnet implements it, with code and tests together, then runs every gate. Real name/email as commit author is fine; the privacy rule is about content.
 - Repo is public. CI/release live in `.github/`: `ci.yml` (api, client, image build) gates `release.yml`,
   which on a `vX.Y.Z` tag (must equal `src/api/pyproject.toml` version) pushes the amd64 image to
-  `ghcr.io/<owner>/crest` and cuts a GitHub Release. A version bump also touches `uv.lock`, the version in
-  `crest/main.py` and `src/client/openapi.json` (`crest openapi --write`). MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
+  `ghcr.io/<owner>/crest` and cuts a GitHub Release. The version lives in `src/version.json`; never edit a package's
+  version by hand: `python .dev/version_bump.py --major|--minor|--patch` rewrites every copy, and `--push` also
+  commits, tags and pushes from `main`, which is how a release is made (a new versioned file goes in its `TARGETS`). MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
 - Designs live in `.design/` (FigCraft, `crest.figcraft`; committed, dockerignored; see `.design/README.md`). Its
   `Theme` variables mirror `src/client/src/styles/tokens.css`, which stays the source of truth: change both together.
   The logo is a cresting-wave illustration (the user's artwork, vectorised) used as the c of the "crest" wordmark: the c

@@ -57,6 +57,17 @@ npm run build && npm run e2e   # real browser tests of the built app (below): ab
 database starts as a copy of one that is migrated once; mark a test `empty_db` to migrate it from
 nothing.
 
+## Versions and releases
+
+`src/version.json` holds the version. Never edit the copies in the packages by hand:
+
+```bash
+python .dev/version_bump.py --patch          # or --minor / --major: edits the files only
+python .dev/version_bump.py --patch --push   # from a clean main: commit, tag and push
+```
+
+The pushed tag starts the release workflow: CI, the image on ghcr.io, then the GitHub Release.
+
 ## Browser tests
 
 `test/e2e/` holds Playwright Test (TypeScript) tests of the built app against a real crest.
