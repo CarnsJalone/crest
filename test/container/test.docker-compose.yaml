@@ -1,0 +1,26 @@
+# A crest to poke at by hand, on rootless podman. From this folder:
+#
+#   podman compose -f test.docker-compose.yaml up -d
+#   podman compose -f test.docker-compose.yaml down
+#
+# `podman compose` may need the API socket: systemctl --user start podman.socket
+services:
+  crest:
+    image: ghcr.io/carnsjalone/crest:${CREST_TAG:-latest}
+    ports:
+      - "127.0.0.1:${CREST_PORT:-8000}:8000"
+    # The image runs as uid 999. Map your user onto it, so crest can write ./data and you own the files.
+    userns_mode: "keep-id:uid=999,gid=999"
+    volumes:
+      # :Z lets SELinux hosts read the folders (it relabels them).
+      - ./config:/config:ro,Z
+      - ./data:/data:Z
+    environment:
+      CREST_LOG_LEVEL: info # lower case on releases up to 0.2.2
+    # podman ignores the image's own health check.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3

@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from alembic.autogenerate import compare_metadata
@@ -7,12 +8,14 @@ from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from crest.main import create_app
 from crest.migrate import downgrade_to_base, upgrade_to_head
 from crest.models.base import Base
 from crest.models.config_version import ConfigVersion
 from crest.models.enums.config_source import ConfigSource
 from crest.models.enums.session_entry import SessionEntry
 from crest.models.urge_session import UrgeSession
+from crest.settings import Settings
 
 pytestmark = pytest.mark.empty_db
 
@@ -164,3 +167,15 @@ def test_unknown_revision_is_refused(engine: Engine) -> None:
             "a7c9e1b3d5f6"
         )
         assert "swell" not in inspect(conn).get_table_names()
+
+
+def test_an_unwritable_data_folder_is_explained(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    blocker = tmp_path / "data"
+    blocker.write_text("a file where the folder should be")  # unwritable on every OS
+    settings = Settings(_env_file=None, env="test", database_path=blocker / "crest.db")  # type: ignore[call-arg]
+    with pytest.raises(SystemExit) as stopped:
+        create_app(settings)
+    assert stopped.value.code == 1
+    assert "writable volume" in caplog.text and blocker.as_posix() in caplog.text

@@ -21,7 +21,7 @@ from crest.auth.passwords import make_hasher
 from crest.auth.throttle import Throttle
 from crest.bootstrap import ConfigNotFound, boot
 from crest.config.validator import ConfigValidationError
-from crest.db import make_engine, make_session_factory, session_scope
+from crest.db import DataNotWritable, make_engine, make_session_factory, session_scope
 from crest.models.base import utcnow
 from crest.services.auth_providers import AuthProviderService
 from crest.settings import Settings, get_settings
@@ -36,7 +36,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     logging.basicConfig(
         level=settings.log_level.upper(), format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
-    engine = make_engine(settings)
+    try:
+        engine = make_engine(settings)
+    except DataNotWritable as e:
+        # A setup mistake, not a bug: say what to do, without a traceback burying it.
+        log.error("refusing to start: %s", e)
+        raise SystemExit(1) from e
     factory = make_session_factory(engine)
 
     @asynccontextmanager

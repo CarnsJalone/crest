@@ -66,4 +66,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"]
 
-CMD ["sh", "-c", "exec uvicorn crest.main:create_app --factory --host \"$HOST\" --port \"$PORT\" --log-level \"$CREST_LOG_LEVEL\" --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "exec uvicorn crest.main:create_app --factory --host \"$HOST\" --port \"$PORT\" --log-level \"$(echo \"$CREST_LOG_LEVEL\" | tr '[:upper:]' '[:lower:]')\" --proxy-headers --forwarded-allow-ips='*'"]

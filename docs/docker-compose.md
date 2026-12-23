@@ -3,14 +3,12 @@
 The short version is in the [README](../README.md#self-host-with-docker-compose). This page is the
 full set of knobs. crest is one container with one SQLite file, so it is small to run.
 
-Replace `OWNER` in the image name with the GitHub owner the image is published under.
-
 ## The full compose file
 
 ```yaml
 services:
   crest:
-    image: ghcr.io/OWNER/crest:latest
+    image: ghcr.io/carnsjalone/crest:latest
     restart: unless-stopped
     ports:
       - "8000:8000"
@@ -57,6 +55,31 @@ volumes:
 
 Every setting is a `CREST_*` environment variable, read by `src/api/crest/settings.py`. Sign-in
 settings, provider rules and recovery commands are in [auth.md](auth.md).
+
+## With podman
+
+The same image runs under podman, without compose. A named volume needs no setup:
+
+```bash
+podman run -d --name crest -p 8000:8000 -v crest-data:/data \
+  --health-cmd="python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')\"" \
+  ghcr.io/carnsjalone/crest:latest
+```
+
+podman ignores the image's own health check, so pass `--health-cmd` as above if you want one.
+
+To keep the database in a folder of your own (rootless podman), map your user onto the image's user
+(uid 999), or crest cannot write there:
+
+```bash
+mkdir -p crest-data
+podman run -d --name crest -p 8000:8000 \
+  --userns=keep-id:uid=999,gid=999 -v ./crest-data:/data:Z \
+  ghcr.io/carnsjalone/crest:latest
+```
+
+The files then belong to you. `:Z` is for SELinux hosts and relabels the folder, so give crest a
+folder of its own. `/data` is required in both forms. Releases up to 0.2.2 also need `CREST_LOG_LEVEL` in lower case.
 
 ## Volumes
 
