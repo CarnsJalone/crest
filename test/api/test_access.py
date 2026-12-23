@@ -124,7 +124,7 @@ def test_every_route_is_in_the_table(app_client: TestClient) -> None:
     listed = PUBLIC | MEMBER | ADMIN
     assert not (PUBLIC & MEMBER or PUBLIC & ADMIN or MEMBER & ADMIN), "a route has two levels"
     assert real_routes(app_client) == listed, (
-        "a route is missing from (or extra in) the access table in tests/test_access.py"
+        "a route is missing from (or extra in) the access table in test/api/test_access.py"
     )
 
 

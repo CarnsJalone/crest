@@ -111,7 +111,7 @@ test.describe('a locked swell', () => {
       .getByRole('link', { name: 'Download crest-config.zip' })
       .getAttribute('href'))!;
     const res = await api.get(href);
-    // The zip's file names are asserted by the API test (tests/test_side_by_side.py).
+    // The zip's file names are asserted by the API test (test/api/test_side_by_side.py).
     expect(res.ok()).toBe(true);
     expect(res.headers()['content-type']).toBe('application/zip');
   });

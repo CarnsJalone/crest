@@ -1,6 +1,6 @@
 /**
  * Games in a real browser, on the built app: each game plays through a real game break.
- * Uses the pinned fixture game breaks (tests/fixtures/games), so every run plays the same game.
+ * Uses the pinned fixture game breaks (test/api/fixtures/games), so every run plays the same game.
  */
 import { PINNED } from './support/devices';
 import { expectFits, expectNoScroll } from './support/fits';
