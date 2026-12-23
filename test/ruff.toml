@@ -1,0 +1,3 @@
+# The same lint rules as the API; `uv run ruff check . ../../test` from src/api.
+extend = "../src/api/pyproject.toml"
+src = [".", "../src/api"]

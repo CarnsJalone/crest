@@ -2,4 +2,3 @@ node_modules
 .angular
 dist
 *.local
-/e2e/__screenshots__/

@@ -1,11 +1,11 @@
 /**
- * Real-browser tests of the built app against a real crest (src/client/e2e, .rnd/17).
+ * Real-browser tests of the built app against a real crest (test/e2e, .rnd/17).
  * Needs `npm run build` first. `npm run e2e` is the everyday run; `npm run e2e:matrix` adds the
  * device x theme matrix and the screenshot diffs (by hand, at milestones).
  */
 import { availableParallelism } from 'node:os';
 import { defineConfig, type Project } from '@playwright/test';
-import { DEVICES } from './e2e/support/devices';
+import { DEVICES } from '../../test/e2e/support/devices';
 
 const MATRIX = process.env['CREST_E2E_MATRIX'] === '1';
 
@@ -62,9 +62,9 @@ if (MATRIX) {
 }
 
 export default defineConfig({
-  testDir: 'e2e',
+  testDir: '../../test/e2e',
   testMatch: '**/*.spec.ts',
-  globalSetup: './e2e/global-setup.ts',
+  globalSetup: '../../test/e2e/global-setup.ts',
   fullyParallel: true,
   // Half the logical cores: more workers only fight over the same physical ones.
   workers: process.env['CI'] ? 2 : Math.max(2, Math.floor(availableParallelism() / 2)),

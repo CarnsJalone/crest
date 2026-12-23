@@ -26,9 +26,9 @@ jobs:
           enable-cache: true
           cache-dependency-glob: src/api/uv.lock
       - run: uv sync --locked
-      - run: uv run ruff check .
+      - run: uv run ruff check . ../../test
       - run: uv run pyright
-      # Browser tests live in the client (client-e2e below); these run in parallel with no browser.
+      # Tests live in test/. Browser tests run in client-e2e below; these run in parallel with no browser.
       - run: uv run pytest
       - run: uv run crest schema --check schema
 

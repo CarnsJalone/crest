@@ -32,13 +32,12 @@
 .git/
 /.design/
 .vscode/
-/src/api/tests/
 /Dockerfile
 /.dockerignore
 **/.gitignore
 
-# Browser tests and their output: not part of the image.
-/src/client/e2e/
+# Tests and browser-test output: not part of the image.
+/test/
 /src/client/playwright.config.ts
 /src/client/test-results/
 /src/client/playwright-report/

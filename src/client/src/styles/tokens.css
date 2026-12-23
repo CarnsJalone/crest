@@ -1,4 +1,4 @@
-/* Design tokens. tests/test_design.py checks contrast between these pairs in both themes. */
+/* Design tokens. test/api/test_design.py checks contrast between these pairs in both themes. */
 /* tokens:light */
 :root {
   --bg: #f4f9fa;

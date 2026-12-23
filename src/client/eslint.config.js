@@ -59,7 +59,7 @@ module.exports = defineConfig([
   {
     // Games are plain TypeScript: no framework, so a game chunk stays tiny and portable.
     files: ['src/app/games/**/*.ts'],
-    ignores: ['src/app/games/stage/**', '**/*.spec.ts', 'src/app/games/test-env.ts'],
+    ignores: ['src/app/games/stage/**'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -77,8 +77,6 @@ module.exports = defineConfig([
     ignores: [
       'src/app/games/kit/**',
       'src/app/games/stage/**',
-      '**/*.spec.ts',
-      'src/app/games/test-env.ts',
     ],
     rules: {
       'no-restricted-globals': [
@@ -108,8 +106,6 @@ module.exports = defineConfig([
       'src/app/games/kit/**',
       'src/app/games/stage/**',
       'src/app/games/quality/**',
-      '**/*.spec.ts',
-      'src/app/games/test-env.ts',
     ],
     rules: {
       'id-denylist': [

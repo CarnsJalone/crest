@@ -42,7 +42,7 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   `crest/config/builtin.py`) as the bottom layer: files > built-ins > app items, shown files, app
   items, then built-ins. They are synced at every startup (never seeded by a migration, which the
   sync would archive), read-only, left out of export, and replaced by a file with the same id. Ids are
-  permanent analytics keys. Tests run on `tests/fixtures/config`, not `examples/config`.
+  permanent analytics keys. Tests run on `test/api/fixtures/config`, not `examples/config`.
   **Shape** (`/shape`, `services/shape.py`) makes items in the app: they live in `config_item`, are merged
   with the files at startup (the file wins on an id clash; the app copy is dropped), validated together,
   and synced as a new config version on every write. File items are read-only in the API and UI; the
@@ -70,11 +70,15 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
 - UI: an Angular SPA in `src/client/` (M6, spec `.rnd/04`; the old JinjaX/htmx/Alpine UI is gone). It talks only to `/api/v1`, using types generated from OpenAPI (`crest openapi` → `src/client/openapi.json` → `npm run api:types`; both are drift-checked). Signals, standalone,
   OnPush, zoneless; feature stores and presentational `shared/ui` components; Chart.js only in the lazy
   reports chunk. The prod build is served by FastAPI from `src/api/crest/spa/`, so there is one image. Style only with
-  the semantic token utilities (`bg-surface`, `text-ink`, ...); `tests/test_design.py` enforces contrast.
+  the semantic token utilities (`bg-surface`, `text-ink`, ...); `test/api/test_design.py` enforces contrast.
   Every UI component appears in the dev gallery. The initial CSS+JS stays under 110 KB gz (`src/api/tools/check_budget.py`; keep it lean, so new features load as lazy chunks, e.g. the check-back prompt mounts itself after first paint). Route-level stores read route params from the guard, not at construction.
+- **All tests live in `test/`**, outside the packages: `api/` (pytest, run from `src/api/`; imports are
+  `from api.…`), `client/` (vitest specs and their helpers, mirroring `src/client/src/`) and `e2e/`. Commands
+  still run from `src/api/` and `src/client/`. `test/node_modules` is a link to the client's, made by its
+  `postinstall` (`tools/link-test-modules.mjs`). No test files under `src/`.
 - **Tests are fast on purpose** (`.rnd/17`, how-to in `docs/dev.md`): API tests (`uv run pytest`) run on all cores
   from a pre-migrated database and use no browser. UI tests are vitest/jsdom (`npm test`) or Playwright Test in
-  `src/client/e2e/` against a real crest (`npm run build` first; one server per worker, a new account per test,
+  `test/e2e/` against a real crest (`npm run build` first; one server per worker, a new account per test,
   a private server for anything that changes the shared library). e2e never sleeps or waits for network idle
   (lint-enforced), runs with reduced motion unless a test is about motion, and fails on any console error. Keep each
   run fast: a slow test is a bug, and so is a flaky one (no retries).
@@ -94,19 +98,19 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   One lazy chunk per game, under a 16 KB gz budget in `check_budget.py`. Only `games/kit/` may touch frames,
   timers, input, resize or randomness, and only `games/stage/` may import Angular (lint-enforced). When time is
   up the stage stops the game and a wave washes it away. No scores, streaks or losing. `/dev/games` is the lab.
-  Every game exports a pure `GameModel` (`games/model.ts`) and a manifest; `games/quality/<id>.quality.spec.ts` (`npm run test:quality`, separate from `npm test`, one file per game) holds it to a mechanized
+  Every game exports a pure `GameModel` (`games/model.ts`) and a manifest; `test/client/app/games/quality/<id>.quality.spec.ts` (`npm run test:quality`, separate from `npm test`, one file per game) holds it to a mechanized
   depth/fairness/onboarding standard (bots vs a rote habit, solver, adaptivity). Never loosen `quality/thresholds.ts` to pass: change the game.
 - **Accounts** (`.rnd/14`, `docs/auth.md`): local accounts (Argon2id) plus OIDC providers (`joserfc` + `requests`,
   `crest/auth/oidc/`), opaque cookie sessions (only the hash is stored). `/api/v1` has three routers: `public`,
   `members` (dependency `current_user`, the one seam for future API tokens) and `admins` (`require_admin`);
-  `tests/test_access.py` checks every route in the OpenAPI document, so a new route must land in the right one.
+  `test/api/test_access.py` checks every route in the OpenAPI document, so a new route must land in the right one.
   Each user has a private journal: repositories and services take a required `user_id` (`None` only for the
   background dispatcher) and another user's id is a 404. Admins shape the one shared library. Name and
   timezone live on the account (the `crest.yaml` `profile` is deprecated: warned, never required). Providers
   are `integration` rows (`category="auth"`); one may come from `CREST_OIDC_*` (locked). Client: `AuthStore`
   is loaded by the app initializer, `authGuard`/`adminGuard`/`guestGuard` gate routes, nav items carry
   `adminOnly`, and a 401 anywhere sends the person to `/login?next=`. Browser tests get a new account per test
-  (`src/client/e2e/fixtures`); API tests use `SignedInClient` / `owner_of(db)`.
+  (`test/e2e/fixtures`); API tests use `SignedInClient` / `owner_of(db)`.
 - Build in milestone order (PLAN.md §9) and stop after each milestone with a short demo note.
   The full browser device x theme matrix with screenshot diffs (`npm run e2e:matrix`, `docs/dev.md`) runs only by hand, at a
   milestone; everyday `npm run e2e` runs the default projects (CI too).
@@ -119,7 +123,8 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   (gitignored by the user's choice); they exist in the working copy but not on GitHub. `.rnd/NN.*.md` are numbered; the highest-numbered plan is the current spec (a later plan can be a detour; it says which plan resumes after it). Research behind a plan lives in `.rnd/research/` (`reports/<title>.md`, notes in `research_notes/<title>/`). Opus writes a plan; Sonnet implements it, with code and tests together, then runs every gate. Real name/email as commit author is fine; the privacy rule is about content.
 - Repo is public. CI/release live in `.github/`: `ci.yml` (api, client, image build) gates `release.yml`,
   which on a `vX.Y.Z` tag (must equal `src/api/pyproject.toml` version) pushes the amd64 image to
-  `ghcr.io/<owner>/crest` and cuts a GitHub Release. MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
+  `ghcr.io/<owner>/crest` and cuts a GitHub Release. A version bump also touches `uv.lock`, the version in
+  `crest/main.py` and `src/client/openapi.json` (`crest openapi --write`). MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
 - Designs live in `.design/` (FigCraft, `crest.figcraft`; committed, dockerignored; see `.design/README.md`). Its
   `Theme` variables mirror `src/client/src/styles/tokens.css`, which stays the source of truth: change both together.
   The logo is a cresting-wave illustration (the user's artwork, vectorised) used as the c of the "crest" wordmark: the c

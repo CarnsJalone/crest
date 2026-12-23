@@ -44,7 +44,7 @@ All of these must pass before a change is done:
 
 ```bash
 # API (src/api): lint, types, and the tests, which run in parallel and use no browser
-uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest
+uv run ruff check . ../../test && uv run ruff format --check . ../../test && uv run pyright && uv run pytest
 
 # Client (src/client)
 npm run lint && npm run api:check && npm run e2e:types
@@ -59,7 +59,7 @@ nothing.
 
 ## Browser tests
 
-`src/client/e2e/` holds Playwright Test (TypeScript) tests of the built app against a real crest.
+`test/e2e/` holds Playwright Test (TypeScript) tests of the built app against a real crest.
 They need `npm run build` first (the run says so if it is missing or stale) and Chrome
 (`CREST_E2E_CHROMIUM=1` uses Playwright's own Chromium after `npx playwright install chromium`).
 
@@ -67,7 +67,7 @@ They need `npm run build` first (the run says so if it is missing or stale) and 
   reads `src/api/.env` or your `CREST_*` variables. Each test gets a new account on it
   (`role` is `admin` unless a test says otherwise), so tests do not share waves.
 - A test that changes the shared library, restarts the server, or needs no account yet takes a
-  server of its own: `test.use({ own: { kind: 'app' } })`. See `e2e/fixtures/`.
+  server of its own: `test.use({ own: { kind: 'app' } })`. See `test/e2e/fixtures/`.
 - Animations are off (`reducedMotion`) unless a test is about motion. Never sleep or wait for the
   network to go quiet: wait for what the test expects (lint enforces it). Use `page.clock` for time.
 - Tags choose where a test runs. Untagged: once, on a Pixel 7 in light. `@layout`: also on a 320 px
@@ -83,7 +83,7 @@ npm run e2e:matrix -- --update-snapshots   # after an intended visual change
 npm run e2e:ui               # Playwright's UI mode, to watch and debug
 ```
 
-Screenshot baselines are per platform (`e2e/__screenshots__/<platform>/`), so run the matrix on
+Screenshot baselines are per platform (`test/e2e/__screenshots__/<platform>/`), so run the matrix on
 your own OS, and a new platform starts by writing its own with `--update-snapshots`. A failing
 test leaves a screenshot in `test-results/` (set `CREST_E2E_TRACE=on` for a trace).
 
@@ -95,7 +95,7 @@ Edit the models in `crest/models/`, then:
 CREST_DATABASE_PATH=/tmp/autogen.db uv run alembic revision --autogenerate -m "describe change"
 ```
 
-Review the generated file. `tests/test_db.py::test_models_match_migrations` fails if you forget.
+Review the generated file. `test/api/test_db.py::test_models_match_migrations` fails if you forget.
 Migrations run automatically at startup (`crest migrate` runs them by hand).
 
 ## Schemas
