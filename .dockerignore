@@ -30,6 +30,7 @@
 
 # Dev-only.
 .git/
+/.design/
 .vscode/
 /src/api/tests/
 /Dockerfile

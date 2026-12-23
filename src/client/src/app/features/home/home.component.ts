@@ -25,10 +25,7 @@ import { HomeStore } from './home.store';
       <crest-alert [message]="e.message" />
     }
     @if (store.wave(); as wave) {
-      <section
-        class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4"
-        aria-labelledby="checkback"
-      >
+      <section class="tide-list wave-rule gap-3 pb-6" aria-labelledby="checkback">
         <h2 id="checkback" class="text-xl">
           {{ store.checkBackDue() ? 'Earlier you were riding a wave.' : "You're riding a wave." }}
           How did it go?

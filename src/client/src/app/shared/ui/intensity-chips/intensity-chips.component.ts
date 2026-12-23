@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { ClearButtonComponent } from '../clear-button/clear-button.component';
 
 let next = 0;
 
 /** 1-10 as big chips (a radio group), not a thin slider. Optional groups can be cleared. */
 @Component({
   selector: 'crest-intensity-chips',
+  imports: [ClearButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<fieldset class="flex flex-col gap-3" [attr.aria-describedby]="id + '-scale'">
     <legend class="mb-3 font-semibold">{{ legend() }}</legend>
@@ -27,20 +29,20 @@ let next = 0;
     <div [id]="id + '-scale'" class="flex justify-between text-sm text-muted">
       <span>1 is barely there</span><span>10 is overwhelming</span>
     </div>
-    @if (value() !== null) {
-      <button
-        type="button"
-        class="tap w-fit self-start rounded-xl px-3 text-muted underline underline-offset-4"
-        (click)="value.set(null)"
-      >
-        Clear
-      </button>
+    @if (clear() === 'inline') {
+      <crest-clear-button
+        label="Clear rating"
+        [active]="value() !== null"
+        (cleared)="value.set(null)"
+      />
     }
   </fieldset>`,
 })
 export class IntensityChipsComponent {
   readonly legend = input('How strong is it?');
   readonly value = model<number | null>(null);
+  /** `inline`: a right-aligned Clear under the scale. `none`: the page places its own. */
+  readonly clear = input<'inline' | 'none'>('inline');
   protected readonly levels = Array.from({ length: 10 }, (_, i) => i + 1);
   protected readonly id = `crest-intensity-${next++}`;
 }

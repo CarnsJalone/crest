@@ -29,6 +29,7 @@ import { BREAK_HOST } from './break-host';
   selector: 'crest-game-break',
   imports: [ButtonComponent, GameStageComponent, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'empty:hidden' },
   template: `@if (!running()) {
       @if (pinned(); as g) {
         <p class="font-serif text-xl">{{ g.title }}</p>
@@ -57,10 +58,7 @@ import { BREAK_HOST } from './break-host';
         </button>
       </div>
       @if (help()) {
-        <section
-          class="rounded-2xl border border-line bg-surface p-4 text-sm"
-          aria-label="How to play"
-        >
+        <section class="tide-list wave-rule gap-1 pb-5 text-sm" aria-label="How to play">
           <p>{{ p.info.goal }}</p>
           <p class="mt-1 text-muted">{{ p.info.seeIt }}</p>
           <p class="mt-1 text-muted">{{ controls(p.info) }}</p>
@@ -69,7 +67,7 @@ import { BREAK_HOST } from './break-host';
           </button>
         </section>
       }
-      <div class="w-full" style="height: clamp(280px, calc(100dvh - 22rem), 125vw)">
+      <div class="w-full" style="height: clamp(280px, calc(100dvh - 28rem), 125vw)">
         <crest-game-stage
           [game]="p.id"
           [seed]="p.seed"

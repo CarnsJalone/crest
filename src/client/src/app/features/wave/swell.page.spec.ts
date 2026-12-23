@@ -1,10 +1,11 @@
 import { provideHttpClient } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { signal, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import type { BreakRun, Session, SwellDetail } from '../../core/api/models';
+import { PREFERS_REDUCED_MOTION, RANDOM } from '../../core/tokens';
 import { SwellPage } from './swell.page';
 import { WaveStore } from './wave.store';
 
@@ -30,13 +31,14 @@ const ran = (breakId: string, position: number): BreakRun => ({
   check_back_id: null,
 });
 
-async function render(runs: BreakRun[]): Promise<HTMLElement> {
+async function render(runs: BreakRun[], extra: Provider[] = []): Promise<HTMLElement> {
   const store = {
     sid: 'sid1',
     swell: signal(detail),
     session: signal({ id: 'sid1', break_runs: runs } as unknown as Session),
     principles: { value: signal([]) },
     log: () => Promise.resolve(),
+    picked: () => Promise.resolve(),
   };
   TestBed.configureTestingModule({
     providers: [
@@ -44,6 +46,7 @@ async function render(runs: BreakRun[]): Promise<HTMLElement> {
       provideRouter([]),
       { provide: WaveStore, useValue: store },
       { provide: ApiClient, useValue: { principles: () => of([]) } },
+      ...extra,
     ],
   });
   const f = TestBed.createComponent(SwellPage);
@@ -63,5 +66,25 @@ describe('swell page', () => {
     expect(el.textContent).toContain('Still riding. Pick one more thing to try:');
     const cards = Array.from(el.querySelectorAll('a[crest-option-card]'));
     expect(cards.map((c) => c.textContent?.includes('Tried this wave'))).toEqual([true, false]);
+  });
+
+  it('"I can\'t decide" lights the rows already on screen, with no second copy of the breaks', async () => {
+    const el = await render(
+      [],
+      [
+        { provide: RANDOM, useValue: () => 0.99 }, // the last break
+        { provide: PREFERS_REDUCED_MOTION, useValue: () => true },
+      ],
+    );
+    const button = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes("I can't decide"),
+    ) as HTMLButtonElement;
+    button.click();
+    await new Promise((r) => setTimeout(r, 0));
+    const titles = Array.from(el.querySelectorAll('.tide-heading')).map((h) => h.textContent);
+    expect(titles).toEqual(['Walk', 'Call']); // each break once, never a second copy
+    expect(el.querySelectorAll('li').length).toBe(0);
+    const rows = Array.from(el.querySelectorAll('a[crest-option-card]'));
+    expect(rows.map((r) => r.hasAttribute('data-lit'))).toEqual([false, true]);
   });
 });

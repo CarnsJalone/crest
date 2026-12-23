@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
 import { OptionCardComponent } from '../../shared/ui/option-card/option-card.component';
@@ -36,9 +44,15 @@ const SETTLE_MS = 700;
       {{ tried().size ? 'Still riding. Pick one more thing to try:' : 'Pick one thing to try:' }}
     </p>
     @if (picks().length > 1) {
-      <crest-randomizer [items]="picks()" (chosen)="onPicked($event)" />
+      <crest-randomizer [items]="picks()" [(active)]="active" (chosen)="onPicked($event)" />
     }
-    <div class="flex flex-col gap-3">
+    <div
+      class="tide-list"
+      [class.pointer-events-none]="locked()"
+      [class.tide-instant]="locked()"
+      [attr.aria-disabled]="locked() ? 'true' : null"
+      [attr.inert]="locked() ? '' : null"
+    >
       @for (b of detail.breaks; track b.id) {
         <a
           crest-option-card
@@ -47,6 +61,8 @@ const SETTLE_MS = 700;
           [detail]="b.description ?? ''"
           [icon]="b.icon ?? 'circle'"
           [tag]="tried().has(b.id) ? 'Tried this wave' : ''"
+          [compact]="true"
+          [lit]="active() === b.id"
         ></a>
       }
     </div>
@@ -72,6 +88,15 @@ export class SwellPage {
     () => new Set((this.store.session()?.break_runs ?? []).map((r) => r.break_id)),
   );
 
+  /** The break being lit by "I can't decide" (an id). */
+  protected readonly active = signal<string | null>(null);
+  private readonly picker = viewChild(RandomizerComponent);
+  private readonly settling = signal(false);
+  /** While the shuffle runs and settles, the rows ignore taps, so a tap cannot race the pick. */
+  protected readonly locked = computed(
+    () => (this.picker()?.spinning() ?? false) || this.settling(),
+  );
+
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -80,6 +105,10 @@ export class SwellPage {
   }
 
   protected onPicked(p: Picked): void {
-    this.timer = setTimeout(() => void this.store.picked(p.id, p.candidates), SETTLE_MS);
+    this.settling.set(true);
+    this.timer = setTimeout(
+      () => void this.store.picked(p.id, p.candidates).finally(() => this.settling.set(false)),
+      SETTLE_MS,
+    );
   }
 }

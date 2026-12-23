@@ -128,6 +128,29 @@ describe('break page', () => {
     expect(seen).toHaveBeenCalledWith('cb1');
   });
 
+  it('the "Time\'s up" message lives inside the polite live region, which is the timer panel', async () => {
+    const { f } = setup(detail('background-task'), run(-5_000));
+    await settle();
+    await f.whenStable();
+    const live = Array.from(
+      f.nativeElement.querySelectorAll('[aria-live="polite"]'),
+    ) as HTMLElement[];
+    expect(live.filter((e) => e.textContent?.includes("Time's up"))).toHaveLength(1);
+    expect(live.every((e) => (e.textContent ?? '').trim() !== '')).toBe(true);
+  });
+
+  it('before it starts no direct child is an empty slot (an empty view host is hidden)', async () => {
+    const { f } = setup(detail('guided-instructions'), null);
+    await settle();
+    await f.whenStable();
+    const kids = Array.from(f.nativeElement.children) as HTMLElement[];
+    for (const k of kids) {
+      const hasContent = (k.textContent ?? '').trim() !== '' || k.children.length > 0;
+      expect(hasContent || k.classList.contains('empty:hidden')).toBe(true);
+    }
+    expect(f.nativeElement.querySelector(':scope > div[aria-live]')).toBeNull();
+  });
+
   it('a page that is not visible does not mark it seen, until it becomes visible', async () => {
     let state: DocumentVisibilityState = 'hidden';
     vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => state);

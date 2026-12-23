@@ -124,6 +124,91 @@
       position: static;
     }
   }
+  /* Tide lines: a hand-drawn wave rule divides a list, and choosing fills a row with water.
+     The rule is a masked line (so it takes any token colour); the tile is 40px, ~2.5 crests/100px. */
+  .wave-rule::after,
+  .tide-list::before,
+  .tide-list::after {
+    content: '';
+    display: block;
+    height: 6px;
+    background-color: var(--line);
+    pointer-events: none;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='6' viewBox='0 0 40 6'%3E%3Cpath d='M0 3Q10 0 20 3T40 3' fill='none' stroke='black' stroke-width='1.2'/%3E%3C/svg%3E")
+      repeat-x left center / 40px 6px;
+  }
+  .wave-rule {
+    position: relative;
+  }
+  .wave-rule::after {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+  }
+  /* A list of tide rows starts on a wave (rows bring their own bottom wave). */
+  .tide-list {
+    display: flex;
+    flex-direction: column;
+  }
+  .tide-list::after {
+    display: none;
+  }
+  /* State is three custom properties: how full the water is and the two text colours. */
+  .tide-row {
+    --water: 0;
+    --ink-h: var(--ink);
+    --ink-d: var(--muted);
+    position: relative;
+    isolation: isolate;
+  }
+  .tide-fill {
+    @apply absolute inset-x-0 top-0 bottom-1 -z-10 origin-bottom rounded-xl bg-primary-soft transition-transform duration-200 ease-out;
+    transform: scaleY(var(--water));
+  }
+  /* While "I can't decide" shuffles, the lit row changes faster than water can rise. */
+  .tide-instant :is(.tide-fill, .tide-heading, .tide-detail) {
+    transition-duration: 0s;
+  }
+  .tide-crest {
+    @apply absolute inset-y-1 start-0 w-[3px] rounded-full bg-primary;
+  }
+  .tide-heading,
+  .tide-detail {
+    transition: color 200ms ease-out;
+  }
+  .tide-heading {
+    color: var(--ink-h);
+  }
+  .tide-detail {
+    color: var(--ink-d);
+  }
+  .tide-row:is(
+    :active:not(:disabled, [aria-disabled='true']),
+    :focus-visible,
+    [data-lit],
+    :has(:checked)
+  ) {
+    --water: 1;
+    --ink-h: var(--on-primary-soft);
+    --ink-d: var(--on-primary-soft);
+  }
+  @media (hover: hover) {
+    .tide-row:hover:not(:disabled, [aria-disabled='true']) {
+      --water: 1;
+      --ink-h: var(--on-primary-soft);
+      --ink-d: var(--on-primary-soft);
+    }
+  }
+  /* A sandbar: sand with a wave-cut top edge (the 8px strip), square-ish at the bottom. */
+  .sandbar {
+    background-color: var(--sand);
+    color: var(--on-sand);
+    border-radius: 0 0 0.5rem 0.5rem;
+    mask:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8' viewBox='0 0 48 8'%3E%3Cpath d='M0 8V4Q12 0 24 4T48 4V8Z' fill='black'/%3E%3C/svg%3E")
+        repeat-x left top / 48px 8px,
+      linear-gradient(#000, #000) left bottom / 100% calc(100% - 7px) no-repeat;
+  }
   .scroll-area {
     overscroll-behavior: contain;
   }
