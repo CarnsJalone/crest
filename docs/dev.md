@@ -43,16 +43,49 @@ load 110 KB, each game 16 KB): `uv run python tools/check_budget.py`.
 All of these must pass before a change is done:
 
 ```bash
-# build the client first (cd ../client && npm run build); pytest includes the browser e2e (needs Chrome)
+# API (src/api): lint, types, and the tests, which run in parallel and use no browser
 uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest
+
+# Client (src/client)
+npm run lint && npm run api:check && npm run e2e:types
+npm test                # unit and component tests (vitest, jsdom): about 20 s
+npm run test:quality    # the games' quality standard, one file per game, in parallel: about 30 s
+npm run build && npm run e2e   # real browser tests of the built app (below): about 1 minute
 ```
 
-By default each e2e test that loops over devices and themes runs once, on the first device and theme
-it lists. At a milestone, run the full device x theme matrix by hand (it takes several minutes):
+`uv run pytest` runs on all cores (`-n auto`). Use `-n0` to debug one test (pdb, `-x`). Each test's
+database starts as a copy of one that is migrated once; mark a test `empty_db` to migrate it from
+nothing.
+
+## Browser tests
+
+`src/client/e2e/` holds Playwright Test (TypeScript) tests of the built app against a real crest.
+They need `npm run build` first (the run says so if it is missing or stale) and Chrome
+(`CREST_E2E_CHROMIUM=1` uses Playwright's own Chromium after `npx playwright install chromium`).
+
+- Each worker starts its own crest on a free port, in a temp dir, with its own database; it never
+  reads `src/api/.env` or your `CREST_*` variables. Each test gets a new account on it
+  (`role` is `admin` unless a test says otherwise), so tests do not share waves.
+- A test that changes the shared library, restarts the server, or needs no account yet takes a
+  server of its own: `test.use({ own: { kind: 'app' } })`. See `e2e/fixtures/`.
+- Animations are off (`reducedMotion`) unless a test is about motion. Never sleep or wait for the
+  network to go quiet: wait for what the test expects (lint enforces it). Use `page.clock` for time.
+- Tags choose where a test runs. Untagged: once, on a Pixel 7 in light. `@layout`: also on a 320 px
+  phone and a desktop in dark. `@pinned`: the test picks its own device (`support/devices.ts`).
+  `@matrix`: every device and theme in the matrix. `@slow`: matrix run only.
+- A console error or page error fails a test. A test that expects one (a deliberate 404 or 409) sets
+  `strictErrors: false`.
 
 ```bash
-uv run pytest tests/e2e --matrix
+npm run e2e                  # everyday: about 1 minute
+npm run e2e:matrix           # by hand, at a milestone: 7 devices x light/dark, screenshot diffs
+npm run e2e:matrix -- --update-snapshots   # after an intended visual change
+npm run e2e:ui               # Playwright's UI mode, to watch and debug
 ```
+
+Screenshot baselines are per platform (`e2e/__screenshots__/<platform>/`), so run the matrix on
+your own OS, and a new platform starts by writing its own with `--update-snapshots`. A failing
+test leaves a screenshot in `test-results/` (set `CREST_E2E_TRACE=on` for a trace).
 
 ## Database changes
 

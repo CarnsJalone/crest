@@ -13,6 +13,9 @@ data/
 /src/api/crest/spa/
 /src/client/node_modules/
 /src/client/.angular/
+/src/client/test-results/
+/src/client/playwright-report/
+/src/client/blob-report/
 
 # Tooling state
 .venv/

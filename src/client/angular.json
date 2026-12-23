@@ -25,9 +25,7 @@
                 "input": "public"
               }
             ],
-            "styles": [
-              "src/styles.css"
-            ],
+            "styles": ["src/styles.css"],
             "outputPath": {
               "base": "../api/crest/spa",
               "browser": ""
@@ -85,7 +83,16 @@
           }
         },
         "test": {
-          "builder": "@angular/build:unit-test"
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "exclude": ["**/*.quality.spec.ts"]
+          },
+          "configurations": {
+            "quality": {
+              "include": ["**/*.quality.spec.ts"],
+              "exclude": []
+            }
+          }
         }
       }
     }

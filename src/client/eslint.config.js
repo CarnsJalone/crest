@@ -5,7 +5,15 @@ const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 
 module.exports = defineConfig([
-  { ignores: ['src/app/core/api/schema.d.ts', '.angular/**', 'node_modules/**'] },
+  {
+    ignores: [
+      'src/app/core/api/schema.d.ts',
+      '.angular/**',
+      'node_modules/**',
+      'test-results/**',
+      'playwright-report/**',
+    ],
+  },
   {
     files: ['**/*.ts'],
     extends: [
@@ -28,6 +36,24 @@ module.exports = defineConfig([
       '@angular-eslint/prefer-signals': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/consistent-type-imports': 'error',
+    },
+  },
+  {
+    // Browser tests wait on what they expect (assertions, URLs, responses, page.clock), never on
+    // a fixed sleep or on the network going quiet: both are slow and both flake (.rnd/17).
+    files: ['e2e/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "MemberExpression[property.name='waitForTimeout']",
+          message: 'No fixed sleeps: wait on an assertion, a URL, a response or page.clock.',
+        },
+        {
+          selector: "Literal[value='networkidle']",
+          message: 'No networkidle: wait on what the test expects to see.',
+        },
+      ],
     },
   },
   {

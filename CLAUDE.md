@@ -71,7 +71,13 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   OnPush, zoneless; feature stores and presentational `shared/ui` components; Chart.js only in the lazy
   reports chunk. The prod build is served by FastAPI from `src/api/crest/spa/`, so there is one image. Style only with
   the semantic token utilities (`bg-surface`, `text-ink`, ...); `tests/test_design.py` enforces contrast.
-  Every UI component appears in the dev gallery. The initial CSS+JS stays under 110 KB gz (`src/api/tools/check_budget.py`; keep it lean, so new features load as lazy chunks, e.g. the check-back prompt mounts itself after first paint). Route-level stores read route params from the guard, not at construction. e2e (`src/api/tests/e2e`) needs `npm run build` first.
+  Every UI component appears in the dev gallery. The initial CSS+JS stays under 110 KB gz (`src/api/tools/check_budget.py`; keep it lean, so new features load as lazy chunks, e.g. the check-back prompt mounts itself after first paint). Route-level stores read route params from the guard, not at construction.
+- **Tests are fast on purpose** (`.rnd/17`, how-to in `docs/dev.md`): API tests (`uv run pytest`) run on all cores
+  from a pre-migrated database and use no browser. UI tests are vitest/jsdom (`npm test`) or Playwright Test in
+  `src/client/e2e/` against a real crest (`npm run build` first; one server per worker, a new account per test,
+  a private server for anything that changes the shared library). e2e never sleeps or waits for network idle
+  (lint-enforced), runs with reduced motion unless a test is about motion, and fails on any console error. Keep each
+  run fast: a slow test is a bug, and so is a flaky one (no retries).
 - Break types are a strategy: `crest/breaks/` on the API, `features/wave/breaks/` in the app (one
   view per `BreakType`). Check-backs ("how did it go?") are server-owned rows; every channel that
   asks reads them. Outbound channels are integrations: `crest/integrations/` (one strategy per kind,
@@ -88,7 +94,7 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   One lazy chunk per game, under a 16 KB gz budget in `check_budget.py`. Only `games/kit/` may touch frames,
   timers, input, resize or randomness, and only `games/stage/` may import Angular (lint-enforced). When time is
   up the stage stops the game and a wave washes it away. No scores, streaks or losing. `/dev/games` is the lab.
-  Every game exports a pure `GameModel` (`games/model.ts`) and a manifest; `games/quality.spec.ts` holds it to a mechanized
+  Every game exports a pure `GameModel` (`games/model.ts`) and a manifest; `games/quality/<id>.quality.spec.ts` (`npm run test:quality`, separate from `npm test`, one file per game) holds it to a mechanized
   depth/fairness/onboarding standard (bots vs a rote habit, solver, adaptivity). Never loosen `quality/thresholds.ts` to pass: change the game.
 - **Accounts** (`.rnd/14`, `docs/auth.md`): local accounts (Argon2id) plus OIDC providers (`joserfc` + `requests`,
   `crest/auth/oidc/`), opaque cookie sessions (only the hash is stored). `/api/v1` has three routers: `public`,
@@ -99,11 +105,11 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   timezone live on the account (the `crest.yaml` `profile` is deprecated: warned, never required). Providers
   are `integration` rows (`category="auth"`); one may come from `CREST_OIDC_*` (locked). Client: `AuthStore`
   is loaded by the app initializer, `authGuard`/`adminGuard`/`guestGuard` gate routes, nav items carry
-  `adminOnly`, and a 401 anywhere sends the person to `/login?next=`. E2E tests start signed in
-  (`tests/e2e/test_journey.py::_Signed`); API tests use `SignedInClient` / `owner_of(db)`.
+  `adminOnly`, and a 401 anywhere sends the person to `/login?next=`. Browser tests get a new account per test
+  (`src/client/e2e/fixtures`); API tests use `SignedInClient` / `owner_of(db)`.
 - Build in milestone order (PLAN.md §9) and stop after each milestone with a short demo note.
-  The full e2e device x theme matrix (`uv run pytest tests/e2e --matrix`) runs only by hand, at a
-  milestone; everyday runs use one device and theme per matrix test (CI skips e2e).
+  The full browser device x theme matrix with screenshot diffs (`npm run e2e:matrix`, `docs/dev.md`) runs only by hand, at a
+  milestone; everyday `npm run e2e` runs the default projects (CI too).
 
 ## Repo facts
 - Standalone repo since 2026-12-20. It was moved out of a monorepo whose Kubernetes deploy
@@ -126,3 +132,5 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
 - Tooling: uv (pinned Python 3.12) from `src/api/`; Node 22+ and npm from `src/client/`. A copied `.venv` or
   `node_modules` won't run on another machine; recreate with `uv sync` / `npm ci`. The Dockerfile is at
   the repo root and builds from the root (it compiles the Angular app first).
+- `Settings` reads `.env` from the working directory, and a local `src/api/.env` may exist: anything that spawns
+  a test server must run it from a temp dir and set every `CREST_*` it needs.
