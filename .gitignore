@@ -16,6 +16,9 @@ data/
 /src/client/test-results/
 /src/client/playwright-report/
 /src/client/blob-report/
+# Tests (test/): the link to the client's dependencies, and local screenshot baselines.
+/test/node_modules
+/test/e2e/__screenshots__/
 
 # Tooling state
 .venv/

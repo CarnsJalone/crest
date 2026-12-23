@@ -10,7 +10,7 @@ from crest.api.v1.deps import current_user, require_admin
 from crest.services.errors import ServiceError
 
 # Who may call a route is decided here, by the router it is mounted on, so a new route cannot
-# forget to check. `tests/test_access.py` lists every route and fails when one is not listed.
+# forget to check. `test/api/test_access.py` lists every route and fails when one is not listed.
 router = APIRouter(prefix="/api/v1")
 router.include_router(auth.public)  # anyone
 members = APIRouter(dependencies=[Depends(current_user)])  # anyone signed in

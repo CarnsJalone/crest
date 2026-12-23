@@ -85,11 +85,12 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "exclude": ["**/*.quality.spec.ts"]
+            "include": ["../../../test/client/**/*.spec.ts"],
+            "exclude": ["../../../test/client/**/*.quality.spec.ts"]
           },
           "configurations": {
             "quality": {
-              "include": ["**/*.quality.spec.ts"],
+              "include": ["../../../test/client/**/*.quality.spec.ts"],
               "exclude": []
             }
           }

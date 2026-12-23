@@ -1,6 +1,6 @@
 [project]
 name = "crest"
-version = "0.1.0"
+version = "0.2.0"
 description = "Get over the crest of a craving, and track every wave."
 license = "MIT"
 requires-python = ">=3.12"
@@ -51,13 +51,15 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 
 [tool.pyright]
-include = ["crest", "tests", "tools"]
+include = ["crest", "../../test/api", "tools"]
+extraPaths = ["../../test"]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
 venvPath = "."
 venv = ".venv"
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["../../test/api"]
+pythonpath = ["../../test"]
 addopts = "-q -n auto"
 markers = ["empty_db: the test migrates its database from nothing (migration tests)"]

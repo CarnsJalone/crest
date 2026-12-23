@@ -1,6 +1,6 @@
 {
   "name": "crest-client",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
@@ -8,11 +8,12 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test --watch=false",
     "test:quality": "ng test --watch=false --configuration=quality",
-    "lint": "eslint .",
+    "lint": "eslint . && cd ../../test && eslint .",
     "e2e": "playwright test",
     "e2e:matrix": "cross-env CREST_E2E_MATRIX=1 playwright test",
     "e2e:ui": "playwright test --ui",
-    "e2e:types": "tsc -p e2e/tsconfig.json",
+    "e2e:types": "tsc -p ../../test/e2e/tsconfig.json",
+    "postinstall": "node -e \"const s='./tools/link-test-modules.mjs';require('fs').existsSync(s)&&import(s)\"",
     "games:report": "esbuild src/app/games/quality/report.ts --bundle --platform=node --format=esm --outfile=/tmp/crest-games-report.mjs --log-level=error && node /tmp/crest-games-report.mjs",
     "api:types": "openapi-typescript openapi.json --default-non-nullable false -o src/app/core/api/schema.d.ts",
     "api:check": "openapi-typescript openapi.json --default-non-nullable false -o /tmp/crest-schema-check.d.ts && diff -q /tmp/crest-schema-check.d.ts src/app/core/api/schema.d.ts"

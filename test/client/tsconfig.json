@@ -1,0 +1,4 @@
+// For editors: the specs are type-checked with the client's spec settings.
+{
+  "extends": "../../src/client/tsconfig.spec.json"
+}
