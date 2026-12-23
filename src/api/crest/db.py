@@ -1,7 +1,9 @@
 """Engine and session factory. SQLite is tuned per connection (WAL, FKs, busy timeout)."""
 
+import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import Engine, create_engine, event
@@ -28,8 +30,27 @@ def _enforce_foreign_keys(dbapi_conn: Any, _record: Any, _proxy: Any) -> None:
     cur.close()
 
 
+class DataNotWritable(Exception):
+    """The database's folder can't be written: in a container, the /data mount is missing or
+    belongs to someone else."""
+
+
+def _ensure_writable(folder: Path) -> None:
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        # Actually writing is the only answer that holds across user namespaces and SELinux.
+        with tempfile.TemporaryFile(dir=folder):
+            pass
+    except OSError as e:
+        raise DataNotWritable(
+            f"cannot write to {folder.as_posix()} ({e.strerror}). Mount a writable volume there, "
+            "like `-v crest-data:/data`. For a host folder with rootless podman, also pass "
+            "`--userns=keep-id:uid=999,gid=999`."
+        ) from e
+
+
 def make_engine(settings: Settings) -> Engine:
-    settings.database_path.parent.mkdir(parents=True, exist_ok=True)
+    _ensure_writable(settings.database_path.parent)
     engine = create_engine(
         settings.database_url,
         # FastAPI runs sync endpoints in a threadpool; the connection may cross threads.

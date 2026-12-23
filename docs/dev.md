@@ -107,6 +107,32 @@ Screenshot baselines are per platform (`test/e2e/__screenshots__/<platform>/`), 
 your own OS, and a new platform starts by writing its own with `--update-snapshots`. A failing
 test leaves a screenshot in `test-results/` (set `CREST_E2E_TRACE=on` for a trace).
 
+## Container tests
+
+`test/container/` checks that the published image is reachable and configurable for someone who pulls
+it. It needs podman and uv; plain `uv run pytest` does not run these.
+
+```bash
+./test/container/run.sh --0.2.2               # pull that tag from ghcr.io and test it (--latest works)
+./test/container/run.sh --0.2.2 -k config     # extra arguments go to pytest
+./test/container/run.sh --0.2.2 -n0 -k stops  # one test, without parallel workers
+```
+
+`run.sh` reads the image name from your git `origin`; set `CREST_IMAGE` (no tag) to test another. It
+always pulls. To test a local build before a release:
+
+```bash
+podman build -t crest:dev .                   # from the repo root
+cd src/api && uv run pytest ../../test/container --image crest:dev -n 4 -rxX
+```
+
+Each test starts its own container on a random local port and removes what it made, by name; a
+failure prints that container's logs.
+
+Releases up to 0.2.2 have three **known gaps**: with no `/data` mount, or one that is not writable,
+they end in a traceback, and an upper-case `CREST_LOG_LEVEL` stops startup. Those tests are `xfail`
+on those versions only; on a newer release or a local build they must pass.
+
 ## Database changes
 
 Edit the models in `crest/models/`, then:

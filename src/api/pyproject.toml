@@ -1,6 +1,6 @@
 [project]
 name = "crest"
-version = "0.2.2"
+version = "0.2.3"
 description = "Get over the crest of a craving, and track every wave."
 license = "MIT"
 requires-python = ">=3.12"
@@ -51,8 +51,8 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 
 [tool.pyright]
-include = ["crest", "../../test/api", "tools"]
-extraPaths = ["../../test"]
+include = ["crest", "../../test/api", "../../test/container", "tools"]
+extraPaths = ["../../test", "../../test/container"]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
 venvPath = "."

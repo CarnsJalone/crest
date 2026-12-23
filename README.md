@@ -46,13 +46,12 @@ Each person who signs in keeps a private journal. Nobody else sees your waves.
 
 ## Self-host with Docker Compose
 
-Save as `compose.yaml`, replace `OWNER` with the GitHub owner the image is published under, then
-`docker compose up -d`.
+Save as `compose.yaml`, then `docker compose up -d`.
 
 ```yaml
 services:
   crest:
-    image: ghcr.io/OWNER/crest:latest
+    image: ghcr.io/carnsjalone/crest:latest
     restart: unless-stopped
     ports:
       - "8000:8000"

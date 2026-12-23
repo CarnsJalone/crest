@@ -73,8 +73,8 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   the semantic token utilities (`bg-surface`, `text-ink`, ...); `test/api/test_design.py` enforces contrast.
   Every UI component appears in the dev gallery. The initial CSS+JS stays under 110 KB gz (`src/api/tools/check_budget.py`; keep it lean, so new features load as lazy chunks, e.g. the check-back prompt mounts itself after first paint). Route-level stores read route params from the guard, not at construction.
 - **All tests live in `test/`**, outside the packages: `api/` (pytest, run from `src/api/`; imports are
-  `from api.…`), `client/` (vitest specs and their helpers, mirroring `src/client/src/`) and `e2e/`. Commands
-  still run from `src/api/` and `src/client/`. `test/node_modules` is a link to the client's, made by its
+  `from api.…`), `client/` (vitest specs and their helpers, mirroring `src/client/src/`), `e2e/` and
+  `container/` (the published image under podman: `run.sh --<tag>`). Commands still run from `src/api/` and `src/client/`. `test/node_modules` is a link to the client's, made by its
   `postinstall` (`tools/link-test-modules.mjs`). No test files under `src/`.
 - **Tests are fast on purpose** (`.rnd/17`, how-to in `docs/dev.md`): API tests (`uv run pytest`) run on all cores
   from a pre-migrated database and use no browser. UI tests are vitest/jsdom (`npm test`) or Playwright Test in
@@ -123,7 +123,7 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   (gitignored by the user's choice); they exist in the working copy but not on GitHub. `.rnd/NN.*.md` are numbered; the highest-numbered plan is the current spec (a later plan can be a detour; it says which plan resumes after it). Research behind a plan lives in `.rnd/research/` (`reports/<title>.md`, notes in `research_notes/<title>/`). Opus writes a plan; Sonnet implements it, with code and tests together, then runs every gate. Real name/email as commit author is fine; the privacy rule is about content.
 - Repo is public. CI/release live in `.github/`: `ci.yml` (api, client, image build) gates `release.yml`,
   which on a `vX.Y.Z` tag (must equal `src/api/pyproject.toml` version) pushes the amd64 image to
-  `ghcr.io/<owner>/crest` and cuts a GitHub Release. The version lives in `src/version.json`; never edit a package's
+  `ghcr.io/carnsjalone/crest` and cuts a GitHub Release. The version lives in `src/version.json`; never edit a package's
   version by hand: `python .dev/version_bump.py --major|--minor|--patch` rewrites every copy, and `--push` also
   commits, tags and pushes from `main` (a new versioned file goes in its `TARGETS`). A release is made by that, or
   by merging a bumped version: `release.yml` releases any version on `main` that has no tag, then tags it. MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
