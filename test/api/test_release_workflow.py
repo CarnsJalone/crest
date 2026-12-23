@@ -47,7 +47,7 @@ def plan(
         "GITHUB_REF_NAME": ref_name,
         "GITHUB_OUTPUT": str(output),
     }
-    # The same flags GitHub uses for `run` steps.
+    # The same flags GitHub uses for a `shell: bash` step.
     done = subprocess.run(
         ["bash", "-eo", "pipefail", "-c", SCRIPT], cwd=root, env=env, capture_output=True
     )

@@ -12,10 +12,12 @@ on:
 permissions:
   contents: read
 
-# One at a time, so two quick merges cannot publish the same version twice.
+# One at a time, so two quick merges cannot publish the same version twice. Every run waits its
+# turn (by default a newer one replaces the waiting one, which could drop a tag's release).
 concurrency:
   group: release
   cancel-in-progress: false
+  queue: max
 
 jobs:
   plan:
@@ -27,6 +29,7 @@ jobs:
       - uses: actions/checkout@v4
       - id: plan
         name: Decide what to release
+        shell: bash
         run: |
           version="$(jq -r .version src/version.json)"
           package="$(sed -n 's/^version = "\(.*\)"/\1/p' src/api/pyproject.toml | head -1)"
@@ -111,4 +114,6 @@ jobs:
           TAG: ${{ needs.plan.outputs.tag }}
         run: |
           # Creates the tag on this commit when the release came from a merge.
-          gh release create "$TAG" --target "$GITHUB_SHA" --generate-notes
+          flags=""
+          case "$TAG" in *-*) flags="--prerelease" ;; esac
+          gh release create "$TAG" --target "$GITHUB_SHA" --generate-notes $flags
