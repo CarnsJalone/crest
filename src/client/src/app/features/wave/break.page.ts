@@ -75,21 +75,20 @@ import { WaveStore } from './wave.store';
       </div>
     } @else if (phase() !== 'before') {
       <section
-        class="flex flex-col items-center gap-2 rounded-2xl bg-sand p-6 text-on-sand"
+        class="sandbar flex flex-col items-center gap-2 px-6 pt-8 pb-6"
         aria-label="Break timer"
+        aria-live="polite"
       >
         <p class="text-sm font-medium">{{ phase() === 'over' ? 'Time is up' : 'Time left' }}</p>
         <p class="font-serif text-5xl font-semibold tabular-nums">{{ remaining() }}</p>
+        @if (phase() === 'over') {
+          <p class="text-center text-lg">
+            Time's up. No rush: tap "{{ d.chosen.done_label }}" when you're ready, or take a few
+            more minutes.
+          </p>
+        }
       </section>
     }
-    <div aria-live="polite">
-      @if (phase() === 'over' && !immersive()) {
-        <p class="text-center text-lg">
-          Time's up. No rush: tap "{{ d.chosen.done_label }}" when you're ready, or take a few more
-          minutes.
-        </p>
-      }
-    </div>
     @if (view.value(); as v) {
       <ng-container *ngComponentOutlet="v; inputs: { detail: d, running: phase() !== 'before' }" />
     }
@@ -100,7 +99,7 @@ import { WaveStore } from './wave.store';
       <section class="flex flex-col gap-3" aria-labelledby="keep-in-mind">
         <h2 id="keep-in-mind" class="text-xl">Keep in mind</h2>
         @for (p of d.principles; track p.id) {
-          <div class="flex flex-col gap-1 rounded-2xl bg-sand p-4 text-on-sand">
+          <div class="sandbar flex flex-col gap-1 px-4 pt-6 pb-4">
             <p class="font-serif text-lg">{{ p.name }}</p>
             @if (p.description) {
               <p>{{ p.description }}</p>
@@ -110,13 +109,14 @@ import { WaveStore } from './wave.store';
       </section>
     }
     <crest-safety-footer [sid]="store.sid" class="mt-auto" />
-    <crest-bottom-bar>
+    <crest-bottom-bar [row]="true">
       @if (action(); as a) {
         <button
           crest-button
           type="button"
           [variant]="immersive() ? 'ghost' : 'primary'"
           [full]="!immersive()"
+          class="sm:w-auto sm:flex-1"
           [icon]="a.icon"
           [disabled]="a.disabled ?? false"
           (click)="a.run()"
@@ -129,6 +129,7 @@ import { WaveStore } from './wave.store';
           <crest-remember-why
             [principles]="principles"
             [full]="true"
+            class="sm:shrink-0"
             (seen)="store.log({ type: 'principle_viewed', principle_id: $event })"
           />
         }

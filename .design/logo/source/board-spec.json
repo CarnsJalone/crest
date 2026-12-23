@@ -1,0 +1,56 @@
+{
+  "brand": "crest",
+  "tagline": "Ride out the wave",
+  "brief": "A private app for riding out cravings and tracking every one. Warm and never shaming: the headline is waves ridden, not a streak. It must work on a phone first.",
+  "adjectives": [
+    "calm",
+    "warm",
+    "resilient",
+    "honest"
+  ],
+  "criteria": "Success: the wave is the c of the wordmark, at the height of the lowercase letters, so crest reads as one word; recognisable at 16 px.",
+  "industry": "consumer-app",
+  "nav": [
+    "Today",
+    "Reports",
+    "Settings"
+  ],
+  "brand_color": "#043f68",
+  "greyscale": false,
+  "final": true,
+  "round": 3,
+  "concepts": [
+    {
+      "name": "Cresting wave",
+      "symbol": "../svg/crest-c.svg",
+      "lockup": "../svg/crest-wordmark.svg",
+      "stacked": "../svg/crest-stacked.svg",
+      "symbol_on_tile": "../svg/crest-c.svg",
+      "symbol_on_dark": "../svg/crest-c.svg",
+      "lockup_on_dark": "../svg/crest-wordmark-on-dark.svg",
+      "stacked_on_dark": "../svg/crest-stacked-on-dark.svg",
+      "avatar": "../svg/crest-c.svg",
+      "idea": "A cresting wave curls into the c of crest: the wave rises, breaks into foam and spray, and passes.",
+      "rationale": [
+        "The wave is the first letter, so the name and the symbol are one",
+        "Sized to Lora's x-height and set on the baseline, so crest reads as a single word",
+        "Foam and spray hang over the r like an accent, without touching it",
+        "Full colour on light or dark; navy, black and white versions for one-colour use"
+      ]
+    }
+  ],
+  "recommendation": "Cresting wave: your artwork, vectorised, as the c of the wordmark.",
+  "next_steps": [
+    "Swap the app's icons and manifest for the new set",
+    "Use the wordmark in the app header",
+    "Trademark search before any public launch"
+  ],
+  "mockups": [
+    "app-icon",
+    "website",
+    "social",
+    "sticker",
+    "signage",
+    "box"
+  ]
+}

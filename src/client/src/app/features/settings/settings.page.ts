@@ -28,7 +28,7 @@ const DESCRIPTIONS: Record<string, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: PAGE },
   template: `<crest-page-title>Settings</crest-page-title>
-    <nav aria-label="Settings" class="flex flex-col gap-3">
+    <nav aria-label="Settings" class="tide-list">
       @for (item of items(); track item.path) {
         <a
           crest-option-card

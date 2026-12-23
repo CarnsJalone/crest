@@ -20,6 +20,7 @@ import { BREAK_HOST } from './break-host';
 @Component({
   selector: 'crest-guided-break',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'empty:hidden' },
   template: `@if (!running()) {
       @if (steps().length) {
         <ol class="flex list-decimal flex-col gap-2 pl-6">
@@ -29,7 +30,7 @@ import { BREAK_HOST } from './break-host';
         </ol>
       }
     } @else if (step(); as s) {
-      <section class="flex flex-col gap-3 rounded-2xl bg-sand p-5 text-on-sand" aria-live="polite">
+      <section class="sandbar flex flex-col gap-3 px-5 pt-7 pb-5" aria-live="polite">
         <p class="text-sm font-medium">Step {{ index() + 1 }} of {{ steps().length }}</p>
         <p class="font-serif text-2xl leading-snug">{{ s.text }}</p>
         @if (s.seconds) {

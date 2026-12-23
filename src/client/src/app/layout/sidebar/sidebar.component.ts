@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { BrandComponent } from '../brand/brand.component';
 import { IconComponent } from '../../shared/ui/icon/icon.component';
 import { ThemeToggleComponent } from '../../shared/ui/theme-toggle/theme-toggle.component';
 import type { NavItem } from '../nav';
@@ -11,21 +12,14 @@ import type { NavItem } from '../nav';
  */
 @Component({
   selector: 'crest-sidebar',
-  imports: [RouterLink, RouterLinkActive, IconComponent, ThemeToggleComponent],
+  imports: [RouterLink, RouterLinkActive, BrandComponent, IconComponent, ThemeToggleComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'group/rail fixed inset-y-0 left-0 z-30 hidden lg:block' },
   template: `<nav
     aria-label="Main"
     class="flex h-full w-18 flex-col gap-1 overflow-hidden border-r border-line bg-surface p-3 transition-[width,box-shadow] duration-200 ease-out hover:w-60 hover:delay-[120ms] hover:shadow-xl focus-within:w-60 focus-within:shadow-xl"
   >
-    <a
-      routerLink="/"
-      aria-label="crest, home"
-      class="tap mb-4 flex items-center gap-3 rounded-xl px-3 font-serif text-xl font-semibold"
-    >
-      <crest-icon name="waves" class="text-primary" />
-      <span class="rail-label">crest</span>
-    </a>
+    <crest-brand labelClass="rail-label" class="mb-4" />
     @for (item of items(); track item.path) {
       <a
         [routerLink]="item.path"

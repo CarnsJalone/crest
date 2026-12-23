@@ -4,6 +4,7 @@ import {
   DestroyRef,
   inject,
   input,
+  model,
   output,
   signal,
 } from '@angular/core';
@@ -22,7 +23,12 @@ export interface Picked {
 const SPIN_MS = 1500;
 const MIN_LAPS_STEPS = 12;
 
-/** "I can't decide": a short shuffle that slows and lands on one option. */
+/**
+ * "I can't decide": a short shuffle that slows and lands on one option. It draws no list of its
+ * own: the page shows the options and lights the one named by `active` (an item id), so the
+ * options on screen are the ones that spin. The shuffle starts at a random option, wraps past the
+ * last one to the first, and lands on the pick.
+ */
 @Component({
   selector: 'crest-randomizer',
   imports: [ButtonComponent],
@@ -38,22 +44,6 @@ const MIN_LAPS_STEPS = 12;
     >
       I can't decide
     </button>
-    @if (spinning() || picked()) {
-      <ul class="flex flex-col gap-2" aria-live="polite">
-        @for (item of items(); track item.id; let i = $index) {
-          <li
-            class="rounded-xl border px-4 py-3 transition-colors duration-100"
-            [class]="
-              active() === i
-                ? 'border-primary bg-primary-soft font-semibold text-on-primary-soft'
-                : 'border-line bg-surface'
-            "
-          >
-            {{ item.title }}
-          </li>
-        }
-      </ul>
-    }
     <p class="sr-only" aria-live="assertive">
       {{ picked() ? 'Picked: ' + picked()!.title : '' }}
     </p>`,
@@ -62,9 +52,10 @@ export class RandomizerComponent {
   readonly items = input.required<readonly RandomItem[]>();
   readonly chosen = output<Picked>();
 
-  protected readonly active = signal<number | null>(null);
+  /** The id of the item being lit: moves during the spin and stays on the pick. */
+  readonly active = model<string | null>(null);
+  readonly spinning = signal(false);
   protected readonly picked = signal<RandomItem | null>(null);
-  protected readonly spinning = signal(false);
 
   private readonly random = inject(RANDOM);
   private readonly reduced = inject(PREFERS_REDUCED_MOTION);
@@ -81,14 +72,16 @@ export class RandomizerComponent {
     const target = Math.floor(this.random() * n);
     if (this.reduced()) return this.land(target);
 
-    // ~1.5s whatever the list size: a fixed run of steps that ends on the target, easing out.
+    // ~1.5s whatever the list size: a fixed run of steps from a random start that ends on the
+    // target, easing out. The lit row wraps from the last item to the first.
+    const start = Math.floor(this.random() * n);
     this.spinning.set(true);
-    const steps = MIN_LAPS_STEPS + ((((target - MIN_LAPS_STEPS) % n) + n) % n);
+    const steps = MIN_LAPS_STEPS + ((((target - start - MIN_LAPS_STEPS) % n) + n) % n);
     const weights = Array.from({ length: steps }, (_, i) => 1 + 3.5 * (i / steps) ** 2);
     const unit = SPIN_MS / weights.reduce((a, b) => a + b, 0);
     let step = 0;
     const tick = () => {
-      this.active.set(step % n);
+      this.active.set(items[(start + step) % n]?.id ?? null);
       if (step === steps) return this.land(target);
       this.timer = setTimeout(tick, (weights[step++] ?? 1) * unit);
     };
@@ -98,7 +91,7 @@ export class RandomizerComponent {
   private land(target: number): void {
     const item = this.items()[target];
     if (!item) return;
-    this.active.set(target);
+    this.active.set(item.id);
     this.picked.set(item);
     this.spinning.set(false);
     navigator.vibrate?.(30);

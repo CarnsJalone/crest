@@ -8,6 +8,7 @@ import type { BreakDetail } from '../../../core/api/models';
 @Component({
   selector: 'crest-background-break',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'empty:hidden' },
   template: `@if (running()) {
       <p class="text-center text-lg">Put the phone down. We'll be here.</p>
     } @else {

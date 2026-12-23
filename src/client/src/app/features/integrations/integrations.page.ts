@@ -40,13 +40,15 @@ import { IntegrationsApi } from './integrations-api';
       >Setup and troubleshooting: what to configure, and what to check when nothing arrives</a
     >
     @if (isAdmin()) {
-      <a
-        crest-option-card
-        routerLink="authentication"
-        heading="Authentication"
-        detail="How people sign in: passwords, and providers like Authelia, Authentik or Keycloak."
-        icon="shield-check"
-      ></a>
+      <div class="tide-list">
+        <a
+          crest-option-card
+          routerLink="authentication"
+          heading="Authentication"
+          detail="How people sign in: passwords, and providers like Authelia, Authentik or Keycloak."
+          icon="shield-check"
+        ></a>
+      </div>
     }
     @if (failed()) {
       <crest-alert message="Couldn't load your services. Try again in a moment." />

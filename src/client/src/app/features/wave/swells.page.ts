@@ -16,7 +16,7 @@ import { WaveStore } from './wave.store';
     @if (store.error(); as e) {
       <crest-alert [message]="e.message" />
     }
-    <div class="flex flex-col gap-3">
+    <div class="tide-list">
       @for (s of store.swells.value()?.swells; track s.id) {
         <button
           crest-option-card

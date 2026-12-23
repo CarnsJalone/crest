@@ -992,3 +992,120 @@ def test_when_the_timer_runs_out_the_page_says_so_and_done_stays(
     page.get_by_role("button", name="I'm back").click()
     expect(page.get_by_role("heading", name="How's the wave now?")).to_be_visible()
     ctx.close()
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("device", ["Pixel 7", "small-320"])
+def test_the_flow_header_is_a_way_home_from_every_step(
+    browser: Any, base_url: str, shots: Path, device: str
+) -> None:
+    ctx = _context(browser, device, "light")
+    page = ctx.new_page()
+    expect = sync_api.expect
+    home = page.get_by_role("link", name="crest, home")
+    sid = _new_wave_on_bored(ctx, page, base_url)
+
+    # On the swell page: the brand is there, nothing overflows, and it goes home to the open wave.
+    expect(page.get_by_text("Pick one thing to try:")).to_be_visible()
+    expect(home).to_be_visible()
+    _check(page, shots, f"header-{device}", "1-swell")
+    home.click()
+    expect(page.get_by_text("You're riding a wave.")).to_be_visible()
+    expect(page.get_by_role("link", name="Still riding it")).to_be_visible()
+
+    # On a running break: still there, and the wave is still open when you come back.
+    page.goto(f"{base_url}/s/{sid}/w")
+    page.get_by_role("link", name="Take a short walk").click()
+    page.get_by_role("button", name="Head out").click()
+    expect(page.get_by_text("Time left")).to_be_visible()
+    expect(home).to_be_visible()
+    _check(page, shots, f"header-{device}", "2-running")
+    home.click()
+    expect(page.get_by_text("You're riding a wave.")).to_be_visible()
+    page.get_by_role("link", name="Still riding it").click()
+    page.wait_for_url("**/b/short-walk")  # the guards send it back to the running break
+    ctx.close()
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("device", ["desktop-1366", "small-320"])
+def test_clear_sits_right_and_evenly_between_the_chips_and_the_buttons(
+    browser: Any, base_url: str, shots: Path, device: str
+) -> None:
+    ctx = _context(browser, device, "light")
+    page = ctx.new_page()
+    expect = sync_api.expect
+    sid = ctx.request.post(f"{base_url}/api/v1/sessions", data={"entry": "craving"}).json()["id"]
+    page.goto(f"{base_url}/s/{sid}")
+    page.get_by_role("button", name="Bored and restless").click()
+    expect(page.get_by_role("heading", name="How strong is it right now?")).to_be_visible()
+    clear = page.get_by_role("button", name="Clear rating")
+    expect(clear).to_be_hidden()  # no value yet: it holds its space but is not visible
+    top = "(() => { const r = document.querySelector('crest-clear-button button')"
+    top += ".getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height]; })()"
+    before = page.evaluate(top)
+    page.locator("label.tap", has_text="8").first.click()
+    expect(clear).to_be_visible()
+    page.wait_for_timeout(300)
+    assert page.evaluate(top) == before, "picking a number must not move Clear"
+    # Measure with the page scrolled to its end, where the sticky bar sits at its own place.
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    page.wait_for_timeout(500)
+    r = page.evaluate(
+        """() => {
+      const q = (s) => document.querySelector(s).getBoundingClientRect();
+      const grid = q('crest-intensity-chips .grid');
+      const scale = q("crest-intensity-chips [id$='-scale']");
+      const c = q('crest-clear-button button'), bar = q('crest-bottom-bar');
+      return { gridRight: grid.right, clearRight: c.right, above: c.top - scale.bottom,
+               below: bar.top - c.bottom };
+    }"""
+    )
+    assert abs(r["clearRight"] - r["gridRight"]) <= 2, r
+    # Evenly spaced: the same air above and below.
+    assert abs(r["above"] - r["below"]) <= 4, r
+    clear.click()
+    expect(clear).to_be_hidden()
+    ctx.close()
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("device", ["desktop-1366", "desktop-1920"])
+def test_the_break_page_fits_a_laptop_before_it_starts(
+    browser: Any, base_url: str, shots: Path, device: str
+) -> None:
+    ctx = _context(browser, device, "light")
+    page = ctx.new_page()
+    sid = ctx.request.post(f"{base_url}/api/v1/sessions", data={"entry": "craving"}).json()["id"]
+    ctx.request.patch(f"{base_url}/api/v1/sessions/{sid}", data={"swell_id": "bored"})
+    page.goto(f"{base_url}/s/{sid}/b/short-walk")
+    sync_api.expect(page.get_by_role("button", name="Head out")).to_be_visible()
+    sync_api.expect(page.get_by_text("Keep in mind")).to_be_visible()
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(400)
+    page.screenshot(path=shots / f"laptop-{device}-break-before.png")
+    over = page.evaluate("document.documentElement.scrollHeight - window.innerHeight")
+    assert over <= 0, f"{device}: the break page scrolls by {over}px before it starts"
+    # From sm up the start button and Remember why share one row.
+    start = _box(page, "crest-bottom-bar button:has-text('Head out')")
+    why = _box(page, "crest-bottom-bar button:has-text('Remember why')")
+    assert abs(start["y"] - why["y"]) <= 2, (start, why)
+    ctx.close()
+
+
+@pytest.mark.e2e
+def test_i_cant_decide_lights_the_rows_on_screen(browser: Any, base_url: str, shots: Path) -> None:
+    ctx = _context(browser, "Pixel 7", "light")
+    page = ctx.new_page()
+    expect = sync_api.expect
+    _new_wave_on_bored(ctx, page, base_url)
+    expect(page.get_by_text("Pick one thing to try:")).to_be_visible()
+    titles = page.locator("a[crest-option-card] .tide-heading")
+    expect(titles.first).to_be_visible()
+    names = titles.all_inner_texts()
+    assert len(names) == len(set(names)) and len(names) > 1
+    page.get_by_role("button", name="I can't decide").click()
+    expect(page.locator("a[crest-option-card][data-lit]")).to_have_count(1)
+    page.screenshot(path=shots / "decide-spinning.png")
+    page.wait_for_url("**/b/**", timeout=10_000)
+    ctx.close()

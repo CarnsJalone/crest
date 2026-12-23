@@ -3,6 +3,7 @@ import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
 import { BottomBarComponent } from '../../shared/ui/bottom-bar/bottom-bar.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
+import { ClearButtonComponent } from '../../shared/ui/clear-button/clear-button.component';
 import { IntensityChipsComponent } from '../../shared/ui/intensity-chips/intensity-chips.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
 import { PAGE } from '../../shared/page';
@@ -19,6 +20,7 @@ import { WaveStore } from './wave.store';
     BackLinkComponent,
     BottomBarComponent,
     ButtonComponent,
+    ClearButtonComponent,
     IntensityChipsComponent,
     PageTitleComponent,
   ],
@@ -34,7 +36,15 @@ import { WaveStore } from './wave.store';
       (submit)="$event.preventDefault(); store.rodeItOut(value())"
     >
       @if (store.rates) {
-        <crest-intensity-chips legend="Rate it again (optional)" [(value)]="value" />
+        <crest-intensity-chips legend="Rate it again (optional)" clear="none" [(value)]="value" />
+        <div class="flex flex-1 items-center py-2">
+          <crest-clear-button
+            class="w-full"
+            label="Clear rating"
+            [active]="value() !== null"
+            (cleared)="value.set(null)"
+          />
+        </div>
       }
       <crest-bottom-bar>
         <button crest-button type="submit" [full]="true" icon="waves" [disabled]="store.busy()">

@@ -133,6 +133,9 @@ def test_a_game_plays_and_done_washes_it_away(
     assert w.page.get_by_text("Time left").count() == 0
     w.fiddle(game)
     _check(w.page, shots, f"game-{game}", "2-playing")
+    # The immersive page (with the flow header) still fits the phone without scrolling.
+    over = w.page.evaluate("document.documentElement.scrollHeight - window.innerHeight")
+    assert over <= 0, f"immersive game page scrolls by {over}px"
 
     w.page.get_by_role("button", name="I'm done").click()
     sync_api.expect(w.page.locator("crest-wave-wash .sweep")).to_be_visible()

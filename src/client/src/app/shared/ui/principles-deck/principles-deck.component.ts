@@ -20,10 +20,7 @@ import type { Principle } from '../../../core/api/models';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col gap-4' },
   template: `@if (current(); as p) {
-      <div
-        aria-live="polite"
-        class="flex min-h-32 flex-col gap-2 rounded-2xl bg-sand p-5 text-on-sand"
-      >
+      <div aria-live="polite" class="sandbar flex min-h-32 flex-col gap-2 px-5 pt-7 pb-5">
         <p class="font-serif text-xl leading-snug">{{ p.name }}</p>
         @if (p.description) {
           <p>{{ p.description }}</p>

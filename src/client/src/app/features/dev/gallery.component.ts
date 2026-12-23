@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Principle } from '../../core/api/models';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
+import { FlowHeaderComponent } from '../../layout/flow-header/flow-header.component';
+import { ClearButtonComponent } from '../../shared/ui/clear-button/clear-button.component';
 import { ChoiceListComponent } from '../../shared/ui/choice-list/choice-list.component';
 import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
 import { BottomBarComponent } from '../../shared/ui/bottom-bar/bottom-bar.component';
@@ -75,6 +77,8 @@ const PRINCIPLES: Principle[] = [
     PageTitleComponent,
     PrinciplesDeckComponent,
     RandomizerComponent,
+    FlowHeaderComponent,
+    ClearButtonComponent,
     SheetComponent,
     StatComponent,
     TextFieldComponent,
@@ -128,29 +132,58 @@ const PRINCIPLES: Principle[] = [
     </section>
 
     <section class="flex flex-col gap-3">
-      <h2 class="text-xl">Option card, back link</h2>
+      <h2 class="text-xl">Option card (tide rows), back link</h2>
       <crest-back-link to="/" label="Back home" />
-      <button
-        crest-option-card
-        heading="Bored and restless"
-        detail="Nothing to do, and the urge fills the gap."
-        icon="hourglass"
-      ></button>
-      <button
-        crest-option-card
-        heading="Take a short walk"
-        detail="Step outside for a few minutes."
-        icon="footprints"
-        tag="Tried this wave"
-      ></button>
-      <button
-        crest-option-card
-        heading="A very long title that has to wrap onto several lines instead of being cut off at the edge"
-      ></button>
+      <div class="tide-list">
+        <button
+          crest-option-card
+          heading="Bored and restless"
+          detail="Nothing to do, and the urge fills the gap."
+          icon="hourglass"
+        ></button>
+        <button
+          crest-option-card
+          heading="Take a short walk"
+          detail="Step outside for a few minutes."
+          icon="footprints"
+          tag="Tried this wave"
+        ></button>
+        <button
+          crest-option-card
+          heading="Lit: where the randomizer is"
+          detail="A filled row with a crest bar on its edge."
+          icon="waves"
+          [lit]="true"
+        ></button>
+        <button
+          crest-option-card
+          heading="Compact, so a long list fits"
+          detail="The detail stays on one line, however long it runs on and on and on."
+          icon="cloud"
+          [compact]="true"
+        ></button>
+        <button
+          crest-option-card
+          heading="Disabled"
+          detail="No fill, dimmed."
+          icon="lock"
+          disabled
+        ></button>
+        <button
+          crest-option-card
+          heading="A very long title that has to wrap onto several lines instead of being cut off at the edge"
+        ></button>
+      </div>
+      <h2 class="text-xl">Sandbar</h2>
+      <div class="sandbar flex flex-col gap-1 px-4 pt-6 pb-4">
+        <p class="font-serif text-lg">Urges pass</p>
+        <p>Sand with a wave-cut top edge, for things to keep in mind.</p>
+      </div>
     </section>
 
     <section class="flex flex-col gap-3">
-      <h2 class="text-xl">Stat, empty state, alert</h2>
+      <h2 class="text-xl">Flow header, stat, empty state, alert</h2>
+      <crest-flow-header />
       <crest-alert message="That step already happened. Let's pick up from here." />
       <crest-stat [value]="12" label="waves ridden" />
       <crest-stat [value]="3" label="this week" tone="plain" />
@@ -166,6 +199,9 @@ const PRINCIPLES: Principle[] = [
     <section class="flex flex-col gap-3">
       <h2 class="text-xl">Intensity chips, text field</h2>
       <crest-intensity-chips [(value)]="intensity" />
+      <p class="text-sm text-muted">
+        Clear sits right under the scale; pages with a bottom bar place it themselves.
+      </p>
       <p class="text-muted">Chosen: {{ intensity() ?? 'nothing' }}</p>
       <crest-choice-list
         legend="What stirred it up? (optional)"
@@ -188,7 +224,19 @@ const PRINCIPLES: Principle[] = [
     <section class="flex flex-col gap-3">
       <h2 class="text-xl">Typed text, randomizer</h2>
       <p class="font-serif text-2xl"><crest-typed-text text="Settle in for a moment." /></p>
-      <crest-randomizer [items]="items" />
+      <crest-randomizer [items]="items" [(active)]="lit" />
+      <div class="tide-list">
+        @for (i of items; track i.id) {
+          <button
+            crest-option-card
+            [heading]="i.title"
+            icon="circle"
+            [compact]="true"
+            [lit]="lit() === i.id"
+          ></button>
+        }
+      </div>
+      <crest-clear-button [active]="true" label="Clear (shown on its own)" />
     </section>
 
     <section class="flex flex-col gap-3">
@@ -242,6 +290,7 @@ export class GalleryComponent {
     { label: 'Built into crest', items: [{ id: 'water', name: 'Cold water', icon: 'waves' }] },
   ];
   protected readonly chosen = signal<readonly string[]>(['walk']);
+  protected readonly lit = signal<string | null>(null);
   protected readonly intensity = signal<number | null>(null);
   protected readonly extended = signal<number | null>(null);
   protected readonly note = signal('');
