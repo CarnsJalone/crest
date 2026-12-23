@@ -28,8 +28,8 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run pyright
-      # The real-browser matrix (e2e) needs a built SPA and Chrome; the image job covers the build.
-      - run: uv run pytest -m "not e2e"
+      # Browser tests live in the client (client-e2e below); these run in parallel with no browser.
+      - run: uv run pytest
       - run: uv run crest schema --check schema
 
   client:
@@ -47,7 +47,58 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run api:check
+      - run: npm run e2e:types
       - run: npm test
+
+  client-quality:
+    # The games gate: every game is held to the quality standard (.rnd/15). One file per game.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/client/package-lock.json
+      - run: npm ci
+      - run: npm run test:quality
+
+  client-e2e:
+    # Real-browser tests of the built app against a real crest (.rnd/17). The default projects
+    # only; the full device x theme matrix is run by hand at milestones.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: src/api/uv.lock
+      - run: uv sync --locked
+        working-directory: src/api
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/client/package-lock.json
+      - run: npm ci
+        working-directory: src/client
+      - run: npm run build
+        working-directory: src/client
+      - run: npx playwright install --with-deps chromium
+        working-directory: src/client
+      - run: npm run e2e
+        working-directory: src/client
+        env:
+          CREST_E2E_CHROMIUM: "1"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: src/client/playwright-report
+          retention-days: 7
 
   image:
     # Builds the real image (no push). Its gates cover the bundle budget, schema drift and example config.

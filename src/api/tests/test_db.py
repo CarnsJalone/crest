@@ -14,6 +14,8 @@ from crest.models.enums.config_source import ConfigSource
 from crest.models.enums.session_entry import SessionEntry
 from crest.models.urge_session import UrgeSession
 
+pytestmark = pytest.mark.empty_db
+
 
 def test_upgrade_downgrade_roundtrip(engine: Engine) -> None:
     upgrade_to_head(engine)

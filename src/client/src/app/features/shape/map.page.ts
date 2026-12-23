@@ -128,6 +128,7 @@ export class MapPage {
   protected readonly readOnly = isReadOnly;
   protected readonly lockText = lockText;
   protected readonly store = inject(ShapeStore);
+  private readonly destroyRef = inject(DestroyRef); // not inject()ed later: render callbacks have no context
   protected readonly columns = COLUMNS;
   protected readonly active = signal<string | null>(null);
   protected readonly paths = signal<Path[]>([]);
@@ -148,7 +149,7 @@ export class MapPage {
       if (!el || typeof ResizeObserver === 'undefined') return;
       const ro = new ResizeObserver(() => this.measure());
       ro.observe(el);
-      inject(DestroyRef).onDestroy(() => ro.disconnect());
+      this.destroyRef.onDestroy(() => ro.disconnect());
     });
   }
 

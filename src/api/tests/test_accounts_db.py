@@ -1,5 +1,6 @@
 """The accounts migration keeps old data, and deleting a user takes only their rows."""
 
+import pytest
 from alembic import command
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session, sessionmaker
@@ -17,6 +18,8 @@ from crest.models.push_subscription import PushSubscription
 from crest.models.urge_session import UrgeSession
 from crest.models.user import User
 from crest.models.user_identity import UserIdentity
+
+pytestmark = pytest.mark.empty_db
 
 
 def test_upgrade_keeps_existing_rows_unowned(engine: Engine) -> None:

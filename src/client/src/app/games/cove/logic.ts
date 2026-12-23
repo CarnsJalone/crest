@@ -69,7 +69,16 @@ export function shape(base: readonly Cell[], rot: number, flip: number): Cell[] 
   return norm(cells);
 }
 
-export const cellsOfStone = (s: Stone): Cell[] => shape(s.base, s.rot, s.flip);
+/** A stone is never changed once made (a turn makes a new one), so its cells are worked out once. */
+const CELLS = new WeakMap<Stone, Cell[]>();
+export const cellsOfStone = (s: Stone): Cell[] => {
+  let cells = CELLS.get(s);
+  if (!cells) {
+    cells = shape(s.base, s.rot, s.flip);
+    CELLS.set(s, cells);
+  }
+  return cells;
+};
 export const sizeOf = (cells: readonly Cell[]): { w: number; h: number } => ({
   w: Math.max(...cells.map((c) => c[0])) + 1,
   h: Math.max(...cells.map((c) => c[1])) + 1,
@@ -289,13 +298,26 @@ export function generate(rng: Rng, tier: Tier): State {
 
 const turned = (st: Stone): Stone => ({ ...st, rot: (st.rot + 1) % 4 });
 
-/** Every (rot, flip) of a stone that gives a different shape. */
-function orientations(st: Stone, flips: boolean): { rot: number; flip: 0 | 1; cells: Cell[] }[] {
+interface Orientation {
+  readonly rot: number;
+  readonly flip: 0 | 1;
+  readonly cells: Cell[];
+}
+
+/**
+ * A stone's shape never changes, only how it lies, so its distinct orientations are worked out once
+ * per stone (keyed by its `base`, which every turned or set copy of the stone shares). The search
+ * and the quality bots ask for them millions of times; rebuilding them each time was most of
+ * Cove's cost (.rnd/17). Callers must not change what they get back.
+ */
+const ORIENTATIONS = new WeakMap<readonly Cell[], readonly [Orientation[], Orientation[]]>();
+
+function buildOrientations(base: readonly Cell[], flips: boolean): Orientation[] {
   const seen = new Set<string>();
-  const out: { rot: number; flip: 0 | 1; cells: Cell[] }[] = [];
+  const out: Orientation[] = [];
   for (const flip of flips ? ([0, 1] as const) : ([0] as const)) {
     for (let rot = 0; rot < 4; rot++) {
-      const cells = shape(st.base, rot, flip);
+      const cells = shape(base, rot, flip);
       const key = cells.join('|');
       if (!seen.has(key)) {
         seen.add(key);
@@ -304,6 +326,16 @@ function orientations(st: Stone, flips: boolean): { rot: number; flip: 0 | 1; ce
     }
   }
   return out;
+}
+
+/** Every (rot, flip) of a stone that gives a different shape. */
+function orientations(st: Stone, flips: boolean): readonly Orientation[] {
+  let both = ORIENTATIONS.get(st.base);
+  if (!both) {
+    both = [buildOrientations(st.base, false), buildOrientations(st.base, true)];
+    ORIENTATIONS.set(st.base, both);
+  }
+  return both[flips ? 1 : 0];
 }
 
 /** The first free cell, scanning rows, that some stone could still cover; -1 if none. */
@@ -351,8 +383,7 @@ export function apply(s: State, m: Move): State {
   if (m.k === 'remove') {
     if (st.at < 0) return s;
     stones[m.i] = { ...st, at: -1 };
-  }
-  else if (st.at >= 0 && m.k !== 'place')
+  } else if (st.at >= 0 && m.k !== 'place')
     return s; // lift it off the pool first
   else if (m.k === 'turn') stones[m.i] = turned(st);
   else if (m.k === 'flip') stones[m.i] = { ...st, flip: st.flip ? 0 : 1 };
@@ -392,6 +423,13 @@ function pockets(s: State): number {
 const covered = (s: State): number =>
   s.stones.reduce((n, st) => n + (st.at >= 0 ? st.base.length : 0), 0);
 
+/**
+ * Answers `cover` already worked out, per pool: the answer depends only on which cells are taken
+ * and which stones are left, and the bots (and the game's own status, hint and value) ask about
+ * the same position again and again. The arrays are shared: callers must not change them.
+ */
+const COVERS = new WeakMap<Uint8Array, Map<number, Placement[] | null>>();
+
 /** Exact cover of what is free with the stones still on the shore, as placements (or null). */
 export function cover(s: State): Placement[] | null {
   const occ = occupancy(s);
@@ -400,13 +438,29 @@ export function cover(s: State): Placement[] | null {
   const free = occ.reduce((n, v) => n + (v === -1 ? 1 : 0), 0);
   if (free !== open.reduce((n, i) => n + (s.stones[i] as Stone).base.length, 0)) return null;
   const out: Placement[] = [];
-  // Dead ends seen before (which cells are free, which stones are left): never search them twice.
-  const failed = new Set<string>();
+  // Dead ends seen before (which cells are taken, which stones are left): never search them twice.
+  // The key is one number when the pool and the stones fit in 52 bits (every real pool does), which
+  // is far cheaper than a string built at every step; the string is the same key for the rest.
+  const numeric = occ.length + s.stones.length <= 52;
+  const failed = new Set<number | string>();
+  let taken = 0; // bit f is set while cell f is not free
+  for (let f = 0; f < occ.length; f++) if (occ[f] !== -1) taken += 2 ** f;
+  const memo = numeric
+    ? (COVERS.get(s.pool) ?? COVERS.set(s.pool, new Map()).get(s.pool))
+    : undefined;
+  const keyOf = (left: number[]): number | string => {
+    if (numeric) {
+      let stones = 0;
+      for (const i of left) stones += 2 ** i;
+      return taken * 2 ** s.stones.length + stones;
+    }
+    return `${left.join('.')}|${occ.map((v) => (v === -1 ? 0 : 1)).join('')}`;
+  };
   const go = (left: number[]): boolean => {
     if (!left.length) return true;
     const f = occ.indexOf(-1);
     if (f < 0) return false;
-    const key = `${left.join('.')}|${occ.map((v) => (v === -1 ? 0 : 1)).join('')}`;
+    const key = keyOf(left);
     if (failed.has(key)) return false;
     const fx = f % s.w;
     const fy = Math.floor(f / s.w);
@@ -416,18 +470,30 @@ export function cover(s: State): Placement[] | null {
           const x = fx - cx;
           const y = fy - cy;
           if (!fitsAt(s, occ, o.cells, x, y)) continue;
-          for (const [px, py] of o.cells) occ[(y + py) * s.w + x + px] = i;
+          for (const [px, py] of o.cells) {
+            const at = (y + py) * s.w + x + px;
+            occ[at] = i;
+            taken += 2 ** at;
+          }
           out.push({ stone: i, rot: o.rot, flip: o.flip, x, y });
           if (go(left.filter((j) => j !== i))) return true;
           out.pop();
-          for (const [px, py] of o.cells) occ[(y + py) * s.w + x + px] = -1;
+          for (const [px, py] of o.cells) {
+            const at = (y + py) * s.w + x + px;
+            occ[at] = -1;
+            taken -= 2 ** at;
+          }
         }
       }
     }
     failed.add(key);
     return false;
   };
-  return go(open) ? out : null;
+  const rootKey = numeric ? (keyOf(open) as number) : 0;
+  if (memo?.has(rootKey)) return memo.get(rootKey) as Placement[] | null;
+  const found = go(open) ? out : null;
+  memo?.set(rootKey, found);
+  return found;
 }
 
 /** The moves that get one stone from how it lies to a placement: flip if needed, turns, then set. */

@@ -84,8 +84,23 @@ def make_user(
     return signed_in(other, username, password)
 
 
+@pytest.fixture(scope="session")
+def _migrated_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A database migrated to head once per process; each test gets a copy (see `settings`)."""
+    path = tmp_path_factory.mktemp("template") / "crest.db"
+    eng = make_engine(Settings(env="test", database_path=path))
+    upgrade_to_head(eng)
+    eng.dispose()
+    return path
+
+
 @pytest.fixture
-def settings(tmp_path: Path) -> Settings:
+def settings(tmp_path: Path, request: pytest.FixtureRequest, _migrated_db: Path) -> Settings:
+    """Test settings. The database starts migrated (a copy of the template), which is what almost
+    every test wants and saves migrating it again; mark a test or module `empty_db` to migrate
+    it yourself from nothing."""
+    if not request.node.get_closest_marker("empty_db"):
+        shutil.copyfile(_migrated_db, tmp_path / "crest.db")
     return Settings(
         env="test",
         database_path=tmp_path / "crest.db",
@@ -168,42 +183,3 @@ def db(factory: sessionmaker[Session]) -> Iterator[Session]:
     s = factory()
     yield s
     s.close()
-
-
-# ---- the e2e device x theme matrix ---------------------------------------------------------
-
-MATRIX_PARAMS = {"device", "theme"}
-
-
-def pytest_addoption(parser: pytest.Parser) -> None:
-    parser.addoption(
-        "--matrix",
-        action="store_true",
-        help="Run the full e2e device x theme matrix (manual, at milestones). Without it each "
-        "matrix test runs once, on the first device and theme it lists.",
-    )
-
-
-def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Without --matrix, keep one case per matrix test: the first one collected."""
-    if config.getoption("--matrix"):
-        return
-    first: dict[str, dict[str, object]] = {}
-    keep: list[pytest.Item] = []
-    dropped: list[pytest.Item] = []
-    for item in items:
-        callspec = getattr(item, "callspec", None)
-        params = {
-            k: v for k, v in (callspec.params if callspec else {}).items() if k in MATRIX_PARAMS
-        }
-        if not params:
-            keep.append(item)
-            continue
-        fn = item.nodeid.split("[", 1)[0]
-        if first.setdefault(fn, params) == params:
-            keep.append(item)
-        else:
-            dropped.append(item)
-    if dropped:
-        config.hook.pytest_deselected(items=dropped)
-        items[:] = keep

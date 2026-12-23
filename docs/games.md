@@ -62,7 +62,8 @@ A game is held to a written standard, and the standard is code. Every game expor
 `model` (`games/model.ts`: generate, moves, apply, status, wash, value, progress, hint, nextTier,
 rote, skillsOn, invariants, hash; a deduction puzzle also a `solve` and `grade`) and a manifest in
 `games/registry.ts` (`goal`, `seeIt`, `controls`, `skills`, `encodings`, `tutorial`). Registering a
-game puts it under `games/quality.spec.ts` and `games/contract.spec.ts` at once.
+game puts it under `games/contract.spec.ts` at once; its `games/quality/<id>.quality.spec.ts` (two lines,
+`defineQualitySuite('<id>')`) puts it under the quality standard, and `games/quality.spec.ts` fails if it is missing.
 
 - **Depth** (`quality/`): four bots play whole sessions on the bare model. A thoughtful player
   (greedy on `value`) must beat a random one and the game's own mindless habit (`rote`) by 1.5x, and
@@ -110,9 +111,10 @@ install, so games also work offline.
 2. A folder `src/client/src/app/games/<id>/` with `logic.ts` (exports the pure `model`),
    `render.ts`, `<id>.game.ts` (exports `createGame`, built on `kit/shell.ts`) and specs.
 3. Add it, with its manifest, to `GAMES` in `games/registry.ts` (the build fails if you forget).
-4. `games/contract.spec.ts` and `games/quality.spec.ts` cover every registered game automatically
-   (lifecycle, leaks, determinism, input, tutorial, depth, fairness, onboarding). Add the game's own rules tests next to `logic.ts`.
-5. Pilot it in the lab, ideally on a real phone, then run the e2e tests.
+4. `games/contract.spec.ts` covers every registered game automatically (lifecycle, leaks,
+   determinism, input, tutorial). For depth, fairness and onboarding add
+   `games/quality/<id>.quality.spec.ts` (`defineQualitySuite('<id>')`) and run `npm run test:quality`. Add the game's own rules tests next to `logic.ts`.
+5. Pilot it in the lab, ideally on a real phone, then add it to `e2e/games.spec.ts` and run `npm run e2e`.
 
 ## The game lab
 
@@ -126,14 +128,16 @@ none).
 
 To try it on a phone: `ng serve --host 0.0.0.0`, then open `http://<your-computer>:4200/dev/games`
 on the phone. Dev builds are slower than production; the prod build is measured by
-`tests/e2e/test_games.py` (a 4× CPU throttle with a frame-time bar).
+`e2e/games.spec.ts` (a 4× CPU throttle with a frame-time bar; in the matrix run).
 
 ## Tests
 
 - `games/contract.spec.ts`: every game through the whole lifecycle, in jsdom with a recording canvas.
-- `games/quality.spec.ts`: the standard above, on the bare models.
+- `games/quality/<id>.quality.spec.ts`: the standard above, on the bare models, one file per game so
+  they run in parallel (`npm run test:quality`, not part of `npm test`).
+  `games/quality.spec.ts` checks every game has one.
 - `games/<id>/logic.spec.ts`: the rules.
 - `games/stage/`, `features/wave/breaks/game-break.view.spec.ts`: the stage and the wave view.
 - `tests/test_games.py` (API): the config, the random pick and what a run stores.
-- `tests/e2e/test_games.py`: real games on the built app: play, Done, time up washing by itself
+- `e2e/games.spec.ts` (client): real games on the built app: play, Done, time up washing by itself
   (Playwright's clock), small phone fit, smoothness on a slow CPU.
