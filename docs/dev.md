@@ -66,7 +66,15 @@ python .dev/version_bump.py --patch          # or --minor / --major: edits the f
 python .dev/version_bump.py --patch --push   # from a clean main: commit, tag and push
 ```
 
-The pushed tag starts the release workflow: CI, the image on ghcr.io, then the GitHub Release.
+The release workflow runs CI, pushes the image to ghcr.io, then cuts the GitHub Release.
+
+**Releasing by merging a pull request:** run `python .dev/version_bump.py --patch` (or `--minor`,
+`--major`) on the branch and commit the result. When it reaches `main`, the new version has no tag
+yet, so it is released and tagged. A merge that leaves the version alone releases nothing. If two
+open pull requests pick the same number, only the first releases it: bump the second again. A
+release that failed is retried by the next push to `main`.
+
+`--push` does the same from a clean `main` without a pull request.
 
 ## Browser tests
 

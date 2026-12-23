@@ -1,32 +1,65 @@
 name: Release
 
-# Push a tag like v0.1.0 to publish the image to ghcr.io and cut a GitHub Release.
+# Publishes the image to ghcr.io and cuts a GitHub Release when either:
+#   - main gets a version (src/version.json) that has no tag yet, so a pull request that ran
+#     .dev/version_bump.py releases when merged; the tag is created at the end, or
+#   - a tag like v0.1.0 is pushed (.dev/version_bump.py --push).
 on:
   push:
+    branches: [main]
     tags: ["v*.*.*"]
 
 permissions:
   contents: read
 
-jobs:
-  ci:
-    uses: ./.github/workflows/ci.yml
+# One at a time, so two quick merges cannot publish the same version twice.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
-  check-version:
+jobs:
+  plan:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      release: ${{ steps.plan.outputs.release }}
     steps:
       - uses: actions/checkout@v4
-      - name: Tag must match src/api/pyproject.toml
+      - id: plan
+        name: Decide what to release
         run: |
-          tag="${GITHUB_REF_NAME#v}"
-          file="$(sed -n 's/^version = "\(.*\)"/\1/p' src/api/pyproject.toml | head -1)"
-          if [ "$tag" != "$file" ]; then
-            echo "::error::tag v$tag does not match pyproject version $file"
+          version="$(jq -r .version src/version.json)"
+          package="$(sed -n 's/^version = "\(.*\)"/\1/p' src/api/pyproject.toml | head -1)"
+          if [ "$version" != "$package" ]; then
+            echo "::error::src/version.json is $version but pyproject.toml is $package"
             exit 1
           fi
+          tag="v$version"
+          release=true
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            if [ "$GITHUB_REF_NAME" != "$tag" ]; then
+              echo "::error::tag $GITHUB_REF_NAME does not match version $version"
+              exit 1
+            fi
+          else
+            found=0
+            git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null || found=$?
+            case "$found" in
+              0) release=false; echo "::notice::$tag already exists: nothing to release" ;;
+              2) ;; # no such tag
+              *) echo "::error::could not list tags"; exit 1 ;;
+            esac
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+
+  ci:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    uses: ./.github/workflows/ci.yml
 
   image:
-    needs: [ci, check-version]
+    needs: [plan, ci]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -46,9 +79,9 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }} # lowercased by the action
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}},enable=${{ !startsWith(github.ref_name, 'v0.0.') }}
-            type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
+            type=semver,pattern={{version}},value=${{ needs.plan.outputs.tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.plan.outputs.tag }},enable=${{ !startsWith(needs.plan.outputs.tag, 'v0.0.') }}
+            type=raw,value=latest,enable=${{ !contains(needs.plan.outputs.tag, '-') }}
       - id: build
         uses: docker/build-push-action@v6
         with:
@@ -66,7 +99,7 @@ jobs:
           push-to-registry: true
 
   release:
-    needs: image
+    needs: [plan, image]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -75,7 +108,7 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.plan.outputs.tag }}
         run: |
-          flags=""
-          case "$GITHUB_REF_NAME" in *-*) flags="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes $flags
+          # Creates the tag on this commit when the release came from a merge.
+          gh release create "$TAG" --target "$GITHUB_SHA" --generate-notes

@@ -125,7 +125,8 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   which on a `vX.Y.Z` tag (must equal `src/api/pyproject.toml` version) pushes the amd64 image to
   `ghcr.io/<owner>/crest` and cuts a GitHub Release. The version lives in `src/version.json`; never edit a package's
   version by hand: `python .dev/version_bump.py --major|--minor|--patch` rewrites every copy, and `--push` also
-  commits, tags and pushes from `main`, which is how a release is made (a new versioned file goes in its `TARGETS`). MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
+  commits, tags and pushes from `main` (a new versioned file goes in its `TARGETS`). A release is made by that, or
+  by merging a bumped version: `release.yml` releases any version on `main` that has no tag, then tags it. MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
 - Designs live in `.design/` (FigCraft, `crest.figcraft`; committed, dockerignored; see `.design/README.md`). Its
   `Theme` variables mirror `src/client/src/styles/tokens.css`, which stays the source of truth: change both together.
   The logo is a cresting-wave illustration (the user's artwork, vectorised) used as the c of the "crest" wordmark: the c
