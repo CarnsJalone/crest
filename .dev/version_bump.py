@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
-"""Bump the app's version everywhere, and optionally release it.
+"""Set the app's version everywhere. The release pipeline runs this; patches need nobody.
 
-The version lives in src/version.json. This writes the next one there and into every package
-file that repeats it (the API's pyproject.toml, uv.lock, app and OpenAPI spec; the client's
-package.json and package-lock.json).
+The version lives in src/version.json and is repeated in every package file (the API's
+pyproject.toml, uv.lock, app and OpenAPI spec; the client's package.json and package-lock.json).
 
-  python .dev/version_bump.py --patch          # 0.1.1 -> 0.1.2, edits the files only
+Used by .github/workflows/release.yml on every push to main:
+  python .dev/version_bump.py --next           # print the version to release (nothing if released)
+  python .dev/version_bump.py --set 0.1.2      # write that version into the files
+
+By hand, only to choose a bigger step (commit it on your branch; merging releases it):
   python .dev/version_bump.py --minor          # 0.1.1 -> 0.2.0
   python .dev/version_bump.py --major          # 0.1.1 -> 1.0.0
   python .dev/version_bump.py --patch --push   # also commit, tag v0.1.2 and push: a release
+
+The step is taken from the newest of src/version.json and the vX.Y.Z tags you have fetched: the
+pipeline tags its bumps but does not commit them to main, so the file there may be behind.
 
 --push needs a clean `main` that matches origin. The pushed tag starts
 .github/workflows/release.yml, which runs CI, publishes the image and cuts the GitHub Release.
@@ -51,11 +57,16 @@ def current_version(root: Path) -> str:
     return json.loads((root / VERSION_FILE).read_text(encoding="utf-8"))["version"]
 
 
-def next_version(version: str, part: str) -> str:
+def parse(version: str) -> tuple[int, int, int]:
     match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)
     if not match:
-        raise BumpError(f"{VERSION_FILE}: {version!r} is not X.Y.Z")
+        raise BumpError(f"{version!r} is not X.Y.Z")
     major, minor, patch = map(int, match.groups())
+    return major, minor, patch
+
+
+def next_version(version: str, part: str) -> str:
+    major, minor, patch = parse(version)
     if part == "major":
         return f"{major + 1}.0.0"
     if part == "minor":
@@ -85,6 +96,37 @@ def git(root: Path, *args: str) -> str:
     if done.returncode != 0:
         raise BumpError(f"git {' '.join(args)} failed:\n{done.stderr.strip()}")
     return done.stdout.strip()
+
+
+def tagged_versions(root: Path) -> list[str]:
+    """Every vX.Y.Z tag's version, oldest first. Pre-releases do not count."""
+    tags = git(root, "tag", "--list", "v*").splitlines()
+    return sorted((t[1:] for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+", t)), key=parse)
+
+
+def newest_version(root: Path) -> str:
+    return max([current_version(root), *tagged_versions(root)], key=parse)
+
+
+def version_to_release(root: Path) -> str | None:
+    """The version HEAD should be released as, or None if the latest release already has it.
+
+    A version somebody chose (in the file, not tagged yet) wins; otherwise the next patch.
+    """
+    if git(root, "rev-parse", "--is-shallow-repository") == "true":
+        raise BumpError("this is a shallow clone; the full history and tags are needed")
+    chosen, released = current_version(root), tagged_versions(root)
+    if not released:
+        return chosen
+    latest = released[-1]
+    # Also covers re-running an old commit's workflow, which must not become the newest release.
+    if git(root, "rev-list", "--count", f"v{latest}..HEAD") == "0":
+        return None
+    if chosen in released:
+        return next_version(latest, "patch")
+    if parse(chosen) < parse(latest):
+        raise BumpError(f"{VERSION_FILE} is {chosen}, older than v{latest}: choose a newer version")
+    return chosen
 
 
 def check_releasable(root: Path, tag: str) -> None:
@@ -126,11 +168,24 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     which = parser.add_mutually_exclusive_group(required=True)
     for part in ("major", "minor", "patch"):
         which.add_argument(f"--{part}", dest="part", action="store_const", const=part)
+    which.add_argument("--set", metavar="X.Y.Z", help="write this version into the files")
+    which.add_argument("--next", action="store_true", help="print the version to release, if any")
     parser.add_argument("--push", action="store_true", help="commit, tag and push: a release")
     args = parser.parse_args(argv)
+    if args.push and not args.part:
+        parser.error("--push goes with --major, --minor or --patch")
 
     try:
-        old = current_version(root)
+        if args.next:
+            print(version_to_release(root) or "")
+            return 0
+        if args.set is not None:
+            if not re.fullmatch(r"\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?", args.set):
+                raise BumpError(f"{args.set!r} is not X.Y.Z")
+            write_version(root, args.set)
+            print(f"version set to {args.set}: files updated, nothing committed.")
+            return 0
+        old = newest_version(root)
         new = next_version(old, args.part)
         if args.push:
             release(root, new)

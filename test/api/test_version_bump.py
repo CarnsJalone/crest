@@ -76,16 +76,14 @@ def test_push_releases(repo: Path) -> None:
     assert not git(repo, "status", "--porcelain")
 
 
-@pytest.mark.parametrize("problem", ["branch", "dirty", "unpushed", "tagged"])
+@pytest.mark.parametrize("problem", ["branch", "dirty", "unpushed"])
 def test_push_refuses_and_changes_nothing(repo: Path, problem: str) -> None:
     if problem == "branch":
         git(repo, "checkout", "-b", "other")
     elif problem == "dirty":
         (repo / "stray").write_text("x")
-    elif problem == "unpushed":
-        git(repo, "commit", "--allow-empty", "-m", "local")
     else:
-        git(repo, "tag", "v0.1.2")
+        git(repo, "commit", "--allow-empty", "-m", "local")
     head = git(repo, "rev-parse", "HEAD")
     assert bump.main(["--patch", "--push"], repo) == 1
     assert git(repo, "rev-parse", "HEAD") == head
@@ -99,3 +97,68 @@ def test_a_rejected_push_is_rolled_back(repo: Path) -> None:
     assert git(repo, "rev-parse", "HEAD") == head
     assert not git(repo, "tag")
     assert not git(repo, "status", "--porcelain")
+
+
+def test_a_step_by_hand_starts_from_the_newest_tag(repo: Path) -> None:
+    git(repo, "tag", "v0.4.10")
+    git(repo, "tag", "v0.4.9")
+    assert bump.main(["--minor"], repo) == 0
+    assert bump.current_version(repo) == "0.5.0"
+
+
+def test_set_writes_every_file(repo: Path) -> None:
+    assert bump.main(["--set", "3.2.1"], repo) == 0
+    for name, patterns in bump.TARGETS.items():
+        assert (repo / name).read_text().count('"3.2.1"') >= len(patterns), name
+
+
+@pytest.mark.parametrize("version", ["", "v1.2.3", "1.2"])
+def test_set_refuses_what_is_not_a_version(repo: Path, version: str) -> None:
+    assert bump.main(["--set", version], repo) == 1
+    assert not git(repo, "status", "--porcelain")
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ((), "0.1.1"),  # the first release
+        (("v0.1.0",), "0.1.1"),  # chosen on a branch, not released yet
+        (("v0.1.1",), "0.1.2"),
+        (("v0.1.1", "v0.1.9", "v0.1.10"), "0.1.11"),  # the file on main stays behind
+        (("v0.1.1", "v9.0.0-rc.1", "vnext"), "0.1.2"),
+    ],
+)
+def test_next_version_to_release(
+    repo: Path, capsys: pytest.CaptureFixture[str], tags: tuple[str, ...], expected: str
+) -> None:
+    for tag in tags:
+        git(repo, "tag", tag)
+    git(repo, "commit", "--allow-empty", "-m", "merged work")
+    assert bump.main(["--next"], repo) == 0
+    assert capsys.readouterr().out.strip() == expected
+
+
+def test_a_released_commit_is_not_released_again(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # As the pipeline does it: the tag is on a commit of its own, on top of main.
+    git(repo, "checkout", "--detach")
+    git(repo, "commit", "--allow-empty", "-m", "release")
+    git(repo, "tag", "v0.1.1")
+    git(repo, "checkout", "main")
+    assert bump.main(["--next"], repo) == 0
+    assert capsys.readouterr().out.strip() == ""
+
+
+def test_a_chosen_version_older_than_the_latest_is_refused(repo: Path) -> None:
+    git(repo, "tag", "v0.2.0")
+    git(repo, "commit", "--allow-empty", "-m", "merged work")
+    assert bump.main(["--next"], repo) == 1
+
+
+def test_next_needs_the_full_history(repo: Path) -> None:
+    git(repo, "commit", "--allow-empty", "-m", "more")
+    git(repo, "push", "origin", "main")
+    origin = (repo.parent / "origin.git").as_uri()
+    git(repo.parent, "clone", "--depth", "1", "-b", "main", origin, "shallow")
+    assert bump.main(["--next"], repo.parent / "shallow") == 1

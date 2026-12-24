@@ -1,0 +1,3 @@
+- Allow any user to create/update/delete swells/breaks/principles. Objects should always be profile-specific.S
+- Random button which maybe loads a random article from a series of random forums.
+- Remove the "guided" activities where a "progress" button is required to be pressed in between steps. I think we could fold them into one single activity type that can display a list.

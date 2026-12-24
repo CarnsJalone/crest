@@ -57,6 +57,7 @@ for (const device of ['phone-393', 'desktop-1024', 'desktop-1440'] as const) {
         await page.goto(path);
         await expect(page.locator('main h1')).toBeVisible();
         await expectFits(page, `${device} ${path}`);
+        expect(await page.evaluate(squashed), `${path}: squashed panels`).toEqual([]);
         expect(await page.evaluate(ragged), `${path}: control edges`).toEqual([]);
         const wide = page.locator('main.page-settings, main .page-settings');
         if (device === 'desktop-1440' && (await wide.count())) {

@@ -1,9 +1,11 @@
 name: Release
 
-# Publishes the image to ghcr.io and cuts a GitHub Release when either:
-#   - main gets a version (src/version.json) that has no tag yet, so a pull request that ran
-#     .dev/version_bump.py releases when merged; the tag is created at the end, or
-#   - a tag like v0.1.0 is pushed (.dev/version_bump.py --push).
+# Every push to main is a release: .dev/version_bump.py picks the next patch version, writes it
+# into every package file, and the image and GitHub Release are made from that. Nobody bumps by hand.
+#   - A version chosen on a branch (version_bump.py --minor or --major) is used as it is.
+#   - main only takes pull requests, so the bump is committed on top of main and pushed as the tag
+#     alone: the tag has the right files, and src/version.json on main stays behind.
+#   - Pushing a tag like v0.1.0 (version_bump.py --push) also releases.
 on:
   push:
     branches: [main]
@@ -23,10 +25,13 @@ jobs:
   plan:
     runs-on: ubuntu-latest
     outputs:
+      version: ${{ steps.plan.outputs.version }}
       tag: ${{ steps.plan.outputs.tag }}
       release: ${{ steps.plan.outputs.release }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the next version comes from the tags
       - id: plan
         name: Decide what to release
         shell: bash
@@ -37,23 +42,21 @@ jobs:
             echo "::error::src/version.json is $version but pyproject.toml is $package"
             exit 1
           fi
-          tag="v$version"
           release=true
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            if [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            if [ "$GITHUB_REF_NAME" != "v$version" ]; then
               echo "::error::tag $GITHUB_REF_NAME does not match version $version"
               exit 1
             fi
           else
-            found=0
-            git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null || found=$?
-            case "$found" in
-              0) release=false; echo "::notice::$tag already exists: nothing to release" ;;
-              2) ;; # no such tag
-              *) echo "::error::could not list tags"; exit 1 ;;
-            esac
+            version="$(python3 .dev/version_bump.py --next)"
+            if [ -z "$version" ]; then
+              release=false
+              echo "::notice::this commit is already released"
+            fi
           fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=${version:+v$version}" >> "$GITHUB_OUTPUT"
           echo "release=$release" >> "$GITHUB_OUTPUT"
 
   ci:
@@ -69,8 +72,25 @@ jobs:
       packages: write
       id-token: write
       attestations: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAG: ${{ needs.plan.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Refuse an outdated version
+        # Re-running an old run's failed jobs keeps its planned version. If something was released
+        # since, publishing it would overwrite that version or move `latest` back to older code.
+        if: github.ref_type != 'tag'
+        run: |
+          next="$(python3 .dev/version_bump.py --next)"
+          if [ "$next" != "$VERSION" ]; then
+            echo "::error::$TAG is outdated: a newer release is out. If this commit is not in it, use Re-run all jobs."
+            exit 1
+          fi
+      - name: Bump every version
+        run: python3 .dev/version_bump.py --set "$VERSION"
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -108,12 +128,26 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - name: Bump every version and push the tag
+        if: github.ref_type != 'tag'
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          python3 .dev/version_bump.py --set "$VERSION"
+          # Dated like its parent, so a re-run makes the same commit and the push is a no-op.
+          GIT_AUTHOR_DATE="$(git log -1 --format=%cI)"
+          export GIT_AUTHOR_DATE GIT_COMMITTER_DATE="$GIT_AUTHOR_DATE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Nothing to commit when the branch already chose this version.
+          git diff --quiet || git commit -am "chore: Release $TAG"
+          git push origin "HEAD:refs/tags/$TAG"
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.plan.outputs.tag }}
         run: |
-          # Creates the tag on this commit when the release came from a merge.
           flags=""
           case "$TAG" in *-*) flags="--prerelease" ;; esac
-          gh release create "$TAG" --target "$GITHUB_SHA" --generate-notes $flags
+          gh release create "$TAG" --verify-tag --generate-notes $flags
