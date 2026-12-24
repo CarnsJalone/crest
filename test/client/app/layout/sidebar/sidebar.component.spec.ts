@@ -63,7 +63,7 @@ describe('SidebarComponent', () => {
 
   it('leaves a member without the admin pages', async () => {
     const el = await setup('/', false);
-    for (const gone of ['OIDC', 'General', 'Users', 'Shape'])
+    for (const gone of ['Sign-in', 'General', 'Users', 'Shape'])
       expect(el.textContent).not.toContain(gone);
   });
 });

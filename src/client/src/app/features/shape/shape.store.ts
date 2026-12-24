@@ -7,7 +7,6 @@ import { ApiError } from '../../core/http/api-error';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
 import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
 import { SHAPE_ICONS } from './shape-icons';
-import type { PickOption } from '../../shared/ui/ordered-picker/ordered-picker.component';
 
 const CONFIRMED = 'crest-shape-confirmed';
 const LISTS = { swell: 'swells', break: 'breaks', principle: 'principles' } as const;
@@ -57,10 +56,6 @@ export class ShapeStore {
   /** The name of an item of any kind, for showing a link as words. */
   nameOf(kind: ShapeKind, id: string): string {
     return String(this.item(kind, id)?.data['name'] ?? id);
-  }
-
-  options(kind: ShapeKind): PickOption[] {
-    return this.items(kind).map((i) => ({ id: i.id, name: String(i.data['name'] ?? i.id) }));
   }
 
   confirm(): void {

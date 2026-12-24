@@ -1,53 +1,58 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 
+/** Four swells, small and faint at the back to tall and solid at the front. */
+const LINES = [
+  { y: 8, rise: 6, width: 1.5, opacity: 0.25 },
+  { y: 25, rise: 10, width: 2.5, opacity: 0.45 },
+  { y: 46, rise: 15, width: 3.5, opacity: 0.7 },
+  { y: 72, rise: 18, width: 5, opacity: 1 },
+].map((l) => {
+  // four crests across 360, starting and ending in a trough
+  const trough = l.y + l.rise / 2;
+  const half = `c22.5 0 22.5-${l.rise} 45-${l.rise}s22.5 ${l.rise} 45 ${l.rise}`;
+  return { ...l, d: `M0 ${trough}${half.repeat(4)}` };
+});
+
 /**
- * The one quiet flourish on the sign-in pages: a swell line that draws itself once under the
- * wordmark. Decorative (hidden from assistive tech); still when motion is reduced.
+ * The water on the signed-out pages: swell lines that roll in once. Decorative (hidden from
+ * assistive tech); still when motion is reduced.
  */
 @Component({
   selector: 'crest-auth-horizon',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block text-primary', 'aria-hidden': 'true' },
+  host: { class: 'block h-21 text-primary', 'aria-hidden': 'true' },
   styles: `
-    .swell {
-      stroke-dasharray: 640;
-      stroke-dashoffset: 0;
-    }
     @media (prefers-reduced-motion: no-preference) {
-      .swell {
-        animation: draw 1.6s ease-out both;
-      }
-      .back {
-        animation: draw 2.2s 0.2s ease-out both;
+      svg {
+        animation: roll-in 1.6s ease-out both;
       }
     }
-    @keyframes draw {
+    @keyframes roll-in {
       from {
-        stroke-dashoffset: 640;
+        clip-path: inset(0 100% 0 0);
       }
       to {
-        stroke-dashoffset: 0;
+        clip-path: inset(0);
       }
     }
   `,
   template: `<svg
-    viewBox="0 0 320 36"
-    class="h-9 w-full"
+    viewBox="0 0 360 84"
+    preserveAspectRatio="none"
+    class="size-full"
     fill="none"
     stroke="currentColor"
-    stroke-linecap="round"
   >
-    <path
-      class="back"
-      stroke-width="1.5"
-      opacity="0.35"
-      d="M2 24c26 0 26-14 52-14s26 14 52 14 26-14 52-14 26 14 52 14 26-14 52-14 26 14 56 14"
-    />
-    <path
-      class="swell"
-      stroke-width="2.5"
-      d="M2 28c26 0 26-18 52-18s26 18 52 18 26-18 52-18 26 18 52 18 26-18 52-18 26 18 56 18"
-    />
+    @for (l of lines; track l.y) {
+      <path
+        vector-effect="non-scaling-stroke"
+        [attr.stroke-width]="l.width"
+        [attr.opacity]="l.opacity"
+        [attr.d]="l.d"
+      />
+    }
   </svg>`,
 })
-export class AuthHorizonComponent {}
+export class AuthHorizonComponent {
+  protected readonly lines = LINES;
+}

@@ -10,15 +10,17 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { ShapeItem } from '../../../core/api/models';
-import { AlertComponent } from '../../../shared/ui/alert/alert.component';
 import { ButtonComponent } from '../../../shared/ui/button/button.component';
-import { ChoiceListComponent } from '../../../shared/ui/choice-list/choice-list.component';
 import {
   ItemChooserComponent,
   type ChooserGroup,
 } from '../../../shared/ui/item-chooser/item-chooser.component';
+import { NoticeComponent } from '../../../shared/ui/notice/notice.component';
+import { RowControlDirective } from '../../../shared/ui/row/row-control.directive';
+import { RowComponent } from '../../../shared/ui/row/row.component';
 import { SheetComponent } from '../../../shared/ui/sheet/sheet.component';
 import { TextFieldComponent } from '../../../shared/ui/text-field/text-field.component';
+import { ToggleComponent } from '../../../shared/ui/toggle/toggle.component';
 import { BREAK_TYPES, linkParts, slugify } from '../item-form';
 import { ShapeStore } from '../shape.store';
 
@@ -37,7 +39,7 @@ const COPY = {
 const GROUPS = [
   { origin: 'app', label: 'Yours' },
   { origin: 'file', label: 'From your files' },
-  { origin: 'builtin', label: 'Built into crest' },
+  { origin: 'builtin', label: 'Built in' },
 ] as const;
 const SCOPES = [
   { id: 'break', label: 'With the breaks that list it' },
@@ -52,103 +54,109 @@ const SCOPES = [
 @Component({
   selector: 'crest-add-link-sheet',
   imports: [
-    AlertComponent,
     ButtonComponent,
-    ChoiceListComponent,
     ItemChooserComponent,
+    NoticeComponent,
     RouterLink,
+    RowComponent,
+    RowControlDirective,
     SheetComponent,
     TextFieldComponent,
+    ToggleComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<crest-sheet #sheet [heading]="copy().heading">
-    @if (waiting()) {
-      <p class="font-semibold">Save to this app?</p>
-      <p>
-        This app is set up from config files. What you save here lives only in this app's database
-        until you bring it ashore: download it, add it to your files and restart.
-      </p>
-      <button crest-button [full]="true" (click)="confirmed()">Save it</button>
-      <button crest-button variant="ghost" [full]="true" (click)="waiting.set(null)">
-        Not yet
-      </button>
-    } @else {
-      @if (mode() === 'link') {
-        <p class="text-sm text-muted">
-          Your config files stay as they are. The link is kept in this app until you bring it
-          ashore.
-        </p>
-      }
-      <div class="grid grid-cols-2 gap-2" role="group" aria-label="How to add it">
-        @for (t of tabs; track t.id) {
-          <button
-            type="button"
-            class="tap rounded-xl border px-3 font-semibold"
-            [class]="
-              tab() === t.id
-                ? 'border-primary bg-primary-soft text-on-primary-soft'
-                : 'border-line-strong bg-surface text-ink'
-            "
-            [attr.aria-pressed]="tab() === t.id"
-            (click)="tab.set(t.id)"
-          >
-            {{ t.label }}
-          </button>
+  template: `<crest-sheet
+    #sheet
+    [kit]="true"
+    [foot]="!!waiting() || tab() === 'make'"
+    [heading]="waiting() ? 'Save to this app?' : copy().heading"
+    [description]="description()"
+  >
+    @if (!waiting()) {
+      <div class="divide-y divide-line border-t border-line">
+        <crest-toggle
+          class="p-4 sm:px-6"
+          legend="How to add it"
+          [choices]="tabs"
+          [value]="tab()"
+          (valueChange)="tab.set($event === 'make' ? 'make' : 'pick')"
+        />
+        @if (failed() && store.error(); as e) {
+          <crest-notice tone="problem" class="m-4">{{
+            e.is('conflict') ? 'That is already here.' : e.message
+          }}</crest-notice>
         }
-      </div>
-      @if (failed() && store.error(); as e) {
-        <crest-alert [message]="e.is('conflict') ? 'That is already here.' : e.message" />
-      }
-      @if (tab() === 'pick') {
-        <crest-text-field label="Search" [value]="query()" (valueChange)="query.set($event)" />
-        <crest-item-chooser
-          [groups]="groups()"
-          [disabled]="taken()"
-          [query]="query()"
-          (choose)="pick($event)"
-        />
-      } @else {
-        <crest-text-field label="Name" [value]="name()" (valueChange)="setName($event)" />
-        <crest-text-field
-          label="Id"
-          hint="Lowercase letters, digits and dashes. It can't change after you save."
-          [value]="id()"
-          (valueChange)="setId($event)"
-        />
-        @if (target() === 'break') {
-          <crest-choice-list
-            legend="How it's done"
-            [options]="breakTypes"
-            [value]="type()"
-            (valueChange)="type.set($event ?? 'guided-instructions')"
+        @if (tab() === 'pick') {
+          <crest-row label="Search" [field]="true">
+            <crest-text-field bare [value]="query()" (valueChange)="query.set($event)" />
+          </crest-row>
+          <crest-item-chooser
+            [groups]="groups()"
+            [disabled]="taken()"
+            [query]="query()"
+            (choose)="pick($event)"
           />
         } @else {
-          <crest-choice-list
-            legend="Where it shows"
-            [options]="scopes"
-            [value]="scope()"
-            (valueChange)="scope.set($event === 'global' ? 'global' : 'break')"
-          />
+          <crest-row label="Name" [field]="true">
+            <crest-text-field bare [value]="name()" (valueChange)="setName($event)" />
+          </crest-row>
+          <crest-row
+            label="Id"
+            hint="Lowercase letters, digits and dashes. It can't change after you save."
+            [field]="true"
+          >
+            <crest-text-field bare [value]="id()" (valueChange)="setId($event)" />
+          </crest-row>
+          @if (target() === 'break') {
+            <crest-row label="How it's done" [field]="true">
+              <select crestRowControl (change)="type.set($any($event.target).value)">
+                @for (t of breakTypes; track t.id) {
+                  <option [value]="t.id" [selected]="t.id === type()">{{ t.label }}</option>
+                }
+              </select>
+            </crest-row>
+          } @else {
+            <crest-row label="Where it shows" [field]="true">
+              <select crestRowControl (change)="setScope($any($event.target).value)">
+                @for (c of scopes; track c.id) {
+                  <option [value]="c.id" [selected]="c.id === scope()">{{ c.label }}</option>
+                }
+              </select>
+            </crest-row>
+          }
         }
-        <button
-          crest-button
-          icon="check"
-          [full]="true"
-          [disabled]="store.busy() || !name().trim() || !id()"
-          (click)="make()"
-        >
-          Save
-        </button>
-        <a
-          crest-button
-          variant="ghost"
-          [full]="true"
-          [routerLink]="['/settings/shape', target(), 'new']"
-          [queryParams]="moreQuery()"
-          (click)="close()"
-          >More options</a
-        >
-      }
+      </div>
+    }
+    @if (waiting()) {
+      <button sheetFoot crest-button variant="ghost" size="compact" (click)="waiting.set(null)">
+        Not yet
+      </button>
+    }
+    @if (waiting()) {
+      <button sheetFoot crest-button size="compact" (click)="confirmed()">Save it</button>
+    }
+    @if (!waiting() && tab() === 'make') {
+      <a
+        sheetFoot
+        crest-button
+        variant="ghost"
+        size="compact"
+        [routerLink]="['/settings/shape', target(), 'new']"
+        [queryParams]="moreQuery()"
+        (click)="close()"
+        >More options</a
+      >
+    }
+    @if (!waiting() && tab() === 'make') {
+      <button
+        sheetFoot
+        crest-button
+        size="compact"
+        [disabled]="store.busy() || !name().trim() || !id()"
+        (click)="make()"
+      >
+        Save
+      </button>
     }
   </crest-sheet>`,
 })
@@ -184,6 +192,13 @@ export class AddLinkSheetComponent {
   private idTouched = false;
 
   protected readonly copy = computed(() => COPY[this.target()]);
+  protected readonly description = computed(() => {
+    if (this.waiting())
+      return "This app is set up from config files. What you save here lives only in this app's database until you bring it ashore: download it, add it to your files and restart.";
+    return this.mode() === 'link'
+      ? 'Your config files stay as they are. The link is kept in this app until you bring it ashore.'
+      : '';
+  });
   protected readonly groups = computed<ChooserGroup[]>(() => {
     const all = this.store.items(this.target()).filter((i) => i.status !== 'set_aside');
     return GROUPS.map((g) => ({
@@ -222,6 +237,10 @@ export class AddLinkSheetComponent {
 
   close(): void {
     this.sheet().close();
+  }
+
+  protected setScope(value: string): void {
+    this.scope.set(value === 'global' ? 'global' : 'break');
   }
 
   protected setName(name: string): void {

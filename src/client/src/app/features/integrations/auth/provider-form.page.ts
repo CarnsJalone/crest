@@ -6,21 +6,26 @@ import {
   input,
   signal,
   viewChild,
+  type WritableSignal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import type { AuthProvider, ProviderDiscovery } from '../../../core/api/models';
 import { AuthApi } from '../../../core/auth/auth-api';
 import { ApiError } from '../../../core/http/api-error';
-import { PAGE } from '../../../shared/page';
-import { AlertComponent } from '../../../shared/ui/alert/alert.component';
-import { BackLinkComponent } from '../../../shared/ui/back-link/back-link.component';
+import { useWideFooter } from '../../../layout/footer-wide';
+import { PAGE_SETTINGS } from '../../../shared/page';
 import { ButtonComponent } from '../../../shared/ui/button/button.component';
 import { CodeBlockComponent } from '../../../shared/ui/code-block/code-block.component';
 import { registerIcons } from '../../../shared/ui/icon/icon-registry';
-import { LockBadgeComponent } from '../../../shared/ui/lock-badge/lock-badge.component';
-import { PageTitleComponent } from '../../../shared/ui/page-title/page-title.component';
+import { NoticeComponent } from '../../../shared/ui/notice/notice.component';
+import { OpenRowComponent } from '../../../shared/ui/open-row/open-row.component';
+import { PageHeaderComponent } from '../../../shared/ui/page-header/page-header.component';
 import { PasswordFieldComponent } from '../../../shared/ui/password-field/password-field.component';
+import { RowControlDirective } from '../../../shared/ui/row/row-control.directive';
+import { RowComponent } from '../../../shared/ui/row/row.component';
+import { SaveRowComponent } from '../../../shared/ui/save-row/save-row.component';
+import { SectionComponent } from '../../../shared/ui/section/section.component';
 import { SheetComponent } from '../../../shared/ui/sheet/sheet.component';
 import { SwitchComponent } from '../../../shared/ui/switch/switch.component';
 import { TextFieldComponent } from '../../../shared/ui/text-field/text-field.component';
@@ -29,7 +34,6 @@ import { PRESETS, preset, slug } from './presets';
 
 const BACK = '/integrations/authentication';
 const SAVED = '********';
-const AREA = 'rounded-xl border border-line-strong bg-surface px-4 py-3 text-ink';
 
 const lines = (text: string): string[] =>
   text
@@ -43,231 +47,354 @@ const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : 
 @Component({
   selector: 'crest-provider-form-page',
   imports: [
-    AlertComponent,
-    BackLinkComponent,
     ButtonComponent,
     CodeBlockComponent,
-    LockBadgeComponent,
-    PageTitleComponent,
+    NoticeComponent,
+    OpenRowComponent,
+    PageHeaderComponent,
     PasswordFieldComponent,
+    RouterLink,
+    RowComponent,
+    RowControlDirective,
+    SaveRowComponent,
+    SectionComponent,
     SheetComponent,
     SwitchComponent,
     TextFieldComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: PAGE },
-  template: `<crest-back-link [to]="back" label="Authentication" />
-    <crest-page-title>{{ existing() ? existing()!.name : 'Add a provider' }}</crest-page-title>
+  host: { class: PAGE_SETTINGS },
+  template: `@if (groups()) {
+      <crest-page-header
+        heading="Groups and claims"
+        [sentence]="name()"
+        [back]="{ to: here(), label: title() }"
+      />
+    } @else {
+      <crest-page-header
+        [heading]="title()"
+        [sentence]="people()"
+        [back]="{ to: back, label: 'Sign-in' }"
+      >
+        @if (existing() && !locked()) {
+          <button actions crest-button variant="slip" (click)="dlg.open()">
+            Remove this provider
+          </button>
+        }
+      </crest-page-header>
+    }
     @if (locked()) {
-      <crest-lock-badge text="Set by the server's environment" />
-      <p class="text-muted">
-        This provider comes from CREST_OIDC_* settings, so it can't be changed here. Remove the
-        settings to take it away.
-      </p>
+      <crest-notice tone="locked">
+        <p>
+          Set by the server's environment. This provider comes from CREST_OIDC_* settings, so it
+          can't be changed here. Remove the settings to take it away.
+        </p>
+      </crest-notice>
     }
     @if (error()) {
-      <crest-alert [message]="error()" />
+      <crest-notice tone="problem">{{ error() }}</crest-notice>
     }
     @if (loadFailed()) {
-      <crest-alert message="Couldn't load that provider. It may have been removed." />
+      <crest-notice tone="problem"
+        >Couldn't load that provider. It may have been removed.</crest-notice
+      >
     } @else {
-      <form class="flex flex-col gap-5" (submit)="$event.preventDefault(); save()">
-        <fieldset class="flex flex-col gap-5" [disabled]="locked()">
-          @if (!existing()) {
-            <div class="flex flex-col gap-2">
-              <label class="font-semibold" for="preset">Which provider?</label>
-              <select
-                id="preset"
-                class="min-h-12 ${AREA}"
-                [value]="presetId()"
-                (change)="pick($any($event.target).value)"
-              >
-                @for (p of presets; track p.id) {
-                  <option [value]="p.id">{{ p.label }}</option>
-                }
-              </select>
-              <span class="text-sm text-muted">{{ chosen().note }}</span>
-            </div>
-            <crest-text-field
-              label="Name"
-              hint="Shown on the sign-in button, like “Authelia”."
-              [value]="name()"
-              (valueChange)="setName($event)"
-            />
-          } @else {
-            <crest-text-field label="Name" [value]="name()" (valueChange)="name.set($event)" />
-          }
-
-          <section class="flex flex-col gap-2" aria-labelledby="redirect">
-            <h2 id="redirect" class="text-lg font-semibold">Register this address first</h2>
-            <p class="text-sm text-muted">
-              In your provider, add crest as a client and give it this redirect address.
-            </p>
-            <crest-code-block [text]="redirectUri()" label="Redirect address" />
-          </section>
-
-          <crest-text-field
-            label="Issuer"
-            type="url"
-            [hint]="'The address of your provider, like ' + chosen().issuerHint"
-            [value]="issuer()"
-            (valueChange)="issuer.set($event); discovery.set(null)"
-          />
-          <div class="flex flex-col gap-2">
-            <button
-              crest-button
-              type="button"
-              variant="secondary"
-              class="self-start"
-              [disabled]="!issuer().trim() || checking()"
-              (click)="check()"
+      <form
+        class="flex flex-col gap-7 lg:gap-8"
+        novalidate
+        (submit)="$event.preventDefault(); save()"
+      >
+        @if (groups()) {
+          <crest-section
+            heading="Groups"
+            description="Who the provider lets in, and who it makes an admin."
+          >
+            <crest-row
+              label="Groups claim"
+              hint="Where the provider lists a person's groups."
+              [field]="true"
             >
-              Check it
-            </button>
-            @if (discovery(); as d) {
-              <p class="text-sm" [class]="d.ok ? 'text-muted' : 'text-on-coral-soft'" role="status">
-                {{ d.ok ? 'Found it.' + (d.pkce_s256 ? ' It supports PKCE.' : '') : d.error }}
-              </p>
-            }
-          </div>
-
-          <crest-text-field
-            label="Client ID"
-            [value]="clientId()"
-            (valueChange)="clientId.set($event)"
-          />
-          <crest-password-field
-            label="Client secret"
-            autocomplete="new-password"
-            [hint]="secretHint()"
-            [value]="clientSecret()"
-            (valueChange)="clientSecret.set($event)"
-          />
-
-          <crest-switch
-            label="Add people when they first sign in"
-            hint="Off means only people you've added (or invited) can use this provider."
-            [checked]="autoRegister()"
-            (checkedChange)="autoRegister.set($event)"
-          />
-          <crest-text-field
-            label="Button text"
-            hint="Optional. Defaults to “Sign in with …”."
-            [value]="buttonLabel()"
-            (valueChange)="buttonLabel.set($event)"
-          />
-
-          <details class="rounded-2xl border border-line bg-surface p-4">
-            <summary class="tap cursor-pointer font-semibold">Groups and claims</summary>
-            <div class="mt-4 flex flex-col gap-5">
               <crest-text-field
-                label="Groups claim"
-                hint="Where the provider lists a person's groups."
+                bare
+                [disabled]="locked()"
                 [value]="groupsClaim()"
                 (valueChange)="groupsClaim.set($event)"
               />
-              <div class="flex flex-col gap-2">
-                <label class="font-semibold" for="allowed">Allowed groups (one per line)</label>
-                <textarea
-                  id="allowed"
-                  rows="3"
-                  class="${AREA}"
-                  [value]="allowed()"
-                  (input)="allowed.set($any($event.target).value)"
-                ></textarea>
-                <span class="text-sm text-muted"
-                  >Leave empty to let everyone the provider vouches for in.</span
-                >
-              </div>
-              <div class="flex flex-col gap-2">
-                <label class="font-semibold" for="admins">Admin groups (one per line)</label>
-                <textarea
-                  id="admins"
-                  rows="3"
-                  class="${AREA}"
-                  [value]="adminGroups()"
-                  (input)="adminGroups.set($any($event.target).value)"
-                ></textarea>
-                <span class="text-sm text-muted"
-                  >Members are made admins each time they sign in.</span
-                >
-              </div>
-              <div class="flex flex-col gap-2">
-                <label class="font-semibold" for="scopes">Scopes (one per line)</label>
-                <textarea
-                  id="scopes"
-                  rows="3"
-                  class="${AREA}"
-                  [value]="scopes()"
-                  (input)="scopes.set($any($event.target).value)"
-                ></textarea>
-              </div>
+            </crest-row>
+            <crest-row
+              label="Allowed groups"
+              hint="One per line. Leave empty to let in everyone the provider vouches for."
+              [field]="true"
+            >
+              <textarea
+                crestRowControl
+                rows="3"
+                [disabled]="locked()"
+                [value]="allowed()"
+                (input)="allowed.set($any($event.target).value)"
+              ></textarea>
+            </crest-row>
+            <crest-row
+              label="Admin groups"
+              hint="One per line. Members are made admins each time they sign in."
+              [field]="true"
+            >
+              <textarea
+                crestRowControl
+                rows="3"
+                [disabled]="locked()"
+                [value]="adminGroups()"
+                (input)="adminGroups.set($any($event.target).value)"
+              ></textarea>
+            </crest-row>
+          </crest-section>
+          <crest-section
+            heading="Claims"
+            description="What crest asks for, and what it reads back."
+          >
+            <crest-row
+              label="Scopes"
+              hint="One per line."
+              [problem]="problem('scopes')"
+              [field]="true"
+            >
+              <textarea
+                crestRowControl
+                rows="3"
+                [disabled]="locked()"
+                [value]="scopes()"
+                (input)="scopes.set($any($event.target).value)"
+              ></textarea>
+            </crest-row>
+            <crest-row label="Username claim" [field]="true">
               <crest-text-field
-                label="Username claim"
+                bare
+                [disabled]="locked()"
                 [value]="usernameClaim()"
                 (valueChange)="usernameClaim.set($event)"
               />
+            </crest-row>
+            <crest-row label="Name claim" [field]="true">
               <crest-text-field
-                label="Name claim"
+                bare
+                [disabled]="locked()"
                 [value]="nameClaim()"
                 (valueChange)="nameClaim.set($event)"
               />
+            </crest-row>
+          </crest-section>
+          <crest-section heading="Accounts and sessions">
+            <crest-row
+              label="Match by email"
+              hint="Connect to an existing account with the same verified email. Only turn this on for a provider you trust."
+            >
               <crest-switch
-                label="Match by email"
-                hint="Connect to an existing account with the same verified email. Only turn this on for a provider you trust."
+                bare
+                [disabled]="locked()"
                 [checked]="linkByEmail()"
-                (checkedChange)="linkByEmail.set($event)"
+                (asked)="linkByEmail.set($event)"
               />
+            </crest-row>
+            <crest-row label="End the provider session on sign out">
               <crest-switch
-                label="End the provider session on sign out"
+                bare
+                [disabled]="locked()"
                 [checked]="endSession()"
-                (checkedChange)="endSession.set($event)"
+                (asked)="endSession.set($event)"
               />
-              <div class="flex flex-col gap-2">
-                <label class="font-semibold" for="method">Client authentication</label>
+            </crest-row>
+            <crest-row label="Client authentication" [field]="true">
+              <select
+                crestRowControl
+                [disabled]="locked()"
+                [value]="method()"
+                (change)="method.set($any($event.target).value)"
+              >
+                <option value="client_secret_basic">Secret in a header (most providers)</option>
+                <option value="client_secret_post">Secret in the request body</option>
+                <option value="none">No secret (public client)</option>
+              </select>
+            </crest-row>
+          </crest-section>
+        } @else {
+          @if (!existing()) {
+            <crest-section
+              heading="Your provider"
+              description="Pick yours and crest fills in what it can."
+            >
+              <crest-row label="Which provider?" [hint]="chosen().note" [field]="true">
                 <select
-                  id="method"
-                  class="min-h-12 ${AREA}"
-                  [value]="method()"
-                  (change)="method.set($any($event.target).value)"
+                  crestRowControl
+                  [value]="presetId()"
+                  (change)="pick($any($event.target).value)"
                 >
-                  <option value="client_secret_basic">Secret in a header (most providers)</option>
-                  <option value="client_secret_post">Secret in the request body</option>
-                  <option value="none">No secret (public client)</option>
+                  @for (p of presets; track p.id) {
+                    <option [value]="p.id" [selected]="p.id === presetId()">{{ p.label }}</option>
+                  }
                 </select>
-              </div>
-            </div>
-          </details>
-
-          <crest-switch
-            label="Show on the sign-in page"
-            [checked]="enabled()"
-            (checkedChange)="enabled.set($event)"
-          />
-        </fieldset>
-
+              </crest-row>
+              <crest-row
+                label="Name"
+                hint="Shown on the sign-in button, like “Authelia”."
+                [problem]="problem('name')"
+                [field]="true"
+              >
+                <crest-text-field bare [value]="name()" (valueChange)="setName($event)" />
+              </crest-row>
+            </crest-section>
+          }
+          <crest-section
+            heading="Register this address first"
+            description="In your provider, add crest as a client and give it this redirect address."
+          >
+            <crest-row label="Redirect address" [field]="true">
+              <crest-code-block [inline]="true" [text]="redirectUri()" label="Redirect address" />
+            </crest-row>
+          </crest-section>
+          <crest-section heading="Connection" description="What your provider gave you for crest.">
+            @if (existing()) {
+              <crest-row label="Name" [problem]="problem('name')" [field]="true">
+                <crest-text-field
+                  bare
+                  [disabled]="locked()"
+                  [value]="name()"
+                  (valueChange)="name.set($event)"
+                />
+              </crest-row>
+            }
+            <crest-row
+              label="Issuer"
+              [hint]="'The address of your provider, like ' + chosen().issuerHint"
+              [problem]="problem('issuer')"
+              [field]="true"
+            >
+              <crest-text-field
+                bare
+                type="url"
+                [disabled]="locked()"
+                [value]="issuer()"
+                (valueChange)="issuer.set($event); discovery.set(null)"
+              />
+            </crest-row>
+            <crest-row label="Client ID" [problem]="problem('clientId')" [field]="true">
+              <crest-text-field
+                bare
+                [disabled]="locked()"
+                [value]="clientId()"
+                (valueChange)="clientId.set($event)"
+              />
+            </crest-row>
+            <crest-row label="Client secret" [hint]="secretHint()" [field]="true">
+              <crest-password-field
+                bare
+                autocomplete="new-password"
+                [disabled]="locked()"
+                [value]="clientSecret()"
+                (valueChange)="clientSecret.set($event)"
+              />
+            </crest-row>
+            <crest-row
+              label="Check the connection"
+              hint="Looks the provider up at its issuer address."
+            >
+              @if (discovery(); as d) {
+                <span
+                  under
+                  class="text-sm"
+                  role="status"
+                  [class]="d.ok ? 'text-muted' : 'text-on-coral-soft'"
+                  >{{
+                    d.ok ? 'Found it.' + (d.pkce_s256 ? ' It supports PKCE.' : '') : d.error
+                  }}</span
+                >
+              }
+              <button
+                crest-button
+                type="button"
+                variant="secondary"
+                size="compact"
+                [disabled]="!issuer().trim() || checking()"
+                (click)="check()"
+              >
+                Check it
+              </button>
+            </crest-row>
+          </crest-section>
+          <crest-section
+            heading="Who gets in"
+            description="What people see on the sign-in page, and who can use it."
+          >
+            <crest-row label="Show on the sign-in page">
+              <crest-switch
+                bare
+                [disabled]="locked()"
+                [checked]="enabled()"
+                (asked)="enabled.set($event)"
+              />
+            </crest-row>
+            <crest-row
+              label="Add people when they first sign in"
+              hint="Off means only people you've added (or invited) can use this provider."
+            >
+              <crest-switch
+                bare
+                [disabled]="locked()"
+                [checked]="autoRegister()"
+                (asked)="autoRegister.set($event)"
+              />
+            </crest-row>
+            <crest-row
+              label="Button text"
+              hint="Optional. Defaults to “Sign in with …”."
+              [field]="true"
+            >
+              <crest-text-field
+                bare
+                [disabled]="locked()"
+                [value]="buttonLabel()"
+                (valueChange)="buttonLabel.set($event)"
+              />
+            </crest-row>
+            <a
+              crest-open-row
+              [routerLink]="[]"
+              [queryParams]="{ view: 'groups' }"
+              label="Groups and claims"
+              hint="Which groups get in, and who is an admin."
+            ></a>
+          </crest-section>
+        }
         @if (!locked()) {
-          <button crest-button type="submit" [full]="true" [disabled]="busy() || !canSave()">
-            {{ existing() ? 'Save' : 'Add provider' }}
-          </button>
+          <crest-save-row
+            class="rounded-2xl border border-line"
+            [dirty]="!existing() || changed()"
+            [undoable]="changed()"
+            [busy]="busy()"
+            (undo)="undo()"
+          />
         }
       </form>
-      @if (existing() && !locked()) {
-        <button crest-button variant="slip" class="self-start" (click)="dlg.open()">
-          Remove this provider
-        </button>
-      }
     }
 
-    <crest-sheet heading="Remove this provider?" #dlg>
-      <p>
-        People who signed in with it keep their accounts. They can still sign in with a password, if
-        they have one.
-      </p>
-      <div class="flex flex-wrap gap-2">
-        <button crest-button variant="slip" [disabled]="busy()" (click)="remove()">Remove</button>
-        <button crest-button variant="ghost" (click)="dlg.close()">Keep</button>
-      </div>
+    <crest-sheet
+      [kit]="true"
+      heading="Remove this provider?"
+      description="People who signed in with it keep their accounts. They can still sign in with a password, if they have one."
+      #dlg
+    >
+      <button sheetFoot crest-button variant="ghost" size="compact" (click)="dlg.close()">
+        Keep
+      </button>
+      <button
+        sheetFoot
+        crest-button
+        variant="slip"
+        size="compact"
+        [disabled]="busy()"
+        (click)="remove()"
+      >
+        Remove
+      </button>
     </crest-sheet>`,
 })
 export class ProviderFormPage {
@@ -275,6 +402,8 @@ export class ProviderFormPage {
   private readonly router = inject(Router);
   /** The route's `:id`; empty on `authentication/new`. */
   readonly id = input('');
+  /** `?view=groups` shows the second view of the same draft. */
+  readonly view = input<string | undefined>('');
 
   protected readonly back = BACK;
   protected readonly presets = PRESETS;
@@ -320,15 +449,72 @@ export class ProviderFormPage {
       ? 'Saved. Leave empty to keep it, or type a new one.'
       : 'From your provider. Leave empty for a public client.',
   );
-  protected readonly canSave = computed(
-    () =>
-      !!this.name().trim() &&
-      !!this.issuer().trim() &&
-      !!this.clientId().trim() &&
-      !!this.providerId(),
-  );
+  protected readonly groups = computed(() => this.view() === 'groups');
+  protected readonly title = computed(() => this.existing()?.name ?? 'Add a provider');
+  protected readonly here = computed(() => `${BACK}/${this.existing()?.id ?? 'new'}`);
+  protected readonly people = computed(() => {
+    const n = this.existing()?.linked_users;
+    if (n === undefined) return '';
+    return n === 1 ? '1 person signs in with it.' : `${n} people sign in with it.`;
+  });
+
+  /** What stops a save, in page order: the main view's fields, then Groups and claims. */
+  private readonly problems = computed(() => {
+    const all = [
+      { field: 'name', view: '', text: !this.providerId() && 'Give it a name.' },
+      { field: 'issuer', view: '', text: !this.issuer().trim() && 'The issuer address is needed.' },
+      { field: 'clientId', view: '', text: !this.clientId().trim() && 'The client ID is needed.' },
+      {
+        field: 'scopes',
+        view: 'groups',
+        text: !lines(this.scopes()).includes('openid') && 'Scopes must include openid.',
+      },
+    ];
+    return all.filter((p): p is { field: string; view: string; text: string } => !!p.text);
+  });
+  private readonly tried = signal(false);
+  private readonly start = signal('');
+  protected readonly changed = computed(() => JSON.stringify(this.snapshot()) !== this.start());
+
+  protected problem(field: string): string {
+    return this.tried() ? (this.problems().find((p) => p.field === field)?.text ?? '') : '';
+  }
+
+  private readonly draft = {
+    presetId: this.presetId,
+    name: this.name,
+    issuer: this.issuer,
+    clientId: this.clientId,
+    clientSecret: this.clientSecret,
+    autoRegister: this.autoRegister,
+    buttonLabel: this.buttonLabel,
+    groupsClaim: this.groupsClaim,
+    allowed: this.allowed,
+    adminGroups: this.adminGroups,
+    scopes: this.scopes,
+    usernameClaim: this.usernameClaim,
+    nameClaim: this.nameClaim,
+    linkByEmail: this.linkByEmail,
+    endSession: this.endSession,
+    method: this.method,
+    enabled: this.enabled,
+  } as const;
+
+  private snapshot(): unknown[] {
+    return Object.values(this.draft).map((s) => s());
+  }
+
+  protected undo(): void {
+    const values = JSON.parse(this.start()) as never[];
+    Object.values(this.draft).forEach((s, i) => (s as WritableSignal<unknown>).set(values[i]));
+    this.nameTouched = false;
+    this.discovery.set(null);
+    this.tried.set(false);
+  }
 
   constructor() {
+    useWideFooter();
+    this.start.set(JSON.stringify(this.snapshot()));
     registerIcons(ACCOUNT_ICONS);
     queueMicrotask(() => void this.load());
   }
@@ -363,6 +549,7 @@ export class ProviderFormPage {
     this.linkByEmail.set(c['link_by_email'] === true);
     this.endSession.set(c['end_provider_session'] === true);
     this.method.set(str(c['token_auth_method'], 'client_secret_basic'));
+    this.start.set(JSON.stringify(this.snapshot()));
   }
 
   protected pick(id: string): void {
@@ -416,7 +603,14 @@ export class ProviderFormPage {
   }
 
   protected async save(): Promise<void> {
-    if (this.busy() || !this.canSave() || this.locked()) return;
+    if (this.busy() || this.locked()) return;
+    this.tried.set(true);
+    const first = this.problems()[0];
+    if (first) {
+      if (first.view !== (this.view() ?? ''))
+        await this.router.navigate([], { queryParams: { view: first.view || null } });
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
     try {

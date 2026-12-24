@@ -175,10 +175,10 @@ module.exports = defineConfig([
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {
-      // `heading` is the visible text of <crest-option-card>.
+      // `heading` and `label` are the visible text of <crest-option-card> and crest-open-row.
       '@angular-eslint/template/elements-content': [
         'error',
-        { allowList: ['innerHTML', 'innerText', 'outerHTML', 'textContent', 'heading'] },
+        { allowList: ['innerHTML', 'innerText', 'outerHTML', 'textContent', 'heading', 'label'] },
       ],
     },
   },

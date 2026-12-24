@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   input,
   signal,
@@ -10,20 +11,31 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { ShapeApi } from './shape-api';
 import type { ShapeItem, ShapeKind } from '../../core/api/models';
-import { PAGE_WIDE } from '../../shared/page';
-import { AlertComponent } from '../../shared/ui/alert/alert.component';
+import { useWideFooter } from '../../layout/footer-wide';
+import { SETTINGS_ITEMS } from '../../layout/nav';
+import { useTabs } from '../../layout/page-tabs';
+import { PAGE_SETTINGS } from '../../shared/page';
+import { AddRowComponent } from '../../shared/ui/add-row/add-row.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
 import { CodeBlockComponent } from '../../shared/ui/code-block/code-block.component';
-import { ChoiceListComponent } from '../../shared/ui/choice-list/choice-list.component';
-import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
+import { EmptyRowComponent } from '../../shared/ui/empty-row/empty-row.component';
 import { FixBadgeComponent } from '../../shared/ui/fix-badge/fix-badge.component';
-import { IconComponent } from '../../shared/ui/icon/icon.component';
+import { registerIcons } from '../../shared/ui/icon/icon-registry';
+import { NAV_ICONS } from '../../shared/ui/icon/nav-icons';
+import { ItemRowComponent } from '../../shared/ui/item-row/item-row.component';
 import { LockBadgeComponent } from '../../shared/ui/lock-badge/lock-badge.component';
-import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
+import { NoticeComponent } from '../../shared/ui/notice/notice.component';
+import { OpenRowComponent } from '../../shared/ui/open-row/open-row.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header/page-header.component';
+import { PageTabsComponent } from '../../shared/ui/page-tabs/page-tabs.component';
+import { RowControlDirective } from '../../shared/ui/row/row-control.directive';
+import { RowComponent } from '../../shared/ui/row/row.component';
+import { SectionComponent } from '../../shared/ui/section/section.component';
 import { SheetComponent } from '../../shared/ui/sheet/sheet.component';
+import { StepRowComponent } from '../../shared/ui/step-row/step-row.component';
 import { AddLinkSheetComponent } from './add-link/add-link-sheet.component';
 import { splitStep } from './directions';
-import { isReadOnly, lockText } from './origin';
+import { isReadOnly } from './origin';
 import { ShapeStore } from './shape.store';
 
 interface Section {
@@ -70,159 +82,129 @@ const SCOPES = [
   selector: 'crest-shape-page',
   imports: [
     AddLinkSheetComponent,
-    AlertComponent,
+    AddRowComponent,
     ButtonComponent,
-    ChoiceListComponent,
     CodeBlockComponent,
-    EmptyStateComponent,
+    EmptyRowComponent,
     FixBadgeComponent,
-    IconComponent,
+    ItemRowComponent,
     LockBadgeComponent,
-    PageTitleComponent,
+    NoticeComponent,
+    OpenRowComponent,
+    PageHeaderComponent,
+    PageTabsComponent,
     RouterLink,
+    RowComponent,
+    RowControlDirective,
+    SectionComponent,
     SheetComponent,
+    StepRowComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: PAGE_WIDE },
-  template: `<crest-page-title>Shape</crest-page-title>
-    <p class="text-lg text-muted">Make your own swells, breaks and principles.</p>
+  host: { class: PAGE_SETTINGS },
+  template: `<crest-page-tabs [items]="tabs()" label="Settings" />
+    <crest-page-header
+      heading="Shape"
+      sentence="Make your own swells, breaks and principles."
+      [back]="{ to: '/settings', label: 'Settings' }"
+      [inTabs]="true"
+    >
+      @if (overview.value()) {
+        <a actions crest-button variant="ghost" [strong]="true" icon="waves" routerLink="map"
+          >See the map</a
+        >
+      }
+      @if (overview.value()) {
+        <button actions crest-button variant="secondary" icon="download" (click)="openExport()">
+          Bring it ashore
+        </button>
+      }
+    </crest-page-header>
 
     @if (overview.value(); as o) {
       @if (!o.writable) {
-        <crest-alert message="Saving is turned off on this server. You can look, but not change." />
+        <crest-notice tone="problem">
+          Saving is turned off on this server. You can look, but not change.
+        </crest-notice>
       } @else if (o.mode === 'files') {
-        <p class="rounded-2xl bg-sand p-4 text-on-sand">
-          This app is set up from config files.
-          @if (o.using_examples) {
-            It is using the example files that come with it.
-          }
-          Items from your config files and the ones built into crest are locked. You can still add
-          your own here and link them to any swell or break. They live in this app's database until
-          you bring them ashore.
-        </p>
+        <crest-notice tone="locked">
+          <p>
+            This app is set up from config files.
+            @if (o.using_examples) {
+              It is using the example files that come with it.
+            }
+            Items from your config files and the ones built into crest are locked. You can still add
+            your own here and link them to any swell or break. They live in this app's database
+            until you bring them ashore.
+          </p>
+        </crest-notice>
       } @else {
-        <p class="rounded-2xl bg-primary-soft p-4 text-on-primary-soft">
+        <crest-notice>
           There are no config files, so what you make here is kept in the app, next to the items
           built into crest. Download it any time to keep it in files.
-        </p>
+        </crest-notice>
       }
       @if (saved(); as s) {
-        <p role="status" class="rounded-xl bg-primary-soft px-4 py-2 text-on-primary-soft">
-          Saved {{ s }}.
-        </p>
+        <crest-notice status>Saved {{ s }}.</crest-notice>
       }
 
-      <div class="flex flex-wrap gap-3">
-        <button crest-button variant="secondary" icon="download" (click)="openExport()">
-          Bring it ashore
-        </button>
-        <a crest-button variant="ghost" icon="waves" routerLink="map">See the map</a>
-      </div>
-
-      <section class="flex flex-col gap-3" aria-labelledby="settings-h">
-        <h2 id="settings-h" class="text-2xl">Settings</h2>
-        <a
-          [routerLink]="['crest', 'crest']"
-          class="tap flex items-center gap-3 rounded-2xl border p-3"
-          [class]="
-            o.items.crest.origin === 'file'
-              ? 'border-dashed border-line-strong bg-raised'
-              : 'border-line bg-surface'
-          "
-        >
-          <span
-            class="flex size-10 items-center justify-center rounded-xl bg-primary-soft text-on-primary-soft"
-          >
-            <crest-icon name="shell" />
-          </span>
-          <span class="flex flex-1 flex-col">
-            <span class="font-semibold">Name, greetings and check-ins</span>
-            @if (o.items.crest.origin === 'file') {
-              <crest-lock-badge />
+      <div class="grid grid-cols-1 gap-7 lg:grid-cols-3 lg:items-start lg:gap-6">
+        @for (s of sections; track s.kind) {
+          <crest-section layout="card" [heading]="s.title" [description]="s.blurb">
+            @if (store.items(s.kind).length === 0) {
+              <crest-empty-row text="None yet. Add one to get started." />
             }
-          </span>
-          <crest-icon name="chevron-right" class="text-muted" />
-        </a>
-      </section>
-
-      @for (s of sections; track s.kind) {
-        <section class="flex flex-col gap-3" [attr.aria-labelledby]="s.kind + '-h'">
-          <div>
-            <h2 [id]="s.kind + '-h'" class="text-2xl">{{ s.title }}</h2>
-            <p class="text-muted">{{ s.blurb }}</p>
-          </div>
-          @if (store.items(s.kind).length === 0) {
-            <crest-empty-state heading="None yet." detail="Add one to get started." />
-          }
-          <ul class="flex flex-col gap-2">
-            @for (i of store.items(s.kind); track i.id) {
-              <li
-                class="flex items-center gap-1 rounded-2xl border"
-                [class]="
-                  (readOnly(i)
-                    ? 'border-dashed border-line-strong bg-raised'
-                    : 'border-line bg-surface') +
-                  (saved() === name(i) ? ' ring-2 ring-primary' : '')
-                "
-              >
-                <a
-                  [routerLink]="[s.kind, i.id]"
-                  class="tap flex min-w-0 flex-1 items-center gap-3 p-3"
-                >
-                  <span
-                    class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-on-primary-soft"
+            <ul class="divide-y divide-line">
+              @for (i of store.items(s.kind); track i.id) {
+                <li [class.ring-2]="saved() === name(i)" [class.ring-primary]="saved() === name(i)">
+                  <crest-item-row
+                    [title]="name(i)"
+                    [icon]="str(i, 'icon') || 'circle'"
+                    [detail]="i.status === 'set_aside' ? '' : s.sub(i)"
+                    [link]="[s.kind, i.id]"
+                    [movable]="i.origin === 'app' && o.writable"
+                    [first]="isEnd(s.kind, i, -1)"
+                    [last]="isEnd(s.kind, i, 1)"
+                    (moved)="store.move(s.kind, i.id, $event)"
                   >
-                    <crest-icon [name]="str(i, 'icon') || 'circle'" />
-                  </span>
-                  <span class="flex min-w-0 flex-col gap-0.5">
-                    <span class="font-semibold wrap-break-word">{{ name(i) }}</span>
                     @if (readOnly(i)) {
-                      <crest-lock-badge [text]="lockText(i)" />
+                      <crest-lock-badge [quiet]="true" [text]="badge(i)" />
                     }
                     @if (i.status === 'set_aside') {
                       <crest-fix-badge />
-                    } @else if (s.sub(i)) {
-                      <span class="text-sm" [class]="readOnly(i) ? 'text-ink' : 'text-muted'">{{
-                        s.sub(i)
-                      }}</span>
                     }
-                  </span>
-                </a>
-                @if (i.origin === 'app' && o.writable) {
-                  <button
-                    type="button"
-                    class="tap flex items-center justify-center rounded-xl text-muted"
-                    (click)="store.move(s.kind, i.id, -1)"
-                  >
-                    <crest-icon name="arrow-up" label="Move {{ name(i) }} up" />
-                  </button>
-                  <button
-                    type="button"
-                    class="tap mr-1 flex items-center justify-center rounded-xl text-muted"
-                    (click)="store.move(s.kind, i.id, 1)"
-                  >
-                    <crest-icon name="arrow-down" label="Move {{ name(i) }} down" />
-                  </button>
-                }
-              </li>
+                  </crest-item-row>
+                </li>
+              }
+            </ul>
+            @if (o.writable) {
+              @if (s.kind === 'swell') {
+                <a crest-add-row [routerLink]="[s.kind, 'new']">{{ s.add }}</a>
+              } @else {
+                <button crest-add-row type="button" (click)="openAdd(s.kind)">{{ s.add }}</button>
+              }
             }
-          </ul>
-          @if (o.writable) {
-            @if (s.kind === 'swell') {
-              <a crest-button variant="secondary" icon="plus" [routerLink]="[s.kind, 'new']">{{
-                s.add
-              }}</a>
-            } @else {
-              <button crest-button variant="secondary" icon="plus" (click)="openAdd(s.kind)">
-                {{ s.add }}
-              </button>
-            }
+          </crest-section>
+        }
+      </div>
+
+      <crest-section heading="Greetings" description="What crest says when you open it.">
+        <a
+          crest-open-row
+          [routerLink]="['crest', 'crest']"
+          label="Name and greetings"
+          [hint]="greetingCount()"
+        >
+          @if (o.items.crest.origin === 'file') {
+            <crest-lock-badge [quiet]="true" text="From your files" />
           }
-        </section>
-      }
+        </a>
+      </crest-section>
     }
     @if (overview.error()) {
-      <crest-alert message="We couldn't load your config. Try again in a moment." />
+      <crest-notice tone="problem"
+        >We couldn't load your config. Try again in a moment.</crest-notice
+      >
     }
 
     <crest-add-link-sheet #addBreak target="break" mode="browse" />
@@ -230,58 +212,79 @@ const SCOPES = [
 
     <crest-sheet
       #sheet
+      [kit]="true"
       heading="Bring it ashore"
+      [description]="summary()"
       (opened)="wanted.set(true)"
       (closed)="wanted.set(false)"
     >
-      @if (overview.value()?.mode === 'files') {
-        <crest-choice-list
-          legend="What to bring"
-          [options]="scopes"
-          [value]="scope()"
-          (valueChange)="setScope($event)"
-        />
-      }
+      <div class="divide-y divide-line border-t border-line">
+        @if (overview.value()?.mode === 'files') {
+          <crest-row label="What to bring" [field]="true">
+            <select
+              crestRowControl
+              [value]="scope()"
+              (change)="setScope($any($event.target).value)"
+            >
+              @for (c of scopes; track c.id) {
+                <option [value]="c.id">{{ c.label }}</option>
+              }
+            </select>
+          </crest-row>
+        }
+        @if (exported.value(); as e) {
+          <ol class="divide-y divide-line">
+            @for (step of e.directions; track $index) {
+              <li>
+                @let parts = split(step);
+                <crest-step-row [number]="$index + 1" [heading]="parts.text">
+                  @if (parts.command) {
+                    <crest-code-block [inline]="true" [text]="parts.command" label="Command" />
+                  }
+                </crest-step-row>
+              </li>
+            }
+          </ol>
+        } @else if (exported.error()) {
+          <crest-notice tone="problem" class="m-4">
+            We couldn't prepare the download. Try again in a moment.
+          </crest-notice>
+        } @else {
+          <p class="p-4 text-muted">One moment…</p>
+        }
+      </div>
+      <button sheetFoot crest-button variant="ghost" size="compact" (click)="sheet.close()">
+        Close
+      </button>
       @if (exported.value(); as e) {
-        <p>
-          {{ e.scope === 'app' ? 'What you made here' : 'Your whole config' }}, ready as files.
-          {{ e.files.length }} {{ e.files.length === 1 ? 'file' : 'files' }} in one zip.
-        </p>
         <a
+          sheetFoot
           crest-button
+          size="compact"
           icon="download"
-          [full]="true"
           [href]="e.zip_url"
           download="crest-config.zip"
+          aria-label="Download crest-config.zip"
         >
-          Download crest-config.zip
+          Download
         </a>
-        <ol class="flex list-decimal flex-col gap-3 pl-5">
-          @for (step of e.directions; track $index) {
-            <li>
-              @let parts = split(step);
-              {{ parts.text }}
-              @if (parts.command) {
-                <crest-code-block class="mt-2" [text]="parts.command" label="Command" />
-              }
-            </li>
-          }
-        </ol>
-      } @else if (exported.error()) {
-        <crest-alert message="We couldn't prepare the download. Try again in a moment." />
-      } @else {
-        <p class="text-muted">One moment…</p>
       }
     </crest-sheet>`,
 })
 export class ShapePage {
   protected readonly readOnly = isReadOnly;
-  protected readonly lockText = lockText;
   protected readonly store = inject(ShapeStore);
   private readonly api = inject(ShapeApi);
   protected readonly overview = this.store.overview;
   protected readonly sections = SECTIONS;
   protected readonly split = splitStep;
+
+  protected readonly tabs = useTabs(SETTINGS_ITEMS);
+
+  constructor() {
+    useWideFooter();
+    registerIcons(NAV_ICONS);
+  }
 
   /** The name of what was just saved, from `?saved=`. */
   readonly saved = input<string | undefined>();
@@ -307,9 +310,33 @@ export class ShapePage {
     this.sheet().open();
   }
 
-  /** The choice list can clear its value; "everything" is what no choice means. */
-  protected setScope(id: string | null): void {
+  /** The select offers two; anything else means everything. */
+  protected setScope(id: string): void {
     this.scope.set(id === 'app' ? 'app' : 'all');
+  }
+
+  protected readonly summary = computed(() => {
+    const e = this.exported.value();
+    if (!e) return '';
+    const what = e.scope === 'app' ? 'What you made here' : 'Your whole config';
+    const n = e.files.length;
+    return `${what}, ready as files. ${n} ${n === 1 ? 'file' : 'files'} in one zip.`;
+  });
+
+  protected readonly greetingCount = computed(() => {
+    const g = this.overview.value()?.items.crest.data['greetings'];
+    const n = Array.isArray(g) ? g.length : 0;
+    return `${n} ${n === 1 ? 'greeting' : 'greetings'}`;
+  });
+
+  protected badge(i: ShapeItem): string {
+    return i.origin === 'builtin' ? 'Built in' : 'From your files';
+  }
+
+  /** Arrows move your own items among themselves, so the ends are the first and last of yours. */
+  protected isEnd(kind: ShapeKind, i: ShapeItem, side: -1 | 1): boolean {
+    const mine = this.store.items(kind).filter((x) => x.origin === 'app');
+    return mine[side === -1 ? 0 : mine.length - 1]?.id === i.id;
   }
 
   protected name(i: ShapeItem): string {

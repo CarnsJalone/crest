@@ -15,7 +15,7 @@ async function setup(role: 'admin' | 'member') {
 }
 
 describe('IntegrationsHubPage', () => {
-  it('leads an admin to Notifications and OIDC', async () => {
+  it('leads an admin to Notifications and Sign-in', async () => {
     expect(await setup('admin')).toEqual([
       '/integrations/notifications',
       '/integrations/authentication',

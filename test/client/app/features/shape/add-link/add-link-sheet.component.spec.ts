@@ -88,19 +88,31 @@ async function setup(o: Options = {}) {
 const buttons = (el: HTMLElement) => Array.from(el.querySelectorAll('button'));
 const byText = (el: HTMLElement, t: string) =>
   buttons(el).find((b) => b.textContent?.includes(t)) as HTMLButtonElement;
+/** The second half of the pick-or-make toggle. */
+const makeNew = (el: HTMLElement) =>
+  el.querySelector<HTMLInputElement>('input[type=radio][value=make]')!.click();
 /** The store reloads the overview after a write. */
 const refresh = (http: HttpTestingController) =>
   http.match('/api/v1/shape').forEach((r) => r.flush(overview));
+
+/** A row's pieces of text, in order. */
+const words = (b: Element) =>
+  Array.from(b.querySelectorAll('span span'))
+    .map((e) => e.textContent?.trim())
+    .filter(Boolean)
+    .join(' ');
 
 describe('Add a break sheet', () => {
   it('offers what you have in groups, with taken ones marked and set-aside ones left out', async () => {
     const { el } = await setup();
     const text = el.textContent ?? '';
     expect(text).toContain('Add a break');
-    expect(Array.from(el.querySelectorAll('h3')).map((h) => h.textContent?.trim())).toEqual([
-      'Yours',
-      'From your files',
-      'Built into crest',
+    // Yours first, then your files, then built in; each row says which it is
+    const rows = buttons(el).filter((b) => b.textContent?.includes('Name of'));
+    expect(rows.map(words)).toEqual([
+      'Name of mine Yours',
+      'Name of walk Around the block From your files',
+      'Name of stretch Built in',
     ]);
     expect(text).not.toContain('Name of broken');
     expect(text).toContain('Around the block');
@@ -112,7 +124,7 @@ describe('Add a break sheet', () => {
 
   it('searches', async () => {
     const { f, el } = await setup();
-    const search = el.querySelector('input') as HTMLInputElement;
+    const search = el.querySelector('input:not([type=radio])') as HTMLInputElement;
     search.value = 'stretch';
     search.dispatchEvent(new Event('input'));
     f.detectChanges();
@@ -173,9 +185,9 @@ describe('Add a break sheet', () => {
 
   it('link mode: making a new one posts it already joined to the owner, with the id slugified', async () => {
     const { f, http, el, picked } = await setup();
-    byText(el, 'Make a new one').click();
+    makeNew(el);
     f.detectChanges();
-    const name = el.querySelector('input') as HTMLInputElement;
+    const name = el.querySelector('input:not([type=radio])') as HTMLInputElement;
     name.value = 'Sit on the porch';
     name.dispatchEvent(new Event('input'));
     f.detectChanges();
@@ -200,7 +212,7 @@ describe('Add a break sheet', () => {
 
   it('"More options" opens the full form with the same prefill', async () => {
     const { f, el } = await setup();
-    byText(el, 'Make a new one').click();
+    makeNew(el);
     f.detectChanges();
     const more = Array.from(el.querySelectorAll('a')).find((a) =>
       a.textContent?.includes('More options'),
@@ -210,9 +222,9 @@ describe('Add a break sheet', () => {
 
   it('draft mode: making a new one saves it, then hands back its id', async () => {
     const { f, http, el, picked } = await setup({ mode: 'draft', owner: null });
-    byText(el, 'Make a new one').click();
+    makeNew(el);
     f.detectChanges();
-    const name = el.querySelector('input') as HTMLInputElement;
+    const name = el.querySelector('input:not([type=radio])') as HTMLInputElement;
     name.value = 'Porch';
     name.dispatchEvent(new Event('input'));
     f.detectChanges();
@@ -229,9 +241,9 @@ describe('Add a break sheet', () => {
 
   it('browse mode: making a new one saves it and goes back to the overview with "Saved"', async () => {
     const { f, http, el, navigate } = await setup({ mode: 'browse', owner: null });
-    byText(el, 'Make a new one').click();
+    makeNew(el);
     f.detectChanges();
-    const name = el.querySelector('input') as HTMLInputElement;
+    const name = el.querySelector('input:not([type=radio])') as HTMLInputElement;
     name.value = 'Porch';
     name.dispatchEvent(new Event('input'));
     f.detectChanges();
@@ -258,7 +270,7 @@ describe('Add a break sheet', () => {
     await settle();
     refresh(http);
     await settle();
-    byText(el, 'Make a new one').click();
+    makeNew(el);
     f.detectChanges();
     expect(el.textContent).toContain('Where it shows');
   });

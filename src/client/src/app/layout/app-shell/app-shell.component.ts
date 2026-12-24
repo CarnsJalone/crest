@@ -30,7 +30,8 @@ registerIcons(NAV_ICONS);
       <main id="main" class="gutter flex flex-1 flex-col py-8 lg:py-12"><router-outlet /></main>
       <div class="gutter">
         <crest-safety-footer
-          class="page-narrow mt-8 border-t border-line pt-6 pb-24 lg:pb-8"
+          class="mt-8 border-t border-line pt-6 pb-24 lg:pb-8"
+          [class]="layout.footerWide() ? 'page-settings' : 'page-narrow'"
           [showSlip]="layout.footerSlip()"
         />
       </div>

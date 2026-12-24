@@ -121,7 +121,7 @@ localhost as secure.
 - To run it the way production does, use `./.dev/prod-build.sh` (or `prod-build.ps1` on Windows), then open
   `http://localhost:8000`. This build's service worker also keeps an offline copy of the app.
 
-Then go to **Integrations › Notifications › This browser**, turn notifications on, allow them, and press
+Then go to **Integrations › Notifications › This browser**, switch **Notify me here** on, allow notifications, and press
 **Send a test**. To see a real check-back arrive, start a wave and close the crest tab, leaving the
 browser running.
 

@@ -7,11 +7,16 @@ import { IconComponent } from '../icon/icon.component';
   imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class:
-      'inline-flex w-fit items-center gap-1.5 rounded-full border border-line-strong bg-surface px-2.5 py-0.5 text-sm text-ink',
+    '[class]': `quiet()
+      ? 'inline-flex h-6 w-fit items-center rounded-full bg-raised px-3 text-xs font-medium text-ink'
+      : 'inline-flex w-fit items-center gap-1.5 rounded-full border border-line-strong bg-surface px-2.5 py-0.5 text-sm text-ink'`,
   },
-  template: `<crest-icon name="lock" [size]="14" />{{ text() }}`,
+  template: `@if (!quiet()) {
+      <crest-icon name="lock" [size]="14" />
+    }
+    {{ text() }}`,
 })
 export class LockBadgeComponent {
   readonly text = input('From your config files');
+  readonly quiet = input(false);
 }

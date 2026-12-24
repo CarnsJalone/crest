@@ -62,7 +62,7 @@ test.describe('a locked swell', () => {
     await page.getByRole('button', { name: 'Add a break to this swell' }).click();
     const sheet = page.getByRole('dialog');
     await expect(sheet.getByRole('heading', { name: 'Add a break' })).toBeVisible();
-    await sheet.getByRole('button', { name: 'Make a new one' }).click();
+    await sheet.getByText('Make a new one').click();
     await sheet.getByLabel('Name', { exact: true }).fill('Skip stones');
     await sheet.getByRole('button', { name: 'Save', exact: true }).click();
     await sheet.getByRole('button', { name: 'Save it' }).click();
@@ -70,7 +70,7 @@ test.describe('a locked swell', () => {
 
     // The locked swell now lists it, marked as added from the app.
     await expect(page.getByText('Skip stones').first()).toBeVisible();
-    await expect(page.getByText('added by you')).toBeVisible();
+    await expect(page.getByText('Added by you')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
     await expectFits(page, 'side-by-side 2-joined');
 
@@ -102,7 +102,7 @@ test.describe('a locked swell', () => {
     await page.goto('/settings/shape');
     await page.getByRole('button', { name: 'Bring it ashore' }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByText('Only what I made here').click();
+    await dialog.getByLabel('What to bring').selectOption('app');
     await expect(dialog.getByText('next to the files already there')).toBeVisible();
     await expect(dialog.getByText('1 file in one zip')).toBeVisible(); // the sheet counts, not lists
     await expectFits(page, 'side-by-side 3-export-app');
@@ -118,7 +118,7 @@ test.describe('a locked swell', () => {
 
   test('the settings stay locked with a crest file', async ({ page, api }) => {
     await page.goto('/settings/shape/crest/crest');
-    await expect(page.getByLabel('Greetings (one per line)', { exact: true })).toBeDisabled();
+    await expect(page.getByLabel('Greetings', { exact: true })).toBeDisabled();
     const res = await api.put('/api/v1/shape/crest/crest', { data: { greetings: ['Hi.'] } });
     expect(res.status()).toBe(409);
   });
@@ -130,9 +130,9 @@ test.describe('no crest file', () => {
   test('the settings are editable, and the swells still come from files', async ({ page }) => {
     await page.goto('/settings/shape');
     await expect(page.getByText('set up from config files')).toBeVisible();
-    await page.getByRole('link', { name: 'Name, greetings and check-ins' }).click();
-    await expect(page.getByLabel('Greetings (one per line)', { exact: true })).toBeEnabled();
-    await page.getByLabel('Greetings (one per line)', { exact: true }).fill('Hello there.');
+    await page.getByRole('link', { name: 'Name and greetings' }).click();
+    await expect(page.getByLabel('Greetings', { exact: true })).toBeEnabled();
+    await page.getByLabel('Greetings', { exact: true }).fill('Hello there.');
     await page.getByRole('button', { name: 'Save' }).click();
     await page.getByRole('button', { name: 'Save it' }).click();
     await expect(page.getByRole('status')).toContainText('Saved settings');

@@ -86,11 +86,9 @@ describe('Shape page', () => {
     await settle();
     f.detectChanges();
     expect(text(el)).toContain('Your whole config');
-    const only = Array.from(el.querySelectorAll('input[type=radio]')).find((i) =>
-      i.parentElement?.textContent?.includes('Only what I made here'),
-    ) as HTMLInputElement;
-    only.checked = true;
-    only.dispatchEvent(new Event('change'));
+    const what = el.querySelector('select')!;
+    what.value = 'app';
+    what.dispatchEvent(new Event('change'));
     f.detectChanges();
     await settle();
     http
@@ -104,7 +102,7 @@ describe('Shape page', () => {
 
   it('offers one option in app mode', async () => {
     const { el } = await setup('app');
-    expect(el.querySelectorAll('input[type=radio]').length).toBe(0);
+    expect(el.querySelector('select')).toBeNull();
   });
 
   it('opens the add sheet for breaks and principles, and keeps a plain link for swells', async () => {
@@ -112,7 +110,7 @@ describe('Shape page', () => {
     const links = Array.from(el.querySelectorAll('a')).map((a) => a.textContent?.trim());
     expect(links).toContain('Add a swell');
     expect(links).not.toContain('Add a break');
-    const add = Array.from(el.querySelectorAll('section button')).find(
+    const add = Array.from(el.querySelectorAll('crest-section button')).find(
       (b) => b.textContent?.trim() === 'Add a break',
     ) as HTMLButtonElement;
     add.click();
@@ -121,7 +119,7 @@ describe('Shape page', () => {
     expect(text(sheet)).toContain('Pick one you have');
     expect(text(sheet)).toContain('Make a new one');
     expect(
-      Array.from(el.querySelectorAll('section button')).some(
+      Array.from(el.querySelectorAll('crest-section button')).some(
         (b) => b.textContent?.trim() === 'Add a principle',
       ),
     ).toBe(true);

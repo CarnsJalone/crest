@@ -9,6 +9,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { of, switchMap, timer } from 'rxjs';
@@ -16,19 +17,29 @@ import { isReadOnly, lockText } from './origin';
 import { ShapeApi } from './shape-api';
 import type { GameId, ShapeIssue, ShapeKind } from '../../core/api/models';
 import { GAMES } from '../../games/registry';
-import { IconComponent } from '../../shared/ui/icon/icon.component';
-import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
-import { PAGE } from '../../shared/page';
-import { AlertComponent } from '../../shared/ui/alert/alert.component';
-import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
+import { useWideFooter } from '../../layout/footer-wide';
+import { PAGE_SETTINGS } from '../../shared/page';
+import { AddRowComponent } from '../../shared/ui/add-row/add-row.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
-import { FixBadgeComponent } from '../../shared/ui/fix-badge/fix-badge.component';
-import { ChoiceListComponent } from '../../shared/ui/choice-list/choice-list.component';
 import { CodeBlockComponent } from '../../shared/ui/code-block/code-block.component';
+import { EmptyRowComponent } from '../../shared/ui/empty-row/empty-row.component';
+import { FixBadgeComponent } from '../../shared/ui/fix-badge/fix-badge.component';
+import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
+import { IconComponent } from '../../shared/ui/icon/icon.component';
 import { IconPickerComponent } from '../../shared/ui/icon-picker/icon-picker.component';
+import {
+  ItemChooserComponent,
+  type ChooserGroup,
+} from '../../shared/ui/item-chooser/item-chooser.component';
+import { ItemRowComponent } from '../../shared/ui/item-row/item-row.component';
 import { LockBadgeComponent } from '../../shared/ui/lock-badge/lock-badge.component';
-import { OrderedPickerComponent } from '../../shared/ui/ordered-picker/ordered-picker.component';
-import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
+import { NoticeComponent } from '../../shared/ui/notice/notice.component';
+import { OpenRowComponent } from '../../shared/ui/open-row/open-row.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header/page-header.component';
+import { RowControlDirective } from '../../shared/ui/row/row-control.directive';
+import { RowComponent } from '../../shared/ui/row/row.component';
+import { SaveRowComponent } from '../../shared/ui/save-row/save-row.component';
+import { SectionComponent } from '../../shared/ui/section/section.component';
 import { SheetComponent } from '../../shared/ui/sheet/sheet.component';
 import { SwitchComponent } from '../../shared/ui/switch/switch.component';
 import { TextFieldComponent } from '../../shared/ui/text-field/text-field.component';
@@ -54,36 +65,59 @@ const TITLES: Record<ShapeKind | 'crest', [string, string]> = {
   swell: ['New swell', 'Swell'],
   break: ['New break', 'Break'],
   principle: ['New principle', 'Principle'],
-  crest: ['Settings', 'Settings'],
+  crest: ['Name and greetings', 'Name and greetings'],
 };
+/** The list of what an item refers to: a swell's breaks, a break's principles. */
 const REF_LABELS = {
-  swell: { label: 'Breaks that help with this swell', target: 'break', add: 'Add a break' },
+  swell: {
+    label: 'Breaks that help',
+    description: 'In the order they are offered.',
+    target: 'break',
+    add: 'Add a break',
+  },
   break: {
-    label: 'Principles to show with this break',
+    label: 'Principles to show',
+    description: 'Ideas to hold on to while it runs.',
     target: 'principle',
     add: 'Add a principle',
   },
 } as const;
-/** The picker for the other end of a link: a break names swells, a principle names breaks. */
+/** The list for the other end of a link: a break names swells, a principle names breaks. */
 const JOIN_LABELS = {
   break: {
     label: 'Swells it helps with',
+    description:
+      'Where this break is offered. A swell from your files or built into crest stays as it is; this break joins it.',
     target: 'swell',
-    add: 'Add a swell…',
-    hint: 'A swell from your files or built into crest stays as it is; this break joins it.',
+    add: 'Add a swell',
   },
   principle: {
-    label: 'Breaks it shows with',
+    label: 'Where it shows',
+    description:
+      'A break from your files or built into crest stays as it is; this principle joins it.',
     target: 'break',
-    add: 'Add a break…',
-    hint: 'A break from your files or built into crest stays as it is; this principle joins it.',
+    add: 'Add a break',
   },
 } as const;
-/** On a locked swell or break, what you can add to it from here. */
+/** On a locked swell or break: what it has, and what you can add to it from here. */
 const ADD_HERE = {
-  swell: { text: 'Add a break to this swell', kind: 'break' },
-  break: { text: 'Add a principle to this break', kind: 'principle' },
+  swell: {
+    heading: 'Its breaks',
+    description: 'You can add your own to a locked swell.',
+    text: 'Add a break to this swell',
+  },
+  break: {
+    heading: 'Its principles',
+    description: 'You can add your own to a locked break.',
+    text: 'Add a principle to this break',
+  },
 } as const;
+const BADGES = { app: '', file: 'From your files', builtin: 'Built in' } as const;
+const GROUPS = [
+  { origin: 'app', label: 'Yours' },
+  { origin: 'file', label: 'From your files' },
+  { origin: 'builtin', label: 'Built in' },
+] as const;
 const ICONS = Object.keys(CHOICE_ICONS).sort();
 
 /** Create or edit one swell, break or principle (or the settings). Locked when it comes from files. */
@@ -91,52 +125,70 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
   selector: 'crest-item-form-page',
   imports: [
     AddLinkSheetComponent,
-    AlertComponent,
-    BackLinkComponent,
+    AddRowComponent,
     ButtonComponent,
-    ChoiceListComponent,
     CodeBlockComponent,
+    EmptyRowComponent,
     FixBadgeComponent,
     IconComponent,
     IconPickerComponent,
+    ItemChooserComponent,
+    ItemRowComponent,
     LockBadgeComponent,
-    OrderedPickerComponent,
-    PageTitleComponent,
+    NgTemplateOutlet,
+    NoticeComponent,
+    OpenRowComponent,
+    PageHeaderComponent,
     RouterLink,
+    RowComponent,
+    RowControlDirective,
+    SaveRowComponent,
+    SectionComponent,
     SheetComponent,
     SwitchComponent,
     TextFieldComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: PAGE },
-  template: `<crest-back-link to="/settings/shape" label="Shape" />
-    <crest-page-title>{{ title() }}</crest-page-title>
+  host: { class: PAGE_SETTINGS },
+  template: `<crest-page-header
+      [heading]="title()"
+      [sentence]="sentence()"
+      [back]="{ to: '/settings/shape', label: 'Shape' }"
+    >
+      @if (!missing() && !readonly() && !isNew() && which() !== 'crest') {
+        <button
+          actions
+          type="button"
+          crest-button
+          variant="slip"
+          size="compact"
+          icon="trash-2"
+          [disabled]="store.busy()"
+          (click)="del.open()"
+        >
+          Delete
+        </button>
+      }
+    </crest-page-header>
 
     @if (store.overview.value() && !missing()) {
       @if (readonly()) {
         @if (!store.writable()) {
-          <crest-alert message="Saving is turned off on this server." />
+          <crest-notice tone="problem">Saving is turned off on this server.</crest-notice>
+        } @else if (builtIn()) {
+          <crest-notice tone="locked">
+            Built into crest. To change it, add a file with the same id to your config; yours will
+            replace it.
+          </crest-notice>
         } @else {
-          <div
-            class="flex flex-col gap-2 rounded-2xl border border-dashed border-line-strong bg-raised p-4"
-          >
-            <crest-lock-badge [text]="lock()" />
-            @if (builtIn()) {
-              <p>
-                Built into crest. To change it, add a file with the same id to your config; yours
-                will replace it.
-              </p>
-            } @else {
-              <p>
-                This one comes from your config files. Change it in its YAML file; it will show up
-                here after a restart.
-              </p>
-            }
-          </div>
+          <crest-notice tone="locked">
+            This one comes from your config files. Change it in its YAML file; it will show up here
+            after a restart.
+          </crest-notice>
         }
       }
       @if (setAside()) {
-        <div class="flex flex-col gap-2 rounded-2xl bg-coral-soft p-4 text-on-coral-soft">
+        <crest-notice tone="problem">
           <crest-fix-badge />
           <p>This one can't be used until it's fixed, so it is left out of your waves for now.</p>
           <ul class="list-disc pl-5">
@@ -144,293 +196,379 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
               <li>{{ p.field ? p.field + ': ' : '' }}{{ p.message }}</li>
             }
           </ul>
-        </div>
-      }
-      @if (linkList().length || (readonly() && add())) {
-        <section class="flex flex-col gap-2" aria-labelledby="links-h">
-          <h2 id="links-h" class="text-xl">{{ readonly() ? linkHeading() : 'Also here' }}</h2>
-          @if (!readonly()) {
-            <p class="text-sm text-muted">{{ alsoHint() }}</p>
-          }
-          <ul class="flex flex-col gap-1">
-            @for (l of linkList(); track l.link) {
-              <li class="flex flex-wrap items-center gap-2">
-                <a
-                  [routerLink]="['/settings/shape', l.kind, l.id]"
-                  class="tap flex items-center underline underline-offset-4"
-                  >{{ l.name }}</a
-                >
-                @if (l.added && readonly()) {
-                  <span class="text-sm text-muted">added by you</span>
-                }
-                @if (l.removable && readonly() && store.writable()) {
-                  <button
-                    type="button"
-                    class="tap flex items-center justify-center rounded-xl text-muted"
-                    [disabled]="store.busy()"
-                    (click)="removeLink(l.link)"
-                  >
-                    <crest-icon name="x" label="Remove {{ l.name }} from {{ title() }}" />
-                  </button>
-                }
-              </li>
-            }
-          </ul>
-          @if (readonly() && add(); as a) {
-            @if (store.writable()) {
-              <button crest-button variant="secondary" icon="plus" (click)="openAdd()">
-                {{ a.text }}
-              </button>
-            }
-          }
-        </section>
+        </crest-notice>
       }
       @if (store.error(); as e) {
         @if (!store.issues().length) {
-          <crest-alert [message]="e.message" />
+          <crest-notice tone="problem">{{ e.message }}</crest-notice>
         }
       }
 
-      <fieldset class="flex flex-col gap-5" [disabled]="readonly()">
-        @if (which() === 'crest') {
-          <div class="flex flex-col gap-2">
-            <label class="font-semibold" for="greetings">Greetings (one per line)</label>
-            <textarea
-              id="greetings"
-              rows="5"
-              class="rounded-xl border border-line-strong bg-surface px-4 py-3 text-ink"
-              [value]="crest().greetings"
-              (input)="patchCrest({ greetings: $any($event.target).value })"
-            ></textarea>
-            <span class="text-sm text-muted"
-              >Use {{ '{name}' }} to include the signed-in person's name.</span
-            >
-          </div>
-          @for (m of messages(''); track m) {
-            <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
-          }
-        } @else {
-          <div class="flex flex-col gap-1">
-            <crest-text-field label="Name" [value]="draft().name" (valueChange)="setName($event)" />
-            @for (m of messages('/name'); track m) {
-              <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
+      @if (readonly()) {
+        @if (add(); as a) {
+          <crest-section [heading]="a.heading" [description]="a.description">
+            @if (linkList().length === 0) {
+              <crest-empty-row text="None yet." />
             }
-          </div>
-          <div class="flex flex-col gap-1">
-            @if (isNew()) {
-              <crest-text-field
+            <ul class="divide-y divide-line">
+              @for (l of linkList(); track l.link) {
+                <li>
+                  <crest-item-row
+                    [roomy]="true"
+                    [title]="l.name"
+                    [icon]="l.icon"
+                    [link]="['/settings/shape', l.kind, l.id]"
+                    [detail]="l.added ? 'Added by you' : ''"
+                    [removable]="l.removable && store.writable()"
+                    [removeLabel]="'Remove ' + l.name + ' from ' + title()"
+                    (removed)="removeLink(l.link)"
+                  >
+                    @if (l.badge) {
+                      <crest-lock-badge [quiet]="true" [text]="l.badge" />
+                    }
+                  </crest-item-row>
+                </li>
+              }
+            </ul>
+            @if (store.writable()) {
+              <button crest-add-row type="button" (click)="openAdd()">{{ a.text }}</button>
+            }
+          </crest-section>
+        }
+      }
+
+      <form class="contents" novalidate (submit)="submit($event)">
+        <fieldset class="contents" [disabled]="readonly()">
+          @if (which() === 'crest') {
+            <crest-section heading="Greetings" description="What crest says when you open it.">
+              <crest-row
+                label="Greetings"
+                hint="One per line. Use {name} for the signed-in person's name."
+                [problem]="problem('')"
+                [field]="true"
+              >
+                <textarea
+                  crestRowControl
+                  rows="4"
+                  [value]="crest().greetings"
+                  (input)="patchCrest({ greetings: $any($event.target).value })"
+                ></textarea>
+              </crest-row>
+              @if (!readonly()) {
+                <crest-save-row [dirty]="dirty()" [busy]="store.busy()" (undo)="undo()" />
+              }
+            </crest-section>
+          } @else {
+            <crest-section heading="The basics" description="What it is called and how it looks.">
+              <crest-row label="Name" [problem]="problem('/name')" [field]="true">
+                <crest-text-field bare [value]="draft().name" (valueChange)="setName($event)" />
+              </crest-row>
+              <crest-row
                 label="Id"
                 hint="Lowercase letters, digits and dashes. It can't change after you save."
-                [value]="draft().id"
-                (valueChange)="setId($event)"
-              />
-            } @else {
-              <p>
-                <span class="font-semibold">Id</span> <code>{{ draft().id }}</code>
-              </p>
-            }
-            @for (m of messages('/id'); track m) {
-              <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
-            }
-          </div>
-          <crest-text-field
-            label="Description (optional)"
-            [value]="draft().description"
-            (valueChange)="patch({ description: $event })"
-          />
-          <crest-icon-picker
-            [icons]="icons"
-            [value]="draft().icon"
-            (valueChange)="patch({ icon: $event })"
-          />
-          @if (which() === 'swell') {
-            <crest-switch
-              label="Ask for a 1-10 rating"
-              hint="At the start and the end of a wave"
-              [checked]="draft().intensity"
-              (checkedChange)="patch({ intensity: $event })"
-            />
-          }
-          @if (which() === 'break') {
-            <crest-choice-list
-              legend="How it's done"
-              [options]="breakTypes"
-              [value]="draft().type"
-              (valueChange)="setType($event)"
-            />
-            @if (draft().type === 'game') {
-              <fieldset class="flex flex-col gap-3">
-                <legend class="font-semibold">Which games</legend>
-                @for (g of games; track g.id) {
-                  <crest-switch
-                    [label]="g.title"
-                    [hint]="g.goal"
-                    [checked]="draft().games.includes(g.id)"
-                    (checkedChange)="toggleGame(g.id, $event)"
-                  />
-                }
-                <span class="text-sm text-muted">
-                  Leave all off to get a different game each time.
+                [problem]="problem('/id')"
+                [field]="true"
+              >
+                <crest-text-field
+                  bare
+                  [disabled]="!isNew()"
+                  [value]="draft().id"
+                  (valueChange)="setId($event)"
+                />
+              </crest-row>
+              <crest-row label="Description" hint="Optional." [field]="true">
+                <crest-text-field
+                  bare
+                  [value]="draft().description"
+                  (valueChange)="patch({ description: $event })"
+                />
+              </crest-row>
+              <div class="flex items-center gap-4 p-4 @xl:px-6">
+                <span
+                  class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-on-primary-soft"
+                >
+                  <crest-icon [name]="draft().icon || 'circle'" />
                 </span>
-                @for (m of messages('/games'); track m) {
-                  <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
-                }
-              </fieldset>
-            }
-            @if (draft().type === 'guided-instructions') {
-              <div class="flex flex-col gap-2">
-                <label class="font-semibold" for="steps">Steps (optional)</label>
-                <textarea
-                  id="steps"
-                  rows="5"
-                  class="rounded-xl border border-line-strong bg-surface px-4 py-3 text-ink"
-                  [value]="draft().steps"
-                  (input)="patch({ steps: $any($event.target).value })"
-                ></textarea>
-                <span class="text-sm text-muted">
-                  One step per line. Add a timer in seconds after a bar, like: Breathe in | 4
-                </span>
-                @for (m of messages('/steps'); track m) {
-                  <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
+                <div class="flex min-w-0 flex-1 flex-col">
+                  <span class="font-semibold">Icon</span>
+                  <span class="text-sm text-muted">Shows beside the name</span>
+                </div>
+                @if (!readonly()) {
+                  <button
+                    type="button"
+                    crest-button
+                    variant="ghost"
+                    size="compact"
+                    aria-label="Change the icon"
+                    (click)="openIcons()"
+                  >
+                    Change
+                  </button>
                 }
               </div>
+            </crest-section>
+
+            @if (which() === 'swell') {
+              <crest-section heading="While riding" description="What crest asks during the wave.">
+                <crest-row label="Ask for a 1-10 rating" hint="At the start and the end of a wave.">
+                  <crest-switch
+                    bare
+                    [checked]="draft().intensity"
+                    (asked)="patch({ intensity: $event })"
+                  />
+                </crest-row>
+              </crest-section>
             }
-            <div class="flex flex-col gap-1">
-              <crest-text-field
-                label="Timer (minutes, optional)"
-                [hint]="
-                  'Blank uses the default, now ' +
-                  globalMinutes() +
-                  ' minutes (Settings › General).'
-                "
-                [value]="draft().minutes"
-                (valueChange)="patch({ minutes: $event })"
-              />
-              @for (m of messages('/minutes'); track m) {
-                <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
-              }
-            </div>
-            <div class="flex flex-col gap-1">
-              <crest-text-field
-                label="Start button text (optional)"
-                [hint]="'Blank uses “' + defaults().start + '”.'"
-                [value]="draft().startLabel"
-                (valueChange)="patch({ startLabel: $event })"
-              />
-              @for (m of messages('/start_label'); track m) {
-                <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
-              }
-            </div>
-            <div class="flex flex-col gap-1">
-              <crest-text-field
-                label="Done button text (optional)"
-                [hint]="
-                  'Blank uses “' +
-                  defaults().done +
-                  '”. For example: I am back, or I sent the text.'
-                "
-                [value]="draft().doneLabel"
-                (valueChange)="patch({ doneLabel: $event })"
-              />
-              @for (m of messages('/done_label'); track m) {
-                <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
-              }
-            </div>
-          }
-          @if (which() === 'principle') {
-            <div class="flex flex-col gap-2" role="radiogroup" aria-label="Where it shows">
-              <span class="font-semibold">Where it shows</span>
-              <crest-switch
-                label="Show it everywhere"
-                hint="Otherwise it shows with the breaks that list it"
-                [checked]="draft().scope === 'global'"
-                (checkedChange)="patch({ scope: $event ? 'global' : 'break' })"
-              />
-            </div>
-          }
-          @if (join(); as j) {
-            <div class="flex flex-col gap-1">
-              <crest-ordered-picker
-                [label]="j.label"
-                [addLabel]="j.add"
-                [options]="joinOptions()"
-                [value]="draft().joins"
-                (valueChange)="patch({ joins: $event })"
-              />
-              <span class="text-sm text-muted">{{ j.hint }}</span>
-              @for (m of messages('/' + joinKey()); track m) {
-                <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
-              }
-            </div>
-          }
-          @if (refs(); as r) {
-            <div class="flex flex-col gap-1">
-              <crest-ordered-picker
-                [label]="r.label"
-                [addLabel]="r.add"
-                [options]="options()"
-                [value]="draft().refs"
-                [addable]="false"
-                (valueChange)="patch({ refs: $event })"
-              />
-              <button
-                type="button"
-                crest-button
-                variant="secondary"
-                icon="plus"
-                (click)="openAdd()"
+            @if (which() === 'break') {
+              <crest-section
+                heading="How it runs"
+                description="What happens when someone picks this break."
               >
-                {{ r.add }}
-              </button>
-              @for (m of messages('/' + refKey()); track m) {
-                <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
+                <crest-row label="How it's done" [field]="true">
+                  <select crestRowControl (change)="setType($any($event.target).value)">
+                    @for (t of breakTypes; track t.id) {
+                      <option [value]="t.id" [selected]="t.id === draft().type">
+                        {{ t.label }}
+                      </option>
+                    }
+                  </select>
+                </crest-row>
+                @if (draft().type === 'game') {
+                  <div class="divide-y divide-line" role="group" aria-label="Which games">
+                    @for (g of games; track g.id) {
+                      <crest-row [label]="g.title" [hint]="g.goal">
+                        <crest-switch
+                          bare
+                          [checked]="draft().games.includes(g.id)"
+                          (asked)="toggleGame(g.id, $event)"
+                        />
+                      </crest-row>
+                    }
+                    <p class="p-4 text-muted @xl:px-6">
+                      Leave all off to get a different game each time.
+                    </p>
+                    @if (problem('/games'); as m) {
+                      <p class="p-4 text-sm text-on-coral-soft @xl:px-6">{{ m }}</p>
+                    }
+                  </div>
+                }
+                @if (draft().type === 'guided-instructions') {
+                  <crest-row
+                    label="Steps"
+                    hint="Optional. One step per line. Add a timer in seconds after a bar, like: Breathe in | 4"
+                    [problem]="problem('/steps')"
+                    [field]="true"
+                  >
+                    <textarea
+                      crestRowControl
+                      rows="5"
+                      [value]="draft().steps"
+                      (input)="patch({ steps: $any($event.target).value })"
+                    ></textarea>
+                  </crest-row>
+                }
+                <crest-row
+                  label="Timer"
+                  [hint]="
+                    'Minutes. Blank uses the default, now ' +
+                    globalMinutes() +
+                    ' (Settings › General).'
+                  "
+                  [problem]="problem('/minutes')"
+                  [field]="true"
+                >
+                  <crest-text-field
+                    bare
+                    [value]="draft().minutes"
+                    (valueChange)="patch({ minutes: $event })"
+                  />
+                </crest-row>
+                <crest-row
+                  label="Start button text"
+                  [hint]="'Blank uses “' + defaults().start + '”.'"
+                  [problem]="problem('/start_label')"
+                  [field]="true"
+                >
+                  <crest-text-field
+                    bare
+                    [value]="draft().startLabel"
+                    (valueChange)="patch({ startLabel: $event })"
+                  />
+                </crest-row>
+                <crest-row
+                  label="Done button text"
+                  [hint]="
+                    'Blank uses “' +
+                    defaults().done +
+                    '”. For example: I am back, or I sent the text.'
+                  "
+                  [problem]="problem('/done_label')"
+                  [field]="true"
+                >
+                  <crest-text-field
+                    bare
+                    [value]="draft().doneLabel"
+                    (valueChange)="patch({ doneLabel: $event })"
+                  />
+                </crest-row>
+              </crest-section>
+            }
+
+            @if (which() === 'principle') {
+              <crest-section
+                heading="Where it shows"
+                [description]="join() ? join()!.description : ''"
+              >
+                <crest-row
+                  label="Show it everywhere"
+                  hint="Otherwise it shows with the breaks that list it."
+                >
+                  <crest-switch
+                    bare
+                    [checked]="draft().scope === 'global'"
+                    (asked)="patch({ scope: $event ? 'global' : 'break' })"
+                  />
+                </crest-row>
+                @if (join()) {
+                  <ng-container [ngTemplateOutlet]="joinRows" />
+                }
+              </crest-section>
+            } @else if (join(); as j) {
+              @if (!readonly() || draft().joins.length) {
+                <crest-section [heading]="j.label" [description]="j.description">
+                  <ng-container [ngTemplateOutlet]="joinRows" />
+                </crest-section>
               }
+            }
+
+            @if (!readonly() && refs(); as r) {
+              <crest-section [heading]="r.label" [description]="r.description">
+                @if (draft().refs.length === 0) {
+                  <crest-empty-row text="None yet." />
+                }
+                <ol class="divide-y divide-line">
+                  @for (row of refRows(); track row.id; let i = $index; let last = $last) {
+                    <li>
+                      <crest-item-row
+                        [roomy]="true"
+                        [title]="row.name"
+                        [icon]="row.icon"
+                        [movable]="true"
+                        [first]="i === 0"
+                        [last]="last"
+                        [removable]="true"
+                        (moved)="patch({ refs: moved(draft().refs, i, $event) })"
+                        (removed)="patch({ refs: without(draft().refs, row.id) })"
+                      >
+                        @if (row.badge) {
+                          <crest-lock-badge [quiet]="true" [text]="row.badge" />
+                        }
+                      </crest-item-row>
+                    </li>
+                  }
+                </ol>
+                <button crest-add-row type="button" (click)="openAdd()">{{ r.add }}</button>
+                @if (problem('/' + refKey()); as m) {
+                  <p class="p-4 text-sm text-on-coral-soft @xl:px-6">{{ m }}</p>
+                }
+              </crest-section>
+            }
+          }
+        </fieldset>
+
+        <ng-template #joinRows>
+          @if (join(); as j) {
+            @if (draft().joins.length === 0) {
+              <crest-empty-row text="None yet." />
+            }
+            <ol class="divide-y divide-line">
+              @for (row of joinRowList(); track row.id; let i = $index; let last = $last) {
+                <li>
+                  <crest-item-row
+                    [roomy]="true"
+                    [title]="row.name"
+                    [icon]="row.icon"
+                    [movable]="!readonly()"
+                    [first]="i === 0"
+                    [last]="last"
+                    [removable]="!readonly()"
+                    (moved)="patch({ joins: moved(draft().joins, i, $event) })"
+                    (removed)="patch({ joins: without(draft().joins, row.id) })"
+                  >
+                    @if (row.badge) {
+                      <crest-lock-badge [quiet]="true" [text]="row.badge" />
+                    }
+                  </crest-item-row>
+                </li>
+              }
+            </ol>
+            @if (!readonly()) {
+              <button crest-add-row type="button" (click)="joinSheet.open()">{{ j.add }}</button>
+            }
+            @if (problem('/' + joinKey()); as m) {
+              <p class="p-4 text-sm text-on-coral-soft @xl:px-6">{{ m }}</p>
+            }
+          }
+        </ng-template>
+
+        @if (!readonly() && linkList().length) {
+          <crest-section heading="Also here" [description]="alsoHint()">
+            <ul class="divide-y divide-line">
+              @for (l of linkList(); track l.link) {
+                <li>
+                  <crest-item-row
+                    [roomy]="true"
+                    [title]="l.name"
+                    [icon]="l.icon"
+                    [link]="['/settings/shape', l.kind, l.id]"
+                  >
+                    @if (l.badge) {
+                      <crest-lock-badge [quiet]="true" [text]="l.badge" />
+                    }
+                  </crest-item-row>
+                </li>
+              }
+            </ul>
+          </crest-section>
+        }
+
+        <crest-section
+          heading="As a file"
+          [description]="
+            readonly() ? 'What it looks like.' : 'What it would look like in your config.'
+          "
+        >
+          <button
+            crest-open-row
+            type="button"
+            label="Show the YAML"
+            [hint]="preview.value()?.path ?? ''"
+            [expanded]="showYaml()"
+            [attr.aria-expanded]="showYaml()"
+            (click)="showYaml.set(!showYaml())"
+          ></button>
+          @if (showYaml() && preview.value(); as p) {
+            <div class="p-4 @xl:px-6">
+              <crest-code-block [text]="p.yaml" label="YAML preview" />
             </div>
           }
-        }
-      </fieldset>
+        </crest-section>
 
-      <details
-        class="rounded-2xl border border-line bg-surface p-4"
-        [open]="showYaml()"
-        (toggle)="showYaml.set($any($event.target).open)"
-      >
-        <summary class="tap cursor-pointer font-semibold">Show the YAML</summary>
-        @if (preview.value(); as p) {
-          <p class="mt-3 text-sm text-muted">
-            This is the file it would become: <code>{{ p.path }}</code>
-          </p>
-          <crest-code-block class="mt-2" [text]="p.yaml" label="YAML preview" />
+        @if (!readonly() && which() !== 'crest') {
+          <crest-save-row
+            class="rounded-2xl"
+            [dirty]="dirty()"
+            [busy]="store.busy()"
+            (undo)="undo()"
+          />
         }
-      </details>
-
-      @if (!readonly()) {
-        <div class="flex flex-col gap-3">
-          <button
-            crest-button
-            icon="check"
-            [full]="true"
-            [disabled]="store.busy()"
-            (click)="onSave()"
-          >
-            Save
-          </button>
-          @if (!isNew() && which() !== 'crest') {
-            <button
-              crest-button
-              variant="slip"
-              icon="trash-2"
-              [full]="true"
-              [disabled]="store.busy()"
-              (click)="askDelete()"
-            >
-              Delete
-            </button>
-          }
-        </div>
-      }
+      </form>
     } @else if (store.overview.value()) {
-      <crest-alert message="We couldn't find that." />
+      <crest-notice tone="problem">We couldn't find that.</crest-notice>
+    } @else if (store.overview.error()) {
+      <crest-notice tone="problem"
+        >We couldn't load your config. Try again in a moment.</crest-notice
+      >
     }
 
     @if (addTarget(); as target) {
@@ -444,29 +582,72 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
       />
     }
 
-    <crest-sheet #confirm heading="Save to this app?">
-      <p>
-        This app is set up from config files. What you save here lives only in this app's database
-        until you bring it ashore: download it, add it to your files and restart.
-      </p>
-      <button crest-button [full]="true" (click)="confirmSave()">Save it</button>
-      <button crest-button variant="ghost" [full]="true" (click)="confirm.close()">Not yet</button>
+    <crest-sheet #joinSheet [kit]="true" [foot]="false" [heading]="join()?.add ?? ''">
+      <div class="border-t border-line">
+        <crest-item-chooser
+          [groups]="joinGroups()"
+          [disabled]="draft().joins"
+          (choose)="addJoin($event); joinSheet.close()"
+        />
+      </div>
     </crest-sheet>
 
-    <crest-sheet #del heading="Delete this?">
-      <p>{{ draft().name }} will stop showing. Waves you've already logged keep their history.</p>
-      <button crest-button variant="slip" [full]="true" (click)="doDelete()">Delete</button>
-      <button crest-button variant="ghost" [full]="true" (click)="del.close()">Keep it</button>
+    <crest-sheet #icons_ [kit]="true" heading="Pick an icon">
+      <div class="border-t border-line">
+        <crest-icon-picker label="Icon" [icons]="icons" [(value)]="iconPick" />
+      </div>
+      <button sheetFoot crest-button variant="ghost" size="compact" (click)="icons_.close()">
+        Cancel
+      </button>
+      <button
+        sheetFoot
+        crest-button
+        size="compact"
+        (click)="patch({ icon: iconPick() }); icons_.close()"
+      >
+        Use it
+      </button>
     </crest-sheet>
 
-    <crest-sheet #inUse heading="Still in use">
-      <p>You can't delete it yet. Remove it from these first:</p>
-      <ul class="list-disc pl-5">
-        @for (r of store.referrers(); track r) {
-          <li>{{ r }}</li>
+    <crest-sheet
+      #confirm
+      [kit]="true"
+      heading="Save to this app?"
+      description="This app is set up from config files. What you save here lives only in this app's database until you bring it ashore: download it, add it to your files and restart."
+    >
+      <button sheetFoot crest-button variant="ghost" size="compact" (click)="confirm.close()">
+        Not yet
+      </button>
+      <button sheetFoot crest-button size="compact" (click)="confirmSave()">Save it</button>
+    </crest-sheet>
+
+    <crest-sheet #del [kit]="true" heading="Delete this?" [description]="deleteWarning()">
+      <button sheetFoot crest-button variant="ghost" size="compact" (click)="del.close()">
+        Keep it
+      </button>
+      <button sheetFoot crest-button variant="slip" size="compact" (click)="doDelete()">
+        Delete
+      </button>
+    </crest-sheet>
+
+    <crest-sheet
+      #inUse
+      [kit]="true"
+      heading="Still in use"
+      description="You can't delete it yet. Remove it from these first:"
+    >
+      <div class="divide-y divide-line border-t border-line">
+        @for (r of referrers(); track r.ref) {
+          <a
+            crest-open-row
+            [routerLink]="['/settings/shape', r.kind, r.id]"
+            [label]="r.name"
+            [hint]="r.ref"
+            (click)="inUse.close()"
+          ></a>
         }
-      </ul>
-      <button crest-button [full]="true" (click)="inUse.close()">OK</button>
+      </div>
+      <button sheetFoot crest-button size="compact" (click)="inUse.close()">OK</button>
     </crest-sheet>`,
 })
 export class ItemFormPage {
@@ -482,6 +663,8 @@ export class ItemFormPage {
   readonly break = input<string | undefined>();
 
   protected readonly icons = ICONS;
+  /** What the icon pop-up has ticked, until "Use it". */
+  protected readonly iconPick = signal('');
   protected readonly breakTypes = BREAK_TYPES;
   protected readonly games = (Object.keys(GAMES) as GameId[]).map((id) => ({ id, ...GAMES[id] }));
 
@@ -502,12 +685,16 @@ export class ItemFormPage {
     breakMinutes: 3,
   });
   private idTouched = false;
-  private loaded = false;
+  /** `kind/id` of what is in the form: the page is reused when you follow a link to another item. */
+  private readonly loaded = signal('');
+  /** The form as loaded, for "Not saved yet" and Undo. */
+  private readonly snapshot = signal<{ draft: Draft; crest: CrestDraft } | null>(null);
 
   protected readonly confirm = viewChild.required<SheetComponent>('confirm');
   protected readonly del = viewChild.required<SheetComponent>('del');
   protected readonly inUse = viewChild.required<SheetComponent>('inUse');
   private readonly addSheet = viewChild<AddLinkSheetComponent>('addLink');
+  private readonly iconSheet = viewChild.required<SheetComponent>('icons_');
   /** A write held back until the once-per-visit "Save to this app?" is answered. */
   private pending: (() => Promise<void>) | null = null;
 
@@ -544,6 +731,20 @@ export class ItemFormPage {
   protected readonly globalMinutes = computed(
     () => this.store.item('crest', 'crest')?.data['break_minutes'] ?? 3,
   );
+  protected readonly sentence = computed(() => {
+    const k = this.which();
+    const found = this.existing();
+    if (k === 'crest' || this.isNew() || !found) return '';
+    const from = { app: 'you made', builtin: 'built into crest', file: 'from your config files' };
+    return `A ${k} ${from[found.origin as keyof typeof from]}.`;
+  });
+  protected readonly dirty = computed(() => {
+    const was = this.snapshot();
+    if (!was) return false;
+    const now = this.which() === 'crest' ? this.crest() : this.draft();
+    const then = this.which() === 'crest' ? was.crest : was.draft;
+    return JSON.stringify(now) !== JSON.stringify(then);
+  });
   protected readonly refKey = computed(() => {
     const k = this.which();
     return k === 'crest' ? undefined : REF_KEY[k];
@@ -561,12 +762,35 @@ export class ItemFormPage {
     const k = this.which();
     return k === 'break' ? 'swells' : k === 'principle' ? 'breaks' : undefined;
   });
-  protected readonly joinOptions = computed(() => {
-    const k = this.which();
-    return k === 'break' || k === 'principle'
-      ? this.store.options(JOIN_LABELS[k].target).filter((o) => o.id !== this.id())
-      : [];
+  protected readonly joinGroups = computed<ChooserGroup[]>(() => {
+    const j = this.join();
+    if (!j) return [];
+    const all = this.store.items(j.target).filter((i) => i.id !== this.id());
+    return GROUPS.map((g) => ({
+      label: g.label,
+      items: all
+        .filter((i) => i.origin === g.origin)
+        .map((i) => ({
+          id: i.id,
+          name: this.store.nameOf(j.target, i.id),
+          icon: i.data['icon'] ? String(i.data['icon']) : undefined,
+        })),
+    })).filter((g) => g.items.length > 0);
   });
+  protected readonly joinRowList = computed(() => {
+    const j = this.join();
+    return j ? this.draft().joins.map((id) => this.row(j.target, id)) : [];
+  });
+  protected readonly refRows = computed(() => {
+    const r = this.refs();
+    return r ? this.draft().refs.map((id) => this.row(r.target, id)) : [];
+  });
+  protected readonly referrers = computed(() =>
+    this.store.referrers().map((ref) => {
+      const { kind, id } = linkParts(ref);
+      return { ref, kind, id, name: this.store.nameOf(kind, id) };
+    }),
+  );
   private readonly joinParam = computed(() => {
     const k = this.which();
     return k === 'break' ? this.swell() : k === 'principle' ? this.break() : undefined;
@@ -586,10 +810,9 @@ export class ItemFormPage {
     return all.map((link) => {
       const { kind, id } = linkParts(link);
       return {
+        ...this.row(kind, id),
         link,
         kind,
-        id,
-        name: this.store.nameOf(kind, id),
         added: joined.has(link),
         removable: removable.has(link),
       };
@@ -620,11 +843,6 @@ export class ItemFormPage {
       ? 'Breaks that name this swell, so they help here too.'
       : 'Principles that name this break, so they show with it.',
   );
-  protected readonly options = computed(() => {
-    const k = this.which();
-    return k === 'swell' || k === 'break' ? this.store.options(REF_LABELS[k].target) : [];
-  });
-
   private readonly data = computed<Record<string, unknown>>(() => {
     const k = this.which();
     return k === 'crest' ? crestToData(this.crest()) : toData(k, this.draft());
@@ -635,7 +853,7 @@ export class ItemFormPage {
     params: () => ({
       kind: this.which(),
       data: this.data(),
-      ready: this.loaded && !this.missing(),
+      ready: this.loaded() !== '' && !this.missing(),
     }),
     stream: ({ params }) =>
       params.ready
@@ -644,22 +862,71 @@ export class ItemFormPage {
   });
 
   constructor() {
+    useWideFooter();
     // Fill the form from the saved item once it is known (editing), or leave it empty (new).
     effect(() => {
       const ready = this.store.overview.value();
-      if (!ready || this.loaded) return;
+      const key = `${this.kind()}/${this.id() ?? 'new'}`;
+      if (!ready || this.loaded() === key) return;
       const item = this.existing();
+      const which = this.which();
       untracked(() => {
-        if (this.which() === 'crest' && item) this.crest.set(crestFromData(item.data));
-        else if (item && this.which() !== 'crest')
-          this.draft.set(fromData(this.which() as ShapeKind, item.data));
+        let draft = emptyDraft();
+        if (which === 'crest' && item) this.crest.set(crestFromData(item.data));
+        else if (item && which !== 'crest') draft = fromData(which, item.data);
         else if (this.isNew() && isKind(this.kind()))
-          this.draft.set(prefilled(this.which() as ShapeKind, this.joinParam()));
+          draft = prefilled(which as ShapeKind, this.joinParam());
+        this.draft.set(draft);
+        this.snapshot.set({ draft, crest: this.crest() });
         this.idTouched = !this.isNew();
-        this.loaded = true;
-        this.preview.reload();
+        this.showYaml.set(false);
+        this.store.error.set(null);
+        this.store.issues.set([]);
+        this.loaded.set(key);
       });
     });
+  }
+
+  protected readonly deleteWarning = computed(
+    () => `${this.draft().name} will stop showing. Waves you've already logged keep their history.`,
+  );
+
+  protected undo(): void {
+    const was = this.snapshot();
+    if (!was) return;
+    this.draft.set(was.draft);
+    this.crest.set(was.crest);
+    this.idTouched = !this.isNew();
+  }
+
+  protected openIcons(): void {
+    this.iconPick.set(this.draft().icon);
+    this.iconSheet().open();
+  }
+
+  protected addJoin(id: string): void {
+    if (!this.draft().joins.includes(id)) this.patch({ joins: [...this.draft().joins, id] });
+  }
+
+  protected moved(list: readonly string[], index: number, by: -1 | 1): string[] {
+    const next = [...list];
+    const [item] = next.splice(index, 1);
+    if (item !== undefined) next.splice(index + by, 0, item);
+    return next;
+  }
+
+  protected without(list: readonly string[], id: string): string[] {
+    return list.filter((v) => v !== id);
+  }
+
+  private row(kind: ShapeKind, id: string) {
+    const item = this.store.item(kind, id);
+    return {
+      id,
+      name: this.store.nameOf(kind, id),
+      icon: String(item?.data['icon'] ?? '') || 'circle',
+      badge: item ? BADGES[item.origin as keyof typeof BADGES] : '',
+    };
   }
 
   protected setName(name: string): void {
@@ -679,6 +946,10 @@ export class ItemFormPage {
     this.crest.update((c) => ({ ...c, ...p }));
   }
 
+  protected problem(field: string): string {
+    return this.messages(field).join(' ');
+  }
+
   /** Messages for one field: live preview problems plus anything the last save refused. */
   protected messages(field: string): string[] {
     const mine = (i: ShapeIssue) =>
@@ -688,8 +959,9 @@ export class ItemFormPage {
     return [...new Set([...fromSave, ...live].filter(mine).map((i) => i.message))];
   }
 
-  protected onSave(): void {
-    this.guarded(() => this.save());
+  protected submit(event: Event): void {
+    event.preventDefault();
+    if (!this.readonly() && this.dirty() && !this.store.busy()) this.guarded(() => this.save());
   }
 
   protected confirmSave(): void {
@@ -720,7 +992,7 @@ export class ItemFormPage {
 
   protected removeLink(link: string): void {
     const owner = this.owner();
-    if (owner)
+    if (owner && !this.store.busy())
       this.guarded(async () => void (await this.store.unlink(`${owner.kind}:${owner.id}`, link)));
   }
 
@@ -730,10 +1002,6 @@ export class ItemFormPage {
     if (!ok) return;
     const saved = kind === 'crest' ? 'settings' : this.draft().name;
     await this.router.navigate(['/settings/shape'], { queryParams: { saved } });
-  }
-
-  protected askDelete(): void {
-    this.del().open();
   }
 
   protected async doDelete(): Promise<void> {

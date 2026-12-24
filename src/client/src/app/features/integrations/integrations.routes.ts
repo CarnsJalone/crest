@@ -20,7 +20,7 @@ export const INTEGRATIONS_ROUTES: Routes = [
   },
   {
     path: 'authentication',
-    title: 'Authentication',
+    title: 'Sign-in',
     canActivate: [adminGuard],
     loadComponent: () => import('./auth/authentication.page').then((m) => m.AuthenticationPage),
   },

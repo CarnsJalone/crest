@@ -73,6 +73,10 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   the semantic token utilities (`bg-surface`, `text-ink`, ...); `test/api/test_design.py` enforces contrast.
   Menus: `NAV_GROUPS` (`layout/nav.ts`) is the one list behind the side menu, the phone bar (first group), its
   More sheet and the hubs. Menu icons are our own, prefixed `nav-` so none clashes with a pickable icon.
+  Pages outside the craving flow and Reports use the settings kit (`.rnd/20`): `PAGE_SETTINGS` (`page-settings`,
+  wide; call `useWideFooter()`), `crest-page-header`, `crest-section` panels of `crest-row` and the other row
+  components, `crest-save-row`, and `<crest-sheet [kit]="true">` for pop-ups. One row per setting, never a box
+  in a box; wide/narrow follows the panel width (`@container`).
   Every UI component appears in the dev gallery. The initial CSS+JS stays under 110 KB gz (`src/api/tools/check_budget.py`; keep it lean, so new features load as lazy chunks, e.g. the check-back prompt mounts itself after first paint). Route-level stores read route params from the guard, not at construction.
 - **All tests live in `test/`**, outside the packages: `api/` (pytest, run from `src/api/`; imports are
   `from api.…`), `client/` (vitest specs and their helpers, mirroring `src/client/src/`), `e2e/` and
@@ -136,6 +140,8 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   repo root: `flatpak run ai.storyteller.figcraft --automation-read-root "$PWD" --automation-write-root "$PWD"
   "$PWD/.design/crest.figcraft"`, with Preferences › AI agents on (that dialog has no folder setting). Menu
   parts and icons are in the `layout/sidebar` section on Components.
+  Every page outside the craving flow and Reports is built from the `layout/settings` section there: tabs, page header, then
+  sections of one panel with one row per thing (label left, control right; never a box in a box). Its rules documents are the spec.
   **Every design is a pair: light on the left, its dark twin beside it** (never dark in a separate row), named
   `… / Light` and `… / Dark` for screens. Colour with `Theme` variables so the twin is just the frame's mode;
   logo art is the exception (on dark: foam lettering, white one-colour wave, per `logo/GUIDELINES.md`). Its

@@ -80,7 +80,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="crest",
-        version="0.2.4",
+        version="0.2.5",
         lifespan=lifespan,
         docs_url="/api/docs",
         redoc_url=None,

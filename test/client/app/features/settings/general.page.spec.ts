@@ -71,7 +71,7 @@ describe('Settings › General', () => {
   it('is locked, with the files banner, when crest.yaml comes from files', async () => {
     const { f } = await setup('file');
     expect(inputs(f).every((i) => i.matches(':disabled'))).toBe(true);
-    expect(f.nativeElement.textContent).toContain('From your config files');
+    expect(f.nativeElement.textContent).toContain('in your config files');
     expect(f.nativeElement.querySelector('button[type=submit]')).toBeNull();
   });
 

@@ -37,6 +37,7 @@
   --color-coral-soft: var(--coral-soft);
   --color-on-coral-soft: var(--on-coral-soft);
   --color-focus: var(--focus);
+  --color-scrim: var(--scrim);
   --font-serif: 'Lora', Georgia, serif;
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
@@ -88,6 +89,53 @@
   }
   .page-wide {
     @apply mx-auto w-full max-w-5xl;
+  }
+  .page-settings {
+    @apply mx-auto w-full max-w-2xl lg:max-w-[75rem];
+  }
+  /* The settings kit. A field in a row or pop-up: 48 high; coral when wrong, dashed when locked. */
+  .field {
+    min-height: 3rem;
+    min-width: 0;
+    border-radius: 0.75rem;
+    border: 1px solid var(--line-strong);
+    background-color: var(--bg);
+    padding: 0.5rem 1rem;
+    color: var(--ink);
+  }
+  .field::placeholder {
+    color: var(--muted);
+  }
+  .field:focus {
+    border-color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+  .field[aria-invalid='true'] {
+    border-color: var(--coral);
+    box-shadow: inset 0 0 0 1px var(--coral);
+  }
+  .field:disabled {
+    border-style: dashed;
+    background-color: var(--raised);
+    color: var(--muted);
+  }
+  /* A panel clips its corners, so a focused row draws its outline inside itself. */
+  .kit-panel > :focus-visible,
+  .kit-panel > * > :focus-visible,
+  .kit-panel > * > * > a:focus-visible {
+    outline-offset: -3px;
+  }
+  /* The current tab's mark: a 36x4 wave under it. */
+  .tab-wave {
+    position: absolute;
+    bottom: -0.5px;
+    left: 50%;
+    width: 36px;
+    height: 6px;
+    translate: -50% 0;
+    background-color: var(--primary);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6' viewBox='0 0 12 6'%3E%3Cpath d='M0 3Q3 0 6 3T12 3' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E")
+      repeat-x left center / 12px 6px;
   }
   /* Rail text: hidden while the rail is collapsed, faded in when it widens. */
   .rail-label {

@@ -12,14 +12,20 @@ import type { User } from '../../core/api/models';
 import { AuthApi } from '../../core/auth/auth-api';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ApiError } from '../../core/http/api-error';
-import { PAGE } from '../../shared/page';
-import { AlertComponent } from '../../shared/ui/alert/alert.component';
-import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
+import { useWideFooter } from '../../layout/footer-wide';
+import { SETTINGS_ITEMS } from '../../layout/nav';
+import { useTabs } from '../../layout/page-tabs';
+import { PAGE_SETTINGS } from '../../shared/page';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
-import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
+import { EmptyRowComponent } from '../../shared/ui/empty-row/empty-row.component';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
-import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
+import { ListRowComponent, type RowBadge } from '../../shared/ui/list-row/list-row.component';
+import { NoticeComponent } from '../../shared/ui/notice/notice.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header/page-header.component';
+import { PageTabsComponent } from '../../shared/ui/page-tabs/page-tabs.component';
 import { PasswordFieldComponent } from '../../shared/ui/password-field/password-field.component';
+import { RowComponent } from '../../shared/ui/row/row.component';
+import { SectionComponent } from '../../shared/ui/section/section.component';
 import { SheetComponent } from '../../shared/ui/sheet/sheet.component';
 import { SwitchComponent } from '../../shared/ui/switch/switch.component';
 import { TextFieldComponent } from '../../shared/ui/text-field/text-field.component';
@@ -32,193 +38,251 @@ type Mode = 'new' | 'edit';
 @Component({
   selector: 'crest-users-page',
   imports: [
-    AlertComponent,
-    BackLinkComponent,
     ButtonComponent,
-    DatePipe,
-    EmptyStateComponent,
-    PageTitleComponent,
+    EmptyRowComponent,
+    ListRowComponent,
+    NoticeComponent,
+    PageHeaderComponent,
+    PageTabsComponent,
     PasswordFieldComponent,
+    RowComponent,
+    SectionComponent,
     SheetComponent,
     SwitchComponent,
     TextFieldComponent,
   ],
+  providers: [DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: PAGE },
-  template: `<crest-back-link to="/settings" label="Settings" />
-    <crest-page-title>Users</crest-page-title>
-    <p class="text-muted">
-      Everyone gets their own private journal. Admins can also change the swells, breaks and
-      principles that everyone shares.
-    </p>
+  host: { class: PAGE_SETTINGS },
+  template: `<crest-page-tabs [items]="tabs()" label="Settings" />
+    <crest-page-header
+      heading="Users"
+      sentence="Everyone gets their own private journal."
+      [back]="{ to: '/settings', label: 'Settings' }"
+      [inTabs]="true"
+    >
+      <button actions crest-button icon="plus" (click)="add()">Add a user</button>
+    </crest-page-header>
     @if (error()) {
-      <crest-alert [message]="error()" />
+      <crest-notice tone="problem">{{ error() }}</crest-notice>
     }
-    @if (loaded() && !users().length) {
-      <crest-empty-state heading="No one here yet." detail="Add the first person." icon="users" />
-    }
-    <ul class="flex flex-col divide-y divide-line rounded-2xl border border-line bg-surface">
-      @for (u of users(); track u.id) {
-        <li>
-          <button
-            type="button"
-            class="tap flex w-full flex-col items-start gap-1 p-4 text-left"
-            (click)="edit(u)"
-          >
-            <span class="flex flex-wrap items-center gap-2">
-              <span class="text-lg font-semibold wrap-break-word">{{ u.display_name }}</span>
-              @if (u.role === 'admin') {
-                <span
-                  class="rounded-full bg-primary-soft px-2.5 py-0.5 text-sm font-medium text-on-primary-soft"
-                  >Admin</span
-                >
-              }
-              @if (u.disabled) {
-                <span
-                  class="rounded-full bg-coral-soft px-2.5 py-0.5 text-sm font-medium text-on-coral-soft"
-                  >Switched off</span
-                >
-              }
-            </span>
-            <span class="text-sm text-muted wrap-break-word"
-              >{{ u.username }} · {{ methods(u) }}</span
-            >
-            <span class="text-sm text-muted">
-              {{
-                u.last_login_at
-                  ? 'Last here ' + (u.last_login_at | date: 'MMM d')
-                  : 'Has not signed in yet'
-              }}
-            </span>
-          </button>
-        </li>
+    <crest-section
+      heading="Everyone here"
+      layout="full"
+      description="Admins can also change the swells, breaks and principles that everyone shares."
+    >
+      @if (loaded() && !users().length) {
+        <crest-empty-row text="No one here yet. Add the first person." />
       }
-    </ul>
-    <button crest-button icon="plus" class="self-start" (click)="add()">Add a user</button>
+      <ul class="divide-y divide-line">
+        @for (u of users(); track u.id) {
+          <li>
+            <crest-list-row
+              [avatar]="u.display_name"
+              [title]="u.display_name"
+              [detail]="u.username"
+              [badges]="badges(u)"
+              [facts]="[methods(u), lastHere(u)]"
+              [openLabel]="'Edit ' + u.display_name"
+              (opened)="edit(u)"
+            />
+          </li>
+        }
+      </ul>
+    </crest-section>
 
     <crest-sheet
-      [heading]="mode() === 'new' ? 'Add a user' : form().display_name || 'Edit user'"
+      [kit]="true"
+      [heading]="mode() === 'new' ? 'Add a user' : selected()?.display_name || 'Edit user'"
+      [description]="mode() === 'edit' ? (selected()?.username ?? '') : ''"
       #sheet
     >
-      <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); save()">
+      <form
+        id="user-form"
+        class="divide-y divide-line border-t border-line"
+        (submit)="$event.preventDefault(); save()"
+      >
         @if (sheetError()) {
-          <crest-alert [message]="sheetError()" />
+          <crest-notice tone="problem" class="m-4">{{ sheetError() }}</crest-notice>
         }
         @if (mode() === 'new') {
-          <crest-text-field
-            label="Username"
-            hint="What they type to sign in."
-            autocomplete="off"
-            [value]="form().username"
-            (valueChange)="patch({ username: $event })"
-          />
+          <crest-row label="Username" hint="What they type to sign in." [field]="true">
+            <crest-text-field
+              bare
+              [value]="form().username"
+              (valueChange)="patch({ username: $event })"
+            />
+          </crest-row>
         }
-        <crest-text-field
-          label="Name"
-          hint="What crest calls them."
-          [value]="form().display_name"
-          (valueChange)="patch({ display_name: $event })"
-        />
-        <crest-text-field
+        <crest-row label="Name" hint="What crest calls them." [field]="true">
+          <crest-text-field
+            bare
+            [value]="form().display_name"
+            (valueChange)="patch({ display_name: $event })"
+          />
+        </crest-row>
+        <crest-row
           label="Email"
-          type="email"
           hint="Optional. Lets a connected provider match this person to their account."
-          [value]="form().email"
-          (valueChange)="patch({ email: $event })"
-        />
-        <crest-switch
-          label="Admin"
-          hint="Can add people and change shared settings."
-          [checked]="form().admin"
-          (checkedChange)="patch({ admin: $event })"
-        />
+          [field]="true"
+        >
+          <crest-text-field
+            bare
+            type="email"
+            [value]="form().email"
+            (valueChange)="patch({ email: $event })"
+          />
+        </crest-row>
+        <crest-row label="Admin" hint="Can add people and change shared settings.">
+          <crest-switch bare [checked]="form().admin" (asked)="patch({ admin: $event })" />
+        </crest-row>
         @if (mode() === 'edit') {
-          <crest-switch
+          <crest-row
             label="Switched off"
             hint="They can't sign in, and anywhere they're signed in ends."
-            [checked]="form().disabled"
-            (checkedChange)="patch({ disabled: $event })"
-          />
+          >
+            <crest-switch bare [checked]="form().disabled" (asked)="patch({ disabled: $event })" />
+          </crest-row>
         } @else {
-          <crest-password-field
+          <crest-row
             label="Password"
             [hint]="
               'Optional, at least ' +
               min +
               ' characters. Leave it empty if they will sign in through a provider.'
             "
-            autocomplete="new-password"
-            [value]="form().password"
-            (valueChange)="patch({ password: $event })"
-          />
+            [field]="true"
+          >
+            <crest-password-field
+              bare
+              autocomplete="new-password"
+              [value]="form().password"
+              (valueChange)="patch({ password: $event })"
+            />
+          </crest-row>
         }
-        <button
-          crest-button
-          type="submit"
-          [full]="true"
-          [disabled]="busy() === 'save' || !canSave()"
-        >
-          {{ mode() === 'new' ? 'Add user' : 'Save' }}
-        </button>
       </form>
-
       @if (mode() === 'edit' && selected(); as u) {
-        <section class="flex flex-col gap-3 border-t border-line pt-4" aria-label="More">
+        <section class="divide-y divide-line border-t border-line" aria-label="More">
+          <crest-row label="New password" hint="Signs them out everywhere.">
+            <button crest-button variant="ghost" size="compact" (click)="askPassword()">
+              Set password
+            </button>
+          </crest-row>
+          <crest-row label="Every device">
+            <button
+              crest-button
+              variant="ghost"
+              size="compact"
+              [disabled]="busy() === 'out'"
+              (click)="signOut(u)"
+            >
+              Sign out everywhere
+            </button>
+          </crest-row>
+          @if (u.id !== me()?.id) {
+            <crest-row label="Delete this user">
+              <button
+                crest-button
+                variant="slip"
+                size="compact"
+                aria-label="Delete this user"
+                (click)="askDelete()"
+              >
+                Delete
+              </button>
+            </crest-row>
+          }
+        </section>
+      }
+      <button sheetFoot crest-button variant="ghost" size="compact" (click)="sheet.close()">
+        Cancel
+      </button>
+      <button
+        sheetFoot
+        crest-button
+        size="compact"
+        type="submit"
+        form="user-form"
+        [disabled]="busy() === 'save' || !canSave()"
+      >
+        {{ mode() === 'new' ? 'Add user' : 'Save' }}
+      </button>
+    </crest-sheet>
+
+    <crest-sheet
+      [kit]="true"
+      heading="Set a new password"
+      [description]="
+        (selected()?.display_name ?? '') +
+        ' will be signed out everywhere. Tell them the new one yourself.'
+      "
+      #password
+    >
+      <form
+        id="reset-form"
+        class="border-t border-line"
+        (submit)="$event.preventDefault(); resetPassword()"
+      >
+        @if (sheetError()) {
+          <crest-notice tone="problem" class="m-4">{{ sheetError() }}</crest-notice>
+        }
+        <crest-row label="New password" [hint]="'At least ' + min + ' characters.'" [field]="true">
           <crest-password-field
-            label="New password"
-            [hint]="'Sets it now and signs them out everywhere. At least ' + min + ' characters.'"
+            bare
             autocomplete="new-password"
             [value]="reset()"
             (valueChange)="reset.set($event)"
           />
-          <button
-            crest-button
-            variant="secondary"
-            class="self-start"
-            [disabled]="busy() === 'reset' || reset().length < min"
-            (click)="resetPassword(u)"
-          >
-            Set password
-          </button>
-          <button
-            crest-button
-            variant="ghost"
-            class="self-start"
-            [disabled]="busy() === 'out'"
-            (click)="signOut(u)"
-          >
-            Sign out everywhere
-          </button>
-          @if (u.id !== me()?.id) {
-            @if (!confirming()) {
-              <button crest-button variant="slip" class="self-start" (click)="confirming.set(true)">
-                Delete this user
-              </button>
-            } @else {
-              <p class="rounded-2xl bg-coral-soft p-4 text-on-coral-soft" role="alert">
-                This deletes {{ u.display_name }} and every wave they logged. It can't be undone.
-              </p>
-              <div class="flex flex-wrap gap-2">
-                <button
-                  crest-button
-                  variant="slip"
-                  [disabled]="busy() === 'delete'"
-                  (click)="remove(u)"
-                >
-                  Delete for good
-                </button>
-                <button crest-button variant="ghost" (click)="confirming.set(false)">Keep</button>
-              </div>
-            }
-          }
-        </section>
+        </crest-row>
+      </form>
+      <button sheetFoot crest-button variant="ghost" size="compact" (click)="password.close()">
+        Cancel
+      </button>
+      <button
+        sheetFoot
+        crest-button
+        size="compact"
+        type="submit"
+        form="reset-form"
+        [disabled]="busy() === 'reset' || reset().length < min"
+      >
+        Set password
+      </button>
+    </crest-sheet>
+
+    <crest-sheet
+      [kit]="true"
+      [heading]="'Delete ' + (selected()?.display_name ?? '') + '?'"
+      [description]="deleteWarning()"
+      #confirm
+    >
+      @if (sheetError()) {
+        <crest-notice tone="problem" class="m-4">{{ sheetError() }}</crest-notice>
       }
+      <button sheetFoot crest-button variant="ghost" size="compact" (click)="confirm.close()">
+        Keep
+      </button>
+      <button
+        sheetFoot
+        crest-button
+        variant="slip"
+        size="compact"
+        [disabled]="busy() === 'delete'"
+        (click)="remove()"
+      >
+        Delete for good
+      </button>
     </crest-sheet>`,
 })
 export class UsersPage {
   private readonly api = inject(AuthApi);
   private readonly auth = inject(AuthStore);
   private readonly sheet = viewChild.required<SheetComponent>('sheet');
+  private readonly password = viewChild.required<SheetComponent>('password');
+  private readonly confirm = viewChild.required<SheetComponent>('confirm');
+  private readonly date = inject(DatePipe);
+  protected readonly tabs = useTabs(SETTINGS_ITEMS);
 
   protected readonly min = MIN_PASSWORD;
   protected readonly me = this.auth.me;
@@ -229,7 +293,6 @@ export class UsersPage {
   protected readonly busy = signal('');
   protected readonly mode = signal<Mode>('new');
   protected readonly selected = signal<User | null>(null);
-  protected readonly confirming = signal(false);
   protected readonly reset = signal('');
   protected readonly form = signal(blank());
   protected readonly canSave = computed(
@@ -241,6 +304,7 @@ export class UsersPage {
   );
 
   constructor() {
+    useWideFooter();
     registerIcons(ACCOUNT_ICONS);
     void this.load();
   }
@@ -254,7 +318,28 @@ export class UsersPage {
     }
   }
 
-  protected methods = (u: User): string => u.sign_in_methods.join(', ') || 'No way to sign in';
+  protected deleteWarning(): string {
+    const name = this.selected()?.display_name ?? '';
+    return `This deletes ${name} and every wave they logged. It can't be undone.`;
+  }
+
+  protected methods(u: User): string {
+    const names = u.sign_in_methods.map((m) => (m === 'password' ? 'Password' : m));
+    return names.join(', ') || 'No way to sign in';
+  }
+
+  protected lastHere(u: User): string {
+    return u.last_login_at
+      ? `Last here ${this.date.transform(u.last_login_at, 'MMM d')}`
+      : 'Has not signed in yet';
+  }
+
+  protected badges(u: User): readonly RowBadge[] {
+    return [
+      ...(u.role === 'admin' ? [{ text: 'Admin' }] : []),
+      ...(u.disabled ? [{ text: 'Switched off', problem: true }] : []),
+    ];
+  }
 
   protected patch(p: Partial<ReturnType<typeof blank>>): void {
     this.form.update((f) => ({ ...f, ...p }));
@@ -263,7 +348,6 @@ export class UsersPage {
   private show(mode: Mode, user: User | null): void {
     this.mode.set(mode);
     this.selected.set(user);
-    this.confirming.set(false);
     this.reset.set('');
     this.sheetError.set('');
     this.form.set(
@@ -289,12 +373,26 @@ export class UsersPage {
     this.show('edit', u);
   }
 
-  private async act(key: string, work: () => Promise<void>, close = false): Promise<void> {
+  /** One pop-up at a time: the edit one closes before the next opens. */
+  protected askPassword(): void {
+    this.reset.set('');
+    this.sheetError.set('');
+    this.sheet().close();
+    this.password().open();
+  }
+
+  protected askDelete(): void {
+    this.sheetError.set('');
+    this.sheet().close();
+    this.confirm().open();
+  }
+
+  private async act(key: string, work: () => Promise<void>, close?: SheetComponent): Promise<void> {
     this.busy.set(key);
     this.sheetError.set('');
     try {
       await work();
-      if (close) this.sheet().close();
+      close?.close();
     } catch (e) {
       this.sheetError.set(
         e instanceof ApiError ? e.message : 'Something went wrong. Please try again.',
@@ -333,7 +431,7 @@ export class UsersPage {
         }
         await this.refresh(u?.id);
       },
-      true,
+      this.sheet(),
     );
   }
 
@@ -343,26 +441,34 @@ export class UsersPage {
     if (editedId && editedId === this.me()?.id) this.auth.set(await firstValueFrom(this.api.me()));
   }
 
-  protected async resetPassword(u: User): Promise<void> {
-    await this.act('reset', async () => {
-      await firstValueFrom(this.api.setUserPassword(u.id, this.reset()));
-      this.reset.set('');
-      await this.refresh();
-    });
+  protected async resetPassword(): Promise<void> {
+    const u = this.selected();
+    if (!u || this.reset().length < MIN_PASSWORD) return;
+    await this.act(
+      'reset',
+      async () => {
+        await firstValueFrom(this.api.setUserPassword(u.id, this.reset()));
+        this.reset.set('');
+        await this.refresh();
+      },
+      this.password(),
+    );
   }
 
   protected async signOut(u: User): Promise<void> {
     await this.act('out', () => firstValueFrom(this.api.signUserOut(u.id)));
   }
 
-  protected async remove(u: User): Promise<void> {
+  protected async remove(): Promise<void> {
+    const u = this.selected();
+    if (!u) return;
     await this.act(
       'delete',
       async () => {
         await firstValueFrom(this.api.deleteUser(u.id));
         await this.refresh();
       },
-      true,
+      this.confirm(),
     );
   }
 }

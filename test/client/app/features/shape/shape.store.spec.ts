@@ -46,10 +46,9 @@ async function setup() {
 const tick = () => new Promise((r) => setTimeout(r));
 
 describe('ShapeStore', () => {
-  it('lists items with where they came from, and options for pickers', async () => {
+  it('lists items with where they came from', async () => {
     const { store } = await setup();
     expect(store.items('break').map((i) => i.origin)).toEqual(['file', 'app', 'app']);
-    expect(store.options('break')[0]).toEqual({ id: 'b1', name: 'b1' });
     expect(store.item('crest', 'crest')?.origin).toBe('file');
     expect(store.mode()).toBe('files');
   });

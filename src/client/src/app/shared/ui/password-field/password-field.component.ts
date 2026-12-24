@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, input, model, signal } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  input,
+  model,
+  signal,
+} from '@angular/core';
+import { RowContext } from '../row/row-context';
 import { IconComponent } from '../icon/icon.component';
 
 let next = 0;
@@ -12,20 +21,28 @@ let next = 0;
   imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col gap-2' },
-  template: `<label class="font-semibold" [for]="id">{{ label() }}</label>
+  template: `@if (!bare()) {
+      <label class="font-semibold" [for]="id">{{ label() }}</label>
+    }
     <div class="relative">
       <input
-        [id]="id"
+        [id]="bare() && row ? row.controlId : id"
+        [disabled]="disabled()"
         [type]="shown() ? 'text' : 'password'"
         maxlength="256"
         enterkeyhint="done"
         autocapitalize="none"
         spellcheck="false"
         [attr.autocomplete]="autocomplete()"
-        class="min-h-12 w-full rounded-xl border border-line-strong bg-surface py-3 pr-14 pl-4 text-ink placeholder:text-muted"
+        [class]="
+          bare()
+            ? 'field w-full pr-14'
+            : 'min-h-12 w-full rounded-xl border border-line-strong bg-surface py-3 pr-14 pl-4 text-ink placeholder:text-muted'
+        "
         [value]="value()"
         (input)="value.set($any($event.target).value)"
-        [attr.aria-describedby]="hint() ? id + '-hint' : null"
+        [attr.aria-invalid]="(bare() && row?.invalid()) || null"
+        [attr.aria-describedby]="bare() && row ? row.describedBy() : hint() ? id + '-hint' : null"
       />
       <button
         type="button"
@@ -39,12 +56,15 @@ let next = 0;
         />
       </button>
     </div>
-    @if (hint()) {
+    @if (!bare() && hint()) {
       <span class="text-sm text-muted" [id]="id + '-hint'">{{ hint() }}</span>
     }`,
 })
 export class PasswordFieldComponent {
-  readonly label = input.required<string>();
+  readonly label = input('');
+  readonly bare = input(false, { transform: booleanAttribute });
+  readonly disabled = input(false);
+  protected readonly row = inject(RowContext, { optional: true });
   readonly hint = input('');
   readonly autocomplete = input<'current-password' | 'new-password'>('current-password');
   readonly value = model('');

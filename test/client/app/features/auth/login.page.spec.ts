@@ -95,7 +95,7 @@ describe('LoginPage', () => {
       );
     await settle();
     await f.whenStable();
-    expect(el.querySelector('crest-alert')!.textContent).toContain("don't match");
+    expect(el.querySelector('[role=alert]')!.textContent).toContain("don't match");
     expect(el.textContent).not.toContain('no such user');
     expect(el.querySelector<HTMLInputElement>('input[autocomplete=current-password]')!.value).toBe(
       '',
@@ -116,12 +116,12 @@ describe('LoginPage', () => {
       );
     await settle();
     await f.whenStable();
-    expect(el.querySelector('crest-alert')!.textContent).toContain('15 minutes');
+    expect(el.querySelector('[role=alert]')!.textContent).toContain('15 minutes');
   });
 
   it('explains a provider that sent you back refused', async () => {
     const { el } = await setup(STATUS, '/login?error=not_allowed');
-    expect(el.querySelector('crest-alert')!.textContent).toContain("isn't allowed");
+    expect(el.querySelector('[role=alert]')!.textContent).toContain("isn't allowed");
   });
 
   it('shows only the provider buttons when passwords are off', async () => {
@@ -132,7 +132,7 @@ describe('LoginPage', () => {
 
   it('points to the way back in when nothing is switched on', async () => {
     const { el } = await setup({ setup_required: false, local_login: false, providers: [] });
-    expect(el.querySelector('crest-alert')!.textContent).toContain('crest auth local-login on');
+    expect(el.querySelector('[role=alert]')!.textContent).toContain('crest auth local-login on');
   });
 
   it('does not submit an empty form', async () => {
