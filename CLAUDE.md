@@ -127,7 +127,16 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   version by hand: `python .dev/version_bump.py --major|--minor|--patch` rewrites every copy, and `--push` also
   commits, tags and pushes from `main` (a new versioned file goes in its `TARGETS`). A release is made by that, or
   by merging a bumped version: `release.yml` releases any version on `main` that has no tag, then tags it. MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
-- Designs live in `.design/` (FigCraft, `crest.figcraft`; committed, dockerignored; see `.design/README.md`). Its
+- Designs live in `.design/` (FigCraft, `crest.figcraft`; committed, dockerignored; see `.design/README.md`).
+  It is the one global design file: pages Cover, Foundations, Components (a section per `shared/ui` component),
+  Mobile (393×852), Desktop (1440×1024), Logo and Scratch. Edit it through the `figcraft` MCP server and save
+  with `save_file`. The open window only lets agents into the folders it was launched with, so start it from the
+  repo root: `flatpak run ai.storyteller.figcraft --automation-read-root "$PWD" --automation-write-root "$PWD"
+  "$PWD/.design/crest.figcraft"`, with Preferences › AI agents on (that dialog has no folder setting). Menu
+  parts and icons are in the `layout/sidebar` section on Components.
+  **Every design is a pair: light on the left, its dark twin beside it** (never dark in a separate row), named
+  `… / Light` and `… / Dark` for screens. Colour with `Theme` variables so the twin is just the frame's mode;
+  logo art is the exception (on dark: foam lettering, white one-colour wave, per `logo/GUIDELINES.md`). Its
   `Theme` variables mirror `src/client/src/styles/tokens.css`, which stays the source of truth: change both together.
   The logo is a cresting-wave illustration (the user's artwork, vectorised) used as the c of the "crest" wordmark: the c
   sits at Lora's x-height on the baseline, "rest" is Lora Bold outlined. Masters, web icons and the guide live in
