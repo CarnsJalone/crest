@@ -106,7 +106,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}},value=${{ needs.plan.outputs.tag }},enable=${{ !startsWith(needs.plan.outputs.tag, 'v0.0.') }}
             type=raw,value=latest,enable=${{ !contains(needs.plan.outputs.tag, '-') }}
       - id: build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: true
