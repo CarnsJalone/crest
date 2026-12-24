@@ -1,6 +1,6 @@
 [project]
 name = "crest"
-version = "0.2.4"
+version = "0.2.5"
 description = "Get over the crest of a craving, and track every wave."
 license = "MIT"
 requires-python = ">=3.12"
