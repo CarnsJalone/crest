@@ -128,11 +128,11 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
 - PLAN.md, PROMPT.md and `.rnd/` (design briefs and implementation plans) are local-only
   (gitignored by the user's choice); they exist in the working copy but not on GitHub. `.rnd/NN.*.md` are numbered; the highest-numbered plan is the current spec (a later plan can be a detour; it says which plan resumes after it). Research behind a plan lives in `.rnd/research/` (`reports/<title>.md`, notes in `research_notes/<title>/`). Opus writes a plan; Sonnet implements it, with code and tests together, then runs every gate. Real name/email as commit author is fine; the privacy rule is about content.
 - Repo is public. CI/release live in `.github/`: `ci.yml` (api, client, image build) gates `release.yml`,
-  which on a `vX.Y.Z` tag (must equal `src/api/pyproject.toml` version) pushes the amd64 image to
-  `ghcr.io/carnsjalone/crest` and cuts a GitHub Release. The version lives in `src/version.json`; never edit a package's
-  version by hand: `python .dev/version_bump.py --major|--minor|--patch` rewrites every copy, and `--push` also
-  commits, tags and pushes from `main` (a new versioned file goes in its `TARGETS`). A release is made by that, or
-  by merging a bumped version: `release.yml` releases any version on `main` that has no tag, then tags it. MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
+  which releases every push to `main`: it takes the next patch after the newest `vX.Y.Z` tag, writes it into every
+  package file with `.dev/version_bump.py`, pushes the amd64 image to `ghcr.io/carnsjalone/crest`, then pushes the tag and
+  cuts a GitHub Release. **Never bump a patch version or create a tag by hand.** `main` takes only pull requests, so the bump commit
+  is reachable from the tag alone and `src/version.json` on `main` lags (expected). For a minor or major, run
+  `version_bump.py --minor|--major` on the branch; the merge releases that version. A new versioned file goes in its `TARGETS`. MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
 - Designs live in `.design/` (FigCraft, `crest.figcraft`; committed, dockerignored; see `.design/README.md`).
   It is the one global design file: pages Cover, Foundations, Components (a section per `shared/ui` component),
   Mobile (393×852), Desktop (1440×1024), Logo and Scratch. Edit it through the `figcraft` MCP server and save
