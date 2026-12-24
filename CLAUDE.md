@@ -71,6 +71,8 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   OnPush, zoneless; feature stores and presentational `shared/ui` components; Chart.js only in the lazy
   reports chunk. The prod build is served by FastAPI from `src/api/crest/spa/`, so there is one image. Style only with
   the semantic token utilities (`bg-surface`, `text-ink`, ...); `test/api/test_design.py` enforces contrast.
+  Menus: `NAV_GROUPS` (`layout/nav.ts`) is the one list behind the side menu, the phone bar (first group), its
+  More sheet and the hubs. Menu icons are our own, prefixed `nav-` so none clashes with a pickable icon.
   Every UI component appears in the dev gallery. The initial CSS+JS stays under 110 KB gz (`src/api/tools/check_budget.py`; keep it lean, so new features load as lazy chunks, e.g. the check-back prompt mounts itself after first paint). Route-level stores read route params from the guard, not at construction.
 - **All tests live in `test/`**, outside the packages: `api/` (pytest, run from `src/api/`; imports are
   `from api.…`), `client/` (vitest specs and their helpers, mirroring `src/client/src/`), `e2e/` and
@@ -143,7 +145,7 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   `.design/logo/` (`GUIDELINES.md`), built by `.design/logo/source/wave_kit.py`.
 - Cross-platform (Windows, macOS, Linux) is required. Don't rely on OS-provided data: Windows has no
   tz database, so `tzdata` is a runtime dependency for `zoneinfo`. Use `pathlib`, never hardcode `/`.
-- `.dev/prod-build.ps1` (Windows) and `.dev/prod-build.sh` (bash; keep the two in step) build the client and run the API in prod mode (the real worker, with the app-shell cache). `ng serve` also serves a push-only worker (`ngsw-config.dev.json`, no caching, so live reload stays fresh), so push can be tried in dev. User-facing setup steps live in the app (Settings › Integrations › Setup and troubleshooting), not only in the README.
+- `.dev/prod-build.ps1` (Windows) and `.dev/prod-build.sh` (bash; keep the two in step) build the client and run the API in prod mode (the real worker, with the app-shell cache). `ng serve` also serves a push-only worker (`ngsw-config.dev.json`, no caching, so live reload stays fresh), so push can be tried in dev. User-facing setup steps live in the app (Integrations › Notifications › Setup and troubleshooting), not only in the README.
 - Windows quirk: run `npm test` from PowerShell (or a Git Bash cwd with a `C:` drive-letter path); Git Bash's lowercase `/c/...` path makes vitest fail every file with "failed to find the runner".
 - Tooling: uv (pinned Python 3.12) from `src/api/`; Node 22+ and npm from `src/client/`. A copied `.venv` or
   `node_modules` won't run on another machine; recreate with `uv sync` / `npm ci`. The Dockerfile is at

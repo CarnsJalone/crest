@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Principle } from '../../core/api/models';
+import { AvatarComponent } from '../../shared/ui/avatar/avatar.component';
+import { NAV_ICONS } from '../../shared/ui/icon/nav-icons';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { FlowHeaderComponent } from '../../layout/flow-header/flow-header.component';
 import { ClearButtonComponent } from '../../shared/ui/clear-button/clear-button.component';
@@ -36,7 +38,7 @@ import { OrderedPickerComponent } from '../../shared/ui/ordered-picker/ordered-p
 import { SwitchComponent } from '../../shared/ui/switch/switch.component';
 import { SHAPE_ICONS } from '../shape/shape-icons';
 
-registerIcons({ ...CHOICE_ICONS, ...SHAPE_ICONS, ...ACCOUNT_ICONS });
+registerIcons({ ...CHOICE_ICONS, ...SHAPE_ICONS, ...ACCOUNT_ICONS, ...NAV_ICONS });
 
 const PRINCIPLES: Principle[] = [
   {
@@ -65,6 +67,7 @@ const PRINCIPLES: Principle[] = [
     ItemChooserComponent,
     SwitchComponent,
     AlertComponent,
+    AvatarComponent,
     ChoiceListComponent,
     BackLinkComponent,
     BottomBarComponent,
@@ -128,6 +131,22 @@ const PRINCIPLES: Principle[] = [
         <crest-icon name="waves" label="Waves" />
         <crest-icon name="unknown-name" />
         <crest-theme-toggle />
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-3">
+      <h2 class="text-xl">Menu icons, avatar, menu rows</h2>
+      <div class="flex flex-wrap items-center gap-3">
+        @for (name of navIcons; track name) {
+          <crest-icon [name]="name" [label]="name" />
+        }
+        <crest-avatar name="Robin Shore" />
+        <crest-avatar name="Robin" />
+      </div>
+      <div class="flex w-54 flex-col gap-1">
+        <span class="menu-row"><crest-icon name="nav-home" />Resting</span>
+        <span class="menu-row menu-active"><crest-icon name="nav-reports" />Current</span>
+        <span class="menu-row menu-sub">Sub-page</span>
       </div>
     </section>
 
@@ -245,6 +264,10 @@ const PRINCIPLES: Principle[] = [
       <crest-sheet heading="Remember why" #why>
         <crest-principles-deck [principles]="principles" />
       </crest-sheet>
+      <button crest-button variant="secondary" (click)="menu.open()">A sheet with a handle</button>
+      <crest-sheet heading="More" [handle]="true" #menu>
+        <span class="menu-row">A row in the sheet</span>
+      </crest-sheet>
     </section>
 
     <section class="flex flex-col gap-3">
@@ -266,6 +289,7 @@ const PRINCIPLES: Principle[] = [
   `,
 })
 export class GalleryComponent {
+  protected readonly navIcons = Object.keys(NAV_ICONS);
   protected readonly washing = signal(false);
   protected readonly washDone = signal(false);
   protected replayWash(): void {

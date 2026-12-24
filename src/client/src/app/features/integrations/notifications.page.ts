@@ -2,36 +2,31 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import type { Integration, IntegrationKind } from '../../core/api/models';
-import { AuthStore } from '../../core/auth/auth.store';
 import { PAGE } from '../../shared/page';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
 import { SwitchComponent } from '../../shared/ui/switch/switch.component';
-import { OptionCardComponent } from '../../shared/ui/option-card/option-card.component';
-import { registerIcons } from '../../shared/ui/icon/icon-registry';
-import { ACCOUNT_ICONS } from '../account/account-icons';
 import { BrowserPushCard } from './browser-push.card';
 import { IntegrationsApi } from './integrations-api';
 
-/** Settings › Integrations: where "How's the water?" can be sent when the app is closed. */
+/** Integrations › Notifications: where "How's the water?" can be sent when the app is closed. */
 @Component({
-  selector: 'crest-integrations-page',
+  selector: 'crest-notifications-page',
   imports: [
     AlertComponent,
     BackLinkComponent,
     BrowserPushCard,
     ButtonComponent,
-    OptionCardComponent,
     PageTitleComponent,
     RouterLink,
     SwitchComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: PAGE },
-  template: `<crest-back-link to="/settings" label="Settings" />
-    <crest-page-title>Integrations</crest-page-title>
+  template: `<crest-back-link to="/integrations" label="Integrations" />
+    <crest-page-title>Notifications</crest-page-title>
     <p class="text-muted">
       Services that can nudge you when a wave has been open a while. The message is always the same,
       short and private: it never says what the wave was about.
@@ -39,21 +34,9 @@ import { IntegrationsApi } from './integrations-api';
     <a class="w-fit underline underline-offset-4" routerLink="help"
       >Setup and troubleshooting: what to configure, and what to check when nothing arrives</a
     >
-    @if (isAdmin()) {
-      <div class="tide-list">
-        <a
-          crest-option-card
-          routerLink="authentication"
-          heading="Authentication"
-          detail="How people sign in: passwords, and providers like Authelia, Authentik or Keycloak."
-          icon="shield-check"
-        ></a>
-      </div>
-    }
     @if (failed()) {
       <crest-alert message="Couldn't load your services. Try again in a moment." />
     }
-    <h2 class="text-lg font-semibold">Notifications</h2>
     <crest-browser-push-card />
     @if (loaded() && !items().length) {
       <p class="rounded-2xl border border-dashed border-line-strong bg-raised p-4 text-muted">
@@ -103,9 +86,8 @@ import { IntegrationsApi } from './integrations-api';
       }
     </div>`,
 })
-export class IntegrationsPage {
+export class NotificationsPage {
   private readonly api = inject(IntegrationsApi);
-  protected readonly isAdmin = inject(AuthStore).isAdmin;
   protected readonly items = signal<Integration[]>([]);
   protected readonly kinds = signal<IntegrationKind[]>([]);
   protected readonly loaded = signal(false);
@@ -114,7 +96,6 @@ export class IntegrationsPage {
   protected readonly results = signal<Record<string, { ok: boolean; error?: string | null }>>({});
 
   constructor() {
-    registerIcons(ACCOUNT_ICONS);
     void this.load();
   }
 

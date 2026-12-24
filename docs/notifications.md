@@ -60,7 +60,7 @@ others.
 ### Browser notifications
 
 This is the built-in option and needs no outside service. You turn it on per browser in
-**Settings › Integrations › This browser**. After that, check-backs arrive as ordinary system
+**Integrations › Notifications › This browser**. After that, check-backs arrive as ordinary system
 notifications, even when crest is closed.
 
 Under the hood this is Web Push, the standard every modern browser supports:
@@ -100,7 +100,7 @@ For email, chat apps and everything else, crest talks to
 message to almost any service: email, Telegram, Signal, Discord, ntfy, Pushover and many more.
 crest hands the message to Apprise, which knows how to reach each one.
 
-Add it in **Settings › Integrations › Add Apprise**. Give the address where your Apprise server
+Add it in **Integrations › Notifications › Add Apprise**. Give the address where your Apprise server
 runs, plus either a saved Apprise config key or a list of Apprise service URLs. Email is set up
 there too, as an Apprise URL with your provider's mail server details.
 
@@ -121,7 +121,7 @@ localhost as secure.
 - To run it the way production does, use `./.dev/prod-build.sh` (or `prod-build.ps1` on Windows), then open
   `http://localhost:8000`. This build's service worker also keeps an offline copy of the app.
 
-Then go to **Settings › Integrations › This browser**, turn notifications on, allow them, and press
+Then go to **Integrations › Notifications › This browser**, turn notifications on, allow them, and press
 **Send a test**. To see a real check-back arrive, start a wave and close the crest tab, leaving the
 browser running.
 
@@ -160,7 +160,7 @@ Two more things matter for a deployment:
 
 ## When something doesn't work
 
-The app has a live checklist in **Settings › Integrations › Setup and troubleshooting**. It checks
+The app has a live checklist in **Integrations › Notifications › Setup and troubleshooting**. It checks
 the server, the secure address, the service worker, the browser's permission and the subscription,
 and says what to fix for each one.
 

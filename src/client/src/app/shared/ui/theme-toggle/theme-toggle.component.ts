@@ -13,19 +13,19 @@ import { IconComponent } from '../icon/icon.component';
     [attr.aria-pressed]="theme.isDark()"
     (click)="theme.toggle()"
   >
-    <crest-icon [name]="theme.isDark() ? 'sun' : 'moon'" />
+    <crest-icon name="nav-theme" />
     @if (labelled()) {
       <span class="rail-label overflow-hidden whitespace-nowrap">Dark theme</span>
     }
   </button>`,
 })
 export class ThemeToggleComponent {
-  /** Icon plus visible text, for rows. Used in the desktop rail, which fades the text in (`rail-label`). */
+  /** Icon plus visible text, as a menu row. Used in the side menu, which fades the text in (`rail-label`). */
   readonly labelled = input(false);
   protected readonly classes = computed(() =>
     this.labelled()
-      ? 'tap flex w-full items-center gap-3 rounded-xl px-3 font-medium text-muted'
-      : 'tap flex items-center justify-center rounded-full text-muted',
+      ? 'menu-row w-full'
+      : 'tap flex items-center justify-center rounded-full text-ink',
   );
   protected readonly theme = inject(ThemeService);
 }

@@ -48,6 +48,32 @@ export const routes: Routes = [
           import('./features/reports/reports.routes').then((m) => m.REPORTS_ROUTES),
       },
       {
+        path: 'integrations',
+        loadChildren: () =>
+          import('./features/integrations/integrations.routes').then((m) => m.INTEGRATIONS_ROUTES),
+      },
+      // Integrations moved out of Settings; an absolute redirect drops what is left over, so each is spelled out.
+      {
+        path: 'settings/integrations',
+        pathMatch: 'full',
+        redirectTo: '/integrations/notifications',
+      },
+      { path: 'settings/integrations/help', redirectTo: '/integrations/notifications/help' },
+      {
+        path: 'settings/integrations/new/:kind',
+        redirectTo: '/integrations/notifications/new/:kind',
+      },
+      {
+        path: 'settings/integrations/authentication',
+        pathMatch: 'full',
+        redirectTo: '/integrations/authentication',
+      },
+      {
+        path: 'settings/integrations/authentication/:id',
+        redirectTo: '/integrations/authentication/:id',
+      },
+      { path: 'settings/integrations/:id', redirectTo: '/integrations/notifications/:id' },
+      {
         path: 'settings',
         loadChildren: () =>
           import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),

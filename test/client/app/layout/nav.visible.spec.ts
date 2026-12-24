@@ -1,22 +1,50 @@
-import { NAV_ITEMS, SETTINGS_ITEMS, visibleNav } from '../../../../src/client/src/app/layout/nav';
+import {
+  NAV_GROUPS,
+  SETTINGS_ITEMS,
+  visibleGroups,
+} from '../../../../src/client/src/app/layout/nav';
 
-const labels = (items: readonly { label: string }[]): string[] => items.map((i) => i.label);
+const all = (admin: boolean): string[] =>
+  visibleGroups(NAV_GROUPS, admin)
+    .flat()
+    .flatMap((i) => [i, ...(i.children ?? [])])
+    .map((i) => i.label);
 
-describe('visibleNav', () => {
-  const settingsOf = (admin: boolean) =>
-    visibleNav(NAV_ITEMS, admin).find((i) => i.label === 'Settings')!.children!;
-
+describe('visibleGroups', () => {
   it('shows a member only their own pages and the notification services', () => {
-    expect(labels(settingsOf(false))).toEqual(['Account', 'Integrations']);
+    expect(all(false)).toEqual([
+      'Home',
+      'Reports',
+      'Integrations',
+      'Notifications',
+      'Settings',
+      'Account',
+    ]);
   });
 
-  it('shows an admin everything, including Users', () => {
-    expect(labels(settingsOf(true))).toEqual(labels(SETTINGS_ITEMS));
-    expect(labels(settingsOf(true))).toContain('Users');
+  it('shows an admin everything', () => {
+    expect(all(true)).toEqual([
+      'Home',
+      'Reports',
+      'Integrations',
+      'Notifications',
+      'OIDC',
+      'Settings',
+      'Account',
+      'General',
+      'Users',
+      'Shape',
+    ]);
   });
 
-  it('never changes the source list', () => {
-    visibleNav(NAV_ITEMS, false);
-    expect(labels(SETTINGS_ITEMS)).toContain('Shape');
+  it('drops a group left empty', () => {
+    const groups = [[{ path: '/a', label: 'A', icon: 'x', exact: false, adminOnly: true }]];
+    expect(visibleGroups(groups, false)).toEqual([]);
+  });
+
+  it('never changes the source lists', () => {
+    visibleGroups(NAV_GROUPS, false);
+    expect(SETTINGS_ITEMS.map((i) => i.label)).toContain('Shape');
+    expect(NAV_GROUPS[1]![0]!.children!.map((i) => i.label)).toContain('OIDC');
   });
 });

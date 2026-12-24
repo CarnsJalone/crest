@@ -1,7 +1,7 @@
 import type { Routes } from '@angular/router';
 import { adminGuard } from '../../core/auth/auth.guard';
 
-/** `/settings`: the hub, and the pages under it. Shape lives here; Integrations joins it next. */
+/** `/settings`: the hub, and the pages under it. Shape lives here. */
 export const SETTINGS_ROUTES: Routes = [
   {
     path: '',
@@ -24,11 +24,6 @@ export const SETTINGS_ROUTES: Routes = [
     title: 'General',
     canActivate: [adminGuard],
     loadComponent: () => import('./general.page').then((m) => m.GeneralPage),
-  },
-  {
-    path: 'integrations',
-    loadChildren: () =>
-      import('../integrations/integrations.routes').then((m) => m.INTEGRATIONS_ROUTES),
   },
   {
     path: 'shape',

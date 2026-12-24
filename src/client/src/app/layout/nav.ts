@@ -1,10 +1,10 @@
-/** One list of destinations, used by the desktop sidebar, the phone bottom nav and the Settings hub (DRY). */
+/** One list of destinations, behind the side menu, the phone's bar and sheet, and the hubs (DRY). */
 export interface NavItem {
   readonly path: string;
   readonly label: string;
   readonly icon: string;
   readonly exact: boolean;
-  /** Sub-pages. The sidebar lists them under the item; the phone nav and the hub use the item itself. */
+  /** Sub-pages. The menus list them under the item; a hub page shows them as cards. */
   readonly children?: readonly NavItem[];
   /** Only admins see it (the shared library, accounts and sign-in settings). */
   readonly adminOnly?: boolean;
@@ -17,28 +17,68 @@ export function visibleNav(items: readonly NavItem[], isAdmin: boolean): readonl
     .map((i) => (i.children ? { ...i, children: visibleNav(i.children, isAdmin) } : i));
 }
 
-export const SETTINGS_ITEMS: readonly NavItem[] = [
-  { path: '/settings/account', label: 'Account', icon: 'user-round', exact: false },
+/** `visibleNav` per group, dropping a group left empty. */
+export function visibleGroups(
+  groups: readonly (readonly NavItem[])[],
+  isAdmin: boolean,
+): readonly (readonly NavItem[])[] {
+  return groups.map((g) => visibleNav(g, isAdmin)).filter((g) => g.length > 0);
+}
+
+export const INTEGRATION_ITEMS: readonly NavItem[] = [
   {
-    path: '/settings/general',
-    label: 'General',
-    icon: 'sliders-horizontal',
+    path: '/integrations/notifications',
+    label: 'Notifications',
+    icon: 'nav-notifications',
+    exact: false,
+  },
+  {
+    path: '/integrations/authentication',
+    label: 'OIDC',
+    icon: 'nav-oidc',
     exact: false,
     adminOnly: true,
   },
-  { path: '/settings/integrations', label: 'Integrations', icon: 'plug', exact: false },
-  { path: '/settings/users', label: 'Users', icon: 'users', exact: false, adminOnly: true },
-  { path: '/settings/shape', label: 'Shape', icon: 'shell', exact: false, adminOnly: true },
 ];
 
-export const NAV_ITEMS: readonly NavItem[] = [
-  { path: '/', label: 'Home', icon: 'house', exact: true },
-  { path: '/reports', label: 'Reports', icon: 'chart-column', exact: false },
+export const SETTINGS_ITEMS: readonly NavItem[] = [
+  { path: '/settings/account', label: 'Account', icon: 'nav-account', exact: false },
   {
-    path: '/settings',
-    label: 'Settings',
-    icon: 'settings',
+    path: '/settings/general',
+    label: 'General',
+    icon: 'nav-general',
     exact: false,
-    children: SETTINGS_ITEMS,
+    adminOnly: true,
   },
+  { path: '/settings/users', label: 'Users', icon: 'nav-users', exact: false, adminOnly: true },
+  { path: '/settings/shape', label: 'Shape', icon: 'nav-shape', exact: false, adminOnly: true },
+];
+
+/**
+ * Each group is set apart by a line. The first is also the phone's bottom bar (two items at most, no
+ * children); the rest go in its More sheet. Add a module here and every menu shows it.
+ */
+export const NAV_GROUPS: readonly (readonly NavItem[])[] = [
+  [
+    { path: '/', label: 'Home', icon: 'nav-home', exact: true },
+    { path: '/reports', label: 'Reports', icon: 'nav-reports', exact: false },
+  ],
+  [
+    {
+      path: '/integrations',
+      label: 'Integrations',
+      icon: 'nav-integrations',
+      exact: false,
+      children: INTEGRATION_ITEMS,
+    },
+  ],
+  [
+    {
+      path: '/settings',
+      label: 'Settings',
+      icon: 'nav-settings',
+      exact: false,
+      children: SETTINGS_ITEMS,
+    },
+  ],
 ];

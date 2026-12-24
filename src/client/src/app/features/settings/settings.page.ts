@@ -4,24 +4,22 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { SETTINGS_ITEMS, visibleNav } from '../../layout/nav';
 import { PAGE } from '../../shared/page';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
-import { ACCOUNT_ICONS } from '../account/account-icons';
-import { GENERAL_ICONS } from './general-icons';
-import { SHAPE_ICONS } from '../shape/shape-icons';
-import { INTEGRATION_ICONS } from '../integrations/integration-icons';
+import { NAV_ICONS } from '../../shared/ui/icon/nav-icons';
 import { OptionCardComponent } from '../../shared/ui/option-card/option-card.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
 
-/** `/settings`: the hub. On a phone this is the menu; on desktop the sidebar lists the same pages. */
+registerIcons(NAV_ICONS);
+
 /** One line per page; kept here, in the lazy chunk, so the first load stays small. */
 const DESCRIPTIONS: Record<string, string> = {
   '/settings/account': 'Your name, password, connected sign-ins and the devices signed in.',
   '/settings/users': 'Who can sign in, and who is an admin.',
   '/settings/general': 'Your default break timer and when crest checks back in.',
-  '/settings/integrations': 'Services that can nudge you when a wave has been open a while.',
   '/settings/shape':
     'Swells, breaks and principles: what makes a wave rise, and what it breaks on.',
 };
 
+/** `/settings`: the hub. The menus list the same pages. */
 @Component({
   selector: 'crest-settings-page',
   imports: [OptionCardComponent, PageTitleComponent, RouterLink],
@@ -44,8 +42,4 @@ export class SettingsPage {
   private readonly auth = inject(AuthStore);
   protected readonly items = computed(() => visibleNav(SETTINGS_ITEMS, this.auth.isAdmin()));
   protected readonly descriptions = DESCRIPTIONS;
-
-  constructor() {
-    registerIcons({ ...GENERAL_ICONS, ...SHAPE_ICONS, ...INTEGRATION_ICONS, ...ACCOUNT_ICONS }); // the pages listed here bring their own icons
-  }
 }

@@ -31,8 +31,13 @@ describe('settings routes', () => {
 
   it('sends a member home from the admin-only pages, but lets them into Account', async () => {
     const router = await setup('member');
-    for (const path of ['users', 'general', 'shape', 'integrations/authentication']) {
-      await router.navigateByUrl('/settings/' + path);
+    for (const path of [
+      '/settings/users',
+      '/settings/general',
+      '/settings/shape',
+      '/integrations/authentication',
+    ]) {
+      await router.navigateByUrl(path);
       expect(router.url, path).toBe('/');
     }
     await router.navigateByUrl('/settings/account');
@@ -43,8 +48,8 @@ describe('settings routes', () => {
     const router = await setup('admin');
     await router.navigateByUrl('/settings/users');
     expect(router.url).toBe('/settings/users');
-    await router.navigateByUrl('/settings/integrations/authentication');
-    expect(router.url).toBe('/settings/integrations/authentication');
+    await router.navigateByUrl('/integrations/authentication');
+    expect(router.url).toBe('/integrations/authentication');
   });
 
   it('sends a signed-in person away from /login', async () => {
@@ -76,6 +81,13 @@ describe('settings routes', () => {
     ['/shape/map', '/settings/shape/map'],
     ['/shape/swell/bored', '/settings/shape/swell/bored'],
     ['/shape/swell/new', '/settings/shape/swell/new'],
+    ['/settings/integrations', '/integrations/notifications'],
+    ['/settings/integrations/help', '/integrations/notifications/help'],
+    ['/settings/integrations/new/apprise', '/integrations/notifications/new/apprise'],
+    ['/settings/integrations/abc', '/integrations/notifications/abc'],
+    ['/settings/integrations/authentication', '/integrations/authentication'],
+    ['/settings/integrations/authentication/new', '/integrations/authentication/new'],
+    ['/settings/integrations/authentication/sso', '/integrations/authentication/sso'],
   ])('redirects the old %s to %s', async (from, to) => {
     const router = await setup();
     await router.navigateByUrl(from);

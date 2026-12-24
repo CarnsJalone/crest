@@ -112,7 +112,7 @@ describe('ProviderFormPage', () => {
     req.flush(existing(), { status: 201, statusText: 'Created' });
     await settle();
     await settle();
-    expect(router.url).toBe('/settings/integrations/authentication');
+    expect(router.url).toBe('/integrations/authentication');
   });
 
   it('will not submit without an issuer and a client id', async () => {
@@ -176,7 +176,7 @@ describe('ProviderFormPage', () => {
       .flush(null, { status: 204, statusText: 'No Content' });
     await settle();
     await settle();
-    expect(TestBed.inject(Router).url).toBe('/settings/integrations/authentication');
+    expect(TestBed.inject(Router).url).toBe('/integrations/authentication');
   });
 
   it('says so when the provider cannot be found', async () => {

@@ -41,6 +41,9 @@ export const PINNED = {
   'desktop-1366': desktop(1366, 768),
   'desktop-1920': desktop(1920, 1080),
   'ipad-landscape': mobile(1024, 768),
+  'desktop-1440': desktop(1440, 1000),
+  'desktop-short': desktop(1440, 400),
+  'phone-393': mobile(393, 852),
   'iPad Mini': profile('iPad Mini'),
   'Pixel 7': profile('Pixel 7'),
 } as const;

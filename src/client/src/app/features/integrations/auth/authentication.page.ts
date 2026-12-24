@@ -14,7 +14,7 @@ import { PageTitleComponent } from '../../../shared/ui/page-title/page-title.com
 import { SwitchComponent } from '../../../shared/ui/switch/switch.component';
 import { ACCOUNT_ICONS } from '../../account/account-icons';
 
-/** Settings › Integrations › Authentication: how people sign in (password, and sign-in providers). */
+/** Integrations › OIDC: how people sign in (password, and sign-in providers). */
 @Component({
   selector: 'crest-authentication-page',
   imports: [
@@ -28,7 +28,7 @@ import { ACCOUNT_ICONS } from '../../account/account-icons';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: PAGE },
-  template: `<crest-back-link to="/settings/integrations" label="Integrations" />
+  template: `<crest-back-link to="/integrations" label="Integrations" />
     <crest-page-title>Authentication</crest-page-title>
     <p class="text-muted">
       People can sign in with a username and password, with a provider such as Authelia, Authentik

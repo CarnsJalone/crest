@@ -4,6 +4,12 @@ import { SheetComponent } from '../../../../../../src/client/src/app/shared/ui/s
 
 @Component({
   imports: [SheetComponent],
+  template: `<crest-sheet heading="More" [handle]="true"><a href="#y">Row</a></crest-sheet>`,
+})
+class HandleHost {}
+
+@Component({
+  imports: [SheetComponent],
   template: `<crest-sheet #s heading="Test">
     <input type="radio" name="r" value="a" />
     <a href="#x">Link</a>
@@ -46,6 +52,32 @@ describe('SheetComponent', () => {
     dialog.querySelector('h2')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(dialog.hasAttribute('open')).toBe(true);
     dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(dialog.hasAttribute('open')).toBe(false);
+  });
+
+  it('keeps its heading and a Close button by default', () => {
+    const f = TestBed.createComponent(Host);
+    f.detectChanges();
+    const dialog = (f.nativeElement as HTMLElement).querySelector('dialog')!;
+    const heading = dialog.querySelector('h2')!;
+    expect(heading.textContent).toContain('Test');
+    expect(dialog.getAttribute('aria-labelledby')).toBe(heading.id);
+    expect(dialog.hasAttribute('aria-label')).toBe(false);
+    expect(dialog.querySelector('crest-icon [aria-label="Close"]')).not.toBeNull();
+  });
+
+  it('with a handle, is named and still has a Close button, after the content', () => {
+    const f = TestBed.createComponent(HandleHost);
+    f.detectChanges();
+    const dialog = (f.nativeElement as HTMLElement).querySelector('dialog')!;
+    dialog.setAttribute('open', '');
+    expect(dialog.getAttribute('aria-label')).toBe('More');
+    expect(dialog.hasAttribute('aria-labelledby')).toBe(false);
+    expect(dialog.querySelector('h2')).toBeNull();
+    const focusable = Array.from(dialog.querySelectorAll('a, button'));
+    expect(focusable.map((e) => e.textContent!.trim())).toEqual(['Row', 'Close']);
+    expect(focusable[1]!.classList).toContain('sr-only');
+    (focusable[1] as HTMLButtonElement).click();
     expect(dialog.hasAttribute('open')).toBe(false);
   });
 });
