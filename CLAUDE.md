@@ -71,6 +71,8 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   OnPush, zoneless; feature stores and presentational `shared/ui` components; Chart.js only in the lazy
   reports chunk. The prod build is served by FastAPI from `src/api/crest/spa/`, so there is one image. Style only with
   the semantic token utilities (`bg-surface`, `text-ink`, ...); `test/api/test_design.py` enforces contrast.
+  Menus: `NAV_GROUPS` (`layout/nav.ts`) is the one list behind the side menu, the phone bar (first group), its
+  More sheet and the hubs. Menu icons are our own, prefixed `nav-` so none clashes with a pickable icon.
   Every UI component appears in the dev gallery. The initial CSS+JS stays under 110 KB gz (`src/api/tools/check_budget.py`; keep it lean, so new features load as lazy chunks, e.g. the check-back prompt mounts itself after first paint). Route-level stores read route params from the guard, not at construction.
 - **All tests live in `test/`**, outside the packages: `api/` (pytest, run from `src/api/`; imports are
   `from api.…`), `client/` (vitest specs and their helpers, mirroring `src/client/src/`), `e2e/` and
@@ -127,14 +129,23 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   version by hand: `python .dev/version_bump.py --major|--minor|--patch` rewrites every copy, and `--push` also
   commits, tags and pushes from `main` (a new versioned file goes in its `TARGETS`). A release is made by that, or
   by merging a bumped version: `release.yml` releases any version on `main` that has no tag, then tags it. MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
-- Designs live in `.design/` (FigCraft, `crest.figcraft`; committed, dockerignored; see `.design/README.md`). Its
+- Designs live in `.design/` (FigCraft, `crest.figcraft`; committed, dockerignored; see `.design/README.md`).
+  It is the one global design file: pages Cover, Foundations, Components (a section per `shared/ui` component),
+  Mobile (393×852), Desktop (1440×1024), Logo and Scratch. Edit it through the `figcraft` MCP server and save
+  with `save_file`. The open window only lets agents into the folders it was launched with, so start it from the
+  repo root: `flatpak run ai.storyteller.figcraft --automation-read-root "$PWD" --automation-write-root "$PWD"
+  "$PWD/.design/crest.figcraft"`, with Preferences › AI agents on (that dialog has no folder setting). Menu
+  parts and icons are in the `layout/sidebar` section on Components.
+  **Every design is a pair: light on the left, its dark twin beside it** (never dark in a separate row), named
+  `… / Light` and `… / Dark` for screens. Colour with `Theme` variables so the twin is just the frame's mode;
+  logo art is the exception (on dark: foam lettering, white one-colour wave, per `logo/GUIDELINES.md`). Its
   `Theme` variables mirror `src/client/src/styles/tokens.css`, which stays the source of truth: change both together.
   The logo is a cresting-wave illustration (the user's artwork, vectorised) used as the c of the "crest" wordmark: the c
   sits at Lora's x-height on the baseline, "rest" is Lora Bold outlined. Masters, web icons and the guide live in
   `.design/logo/` (`GUIDELINES.md`), built by `.design/logo/source/wave_kit.py`.
 - Cross-platform (Windows, macOS, Linux) is required. Don't rely on OS-provided data: Windows has no
   tz database, so `tzdata` is a runtime dependency for `zoneinfo`. Use `pathlib`, never hardcode `/`.
-- `.dev/prod-build.ps1` (Windows) and `.dev/prod-build.sh` (bash; keep the two in step) build the client and run the API in prod mode (the real worker, with the app-shell cache). `ng serve` also serves a push-only worker (`ngsw-config.dev.json`, no caching, so live reload stays fresh), so push can be tried in dev. User-facing setup steps live in the app (Settings › Integrations › Setup and troubleshooting), not only in the README.
+- `.dev/prod-build.ps1` (Windows) and `.dev/prod-build.sh` (bash; keep the two in step) build the client and run the API in prod mode (the real worker, with the app-shell cache). `ng serve` also serves a push-only worker (`ngsw-config.dev.json`, no caching, so live reload stays fresh), so push can be tried in dev. User-facing setup steps live in the app (Integrations › Notifications › Setup and troubleshooting), not only in the README.
 - Windows quirk: run `npm test` from PowerShell (or a Git Bash cwd with a `C:` drive-letter path); Git Bash's lowercase `/c/...` path makes vitest fail every file with "failed to find the runner".
 - Tooling: uv (pinned Python 3.12) from `src/api/`; Node 22+ and npm from `src/client/`. A copied `.venv` or
   `node_modules` won't run on another machine; recreate with `uv sync` / `npm ci`. The Dockerfile is at

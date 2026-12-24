@@ -13,7 +13,7 @@ import { TextFieldComponent } from '../../shared/ui/text-field/text-field.compon
 import { fieldsOf, isSaved, toConfig, toValues, type Field, type Values } from './form-fields';
 import { IntegrationsApi } from './integrations-api';
 
-const BACK = '/settings/integrations';
+const BACK = '/integrations/notifications';
 const INPUT = 'min-h-12 rounded-xl border border-line-strong bg-surface px-4 py-3 text-ink';
 
 /** Add a service (`new/:kind`) or change one (`:id`). The fields come from the kind's own schema. */
@@ -29,7 +29,7 @@ const INPUT = 'min-h-12 rounded-xl border border-line-strong bg-surface px-4 py-
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: PAGE },
-  template: `<crest-back-link [to]="back" label="Integrations" />
+  template: `<crest-back-link [to]="back" label="Notifications" />
     <crest-page-title>{{
       existing() ? existing()!.name : 'Add ' + (chosen()?.label ?? '')
     }}</crest-page-title>

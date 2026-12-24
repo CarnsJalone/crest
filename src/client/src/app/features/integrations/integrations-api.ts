@@ -5,7 +5,7 @@ import type { Integration, IntegrationKind, IntegrationTest } from '../../core/a
 
 const V1 = '/api/v1/integrations';
 
-/** Settings › Integrations calls. Kept out of `ApiClient` so they ship with this page only. */
+/** Integrations calls. Kept out of `ApiClient` so they ship with this page only. */
 @Injectable({ providedIn: 'root' })
 export class IntegrationsApi {
   private readonly http = inject(HttpClient);

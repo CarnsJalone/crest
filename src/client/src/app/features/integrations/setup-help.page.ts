@@ -89,13 +89,13 @@ const APPRISE_RUN = `docker run -d --name apprise -p 8001:8000 caronc/apprise:la
 
 const APPRISE_EMAIL = `mailtos://USER:APP_PASSWORD@example.org?smtp=smtp.example.org&to=you@example.org`;
 
-/** Settings › Integrations › Setup and troubleshooting: live checks, then the steps behind them. */
+/** Integrations › Notifications › Setup and troubleshooting: live checks, then the steps behind them. */
 @Component({
   selector: 'crest-setup-help-page',
   imports: [BackLinkComponent, ButtonComponent, CodeBlockComponent, PageTitleComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: PAGE },
-  template: `<crest-back-link to="/settings/integrations" label="Integrations" />
+  template: `<crest-back-link to="/integrations/notifications" label="Notifications" />
     <crest-page-title>Setup and troubleshooting</crest-page-title>
     <p class="text-muted">
       Two ways to hear "How's the water?" when crest isn't open: notifications in this browser
@@ -227,8 +227,8 @@ const APPRISE_EMAIL = `mailtos://USER:APP_PASSWORD@example.org?smtp=smtp.example
     <section class="flex flex-col gap-3" aria-labelledby="signin-h">
       <h2 id="signin-h" class="text-xl">Sign-in providers (admins)</h2>
       <p>
-        Settings › Integrations › Authentication lets people sign in with Authelia, Authentik,
-        Keycloak, Pocket ID or any OpenID Connect provider.
+        Integrations › OIDC lets people sign in with Authelia, Authentik, Keycloak, Pocket ID or any
+        OpenID Connect provider.
       </p>
       <ol class="flex list-decimal flex-col gap-2 pl-6">
         <li>

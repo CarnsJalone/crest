@@ -1,14 +1,32 @@
-import { NAV_ITEMS, SETTINGS_ITEMS } from '../../../../src/client/src/app/layout/nav';
+import {
+  INTEGRATION_ITEMS,
+  NAV_GROUPS,
+  SETTINGS_ITEMS,
+} from '../../../../src/client/src/app/layout/nav';
+import { NAV_ICONS } from '../../../../src/client/src/app/shared/ui/icon/nav-icons';
+
+const labels = (items: readonly { label: string }[]): string[] => items.map((i) => i.label);
 
 describe('nav', () => {
-  it('keeps the phone nav to three thumb-reachable items', () => {
-    expect(NAV_ITEMS.length).toBeLessThanOrEqual(3);
+  it('groups the modules in order', () => {
+    expect(NAV_GROUPS.map(labels)).toEqual([['Home', 'Reports'], ['Integrations'], ['Settings']]);
   });
 
-  it('puts the settings pages under Settings, all inside /settings', () => {
-    const settings = NAV_ITEMS.find((i) => i.label === 'Settings');
-    expect(settings?.children).toBe(SETTINGS_ITEMS);
-    expect(SETTINGS_ITEMS.map((i) => i.label)).toContain('Shape');
-    for (const child of SETTINGS_ITEMS) expect(child.path.startsWith('/settings/')).toBe(true);
+  it('keeps the phone bar (the first group) to two items with no sub-pages', () => {
+    expect(NAV_GROUPS[0]!.length).toBeLessThanOrEqual(2);
+    for (const item of NAV_GROUPS[0]!) expect(item.children).toBeUndefined();
+  });
+
+  it('lists the sub-pages, each under its parent path', () => {
+    expect(labels(INTEGRATION_ITEMS)).toEqual(['Notifications', 'OIDC']);
+    expect(labels(SETTINGS_ITEMS)).toEqual(['Account', 'General', 'Users', 'Shape']);
+    for (const item of NAV_GROUPS.flat())
+      for (const child of item.children ?? [])
+        expect(child.path.startsWith(item.path + '/'), child.path).toBe(true);
+  });
+
+  it('has a drawn icon for every destination', () => {
+    const all = NAV_GROUPS.flat().flatMap((i) => [i, ...(i.children ?? [])]);
+    for (const item of all) expect(NAV_ICONS[item.icon], item.icon).toBeDefined();
   });
 });

@@ -27,7 +27,7 @@ import { TextFieldComponent } from '../../../shared/ui/text-field/text-field.com
 import { ACCOUNT_ICONS } from '../../account/account-icons';
 import { PRESETS, preset, slug } from './presets';
 
-const BACK = '/settings/integrations/authentication';
+const BACK = '/integrations/authentication';
 const SAVED = '********';
 const AREA = 'rounded-xl border border-line-strong bg-surface px-4 py-3 text-ink';
 

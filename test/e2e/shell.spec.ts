@@ -20,7 +20,7 @@ for (const name of ['desktop-1366', 'desktop-1920'] as const) {
         async ({ page }) => {
           await page.goto('/');
           await expect(page.getByRole('button', { name: "I'm OK right now" })).toBeVisible();
-          await expect(page.locator('crest-header')).toBeHidden(); // the rail carries brand and theme
+          await expect(page.locator('crest-header')).toBeHidden(); // the rail carries profile and theme
           await expectFits(page, 'rail collapsed');
 
           const rail = (await page.locator('crest-sidebar nav').first().boundingBox())!;
@@ -42,7 +42,7 @@ for (const name of ['desktop-1366', 'desktop-1920'] as const) {
 
           // Keyboard focus opens it too.
           await page.keyboard.press('Tab'); // skip link
-          await page.keyboard.press('Tab'); // first rail link
+          await page.keyboard.press('Tab'); // first rail link: the profile
           await expect.poll(() => width(page)).toBeGreaterThanOrEqual(200);
           await page.evaluate(() => (document.activeElement as HTMLElement).blur()); // leave the rail
           await page.mouse.move(900, 300);

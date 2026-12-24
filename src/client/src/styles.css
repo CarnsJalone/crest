@@ -103,6 +103,122 @@
       @apply opacity-0;
     }
   }
+  /* Menu rows: the side menu, the phone's More sheet and the gallery. 44 px, 4 px apart. */
+  .menu-row {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.75rem;
+    height: 2.75rem;
+    padding-inline: 0.75rem;
+    overflow: hidden;
+    border-radius: 0.75rem;
+    color: var(--ink);
+    font-size: 1rem;
+    line-height: 19px;
+    font-weight: 500;
+    white-space: nowrap;
+    user-select: none;
+  }
+  .menu-sub {
+    padding-left: 3rem;
+    font-size: 0.875rem;
+    line-height: 17px;
+  }
+  .menu-active {
+    background-color: var(--primary-soft);
+    color: var(--on-primary-soft);
+  }
+  /* The side menu. Its right line is drawn over it, so it takes no width from the rows. */
+  .rail::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    width: 1px;
+    background-color: var(--line);
+  }
+  .rail :focus-visible {
+    outline-offset: -3px;
+  }
+  .rail:focus-within {
+    box-shadow: 8px 0 24px rgb(0 0 0 / 0.19);
+  }
+  /* Modules scroll when they outgrow a short window. The line-coloured edges show only then:
+     the surface-coloured covers scroll with the content and hide them at either end. */
+  .rail-modules {
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+    background:
+      linear-gradient(var(--surface), var(--surface)) top / 100% 8px no-repeat local,
+      linear-gradient(var(--surface), var(--surface)) bottom / 100% 8px no-repeat local,
+      linear-gradient(var(--line), transparent) top / 100% 8px no-repeat scroll,
+      linear-gradient(transparent, var(--line)) bottom / 100% 8px no-repeat scroll;
+  }
+  /* Sub-pages open after the menu (300 ms on hover), so a quick click lands on the icon that was
+     aimed at, and take no clicks until they have stopped sliding. Keyboard focus waits for nothing;
+     focus from a click or tap waits like hover does, or the rows would move under the pointer. */
+  .rail-children {
+    display: grid;
+    flex-shrink: 0;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      grid-template-rows 200ms ease-out,
+      visibility 200ms,
+      pointer-events 0s;
+    transition-behavior: allow-discrete;
+  }
+  .rail-children-inner {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    gap: 0.25rem;
+    overflow: hidden;
+  }
+  .rail-children-inner > :first-child {
+    margin-top: 0.25rem;
+  }
+  .rail-group > .menu-row {
+    transition:
+      background-color 0s,
+      color 0s;
+  }
+  .rail:focus-within .rail-children {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    pointer-events: auto;
+    transition-delay: 300ms, 300ms, 500ms;
+  }
+  /* Only while the sub-pages show does the current one take the highlight from its parent. */
+  .rail:focus-within .rail-group:has(.rail-children .menu-active) > .menu-active {
+    background-color: transparent;
+    color: var(--ink);
+    transition-delay: 300ms;
+  }
+  @media (hover: hover) {
+    .rail:hover {
+      box-shadow: 8px 0 24px rgb(0 0 0 / 0.19);
+    }
+    .rail:hover .rail-children {
+      grid-template-rows: 1fr;
+      visibility: visible;
+      pointer-events: auto;
+      transition-delay: 300ms, 300ms, 500ms;
+    }
+    .rail:hover .rail-group:has(.rail-children .menu-active) > .menu-active {
+      background-color: transparent;
+      color: var(--ink);
+      transition-delay: 300ms;
+    }
+  }
+  .rail:has(:focus-visible) .rail-children {
+    transition-delay: 0s;
+  }
+  .rail:has(:focus-visible) .rail-group:has(.rail-children .menu-active) > .menu-active {
+    transition-delay: 0s;
+  }
   .shell {
     @apply mx-auto w-full max-w-[30rem];
     padding-top: max(1rem, env(safe-area-inset-top));
@@ -161,16 +277,28 @@
     position: relative;
     isolation: isolate;
   }
+  /* A pressed row fills but keeps its size (.tap shrinks): the wave above it does not move. */
+  .tide-row:active {
+    scale: none;
+  }
+  /* The water fills the row from the wave above it to the wave below it, so it is cut along both
+     (same tile and phase as the rule). The 6px above belong to the row before: no pointer there. */
   .tide-fill {
-    @apply absolute inset-x-0 top-0 bottom-1 -z-10 origin-bottom rounded-xl bg-primary-soft transition-transform duration-200 ease-out;
+    @apply pointer-events-none absolute inset-x-0 -top-1.5 bottom-0 -z-10 origin-bottom bg-primary-soft transition-transform duration-200 ease-out;
     transform: scaleY(var(--water));
+    mask:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='6' viewBox='0 0 40 6'%3E%3Cpath d='M0 3.5Q10 .5 20 3.5T40 3.5V6H0Z'/%3E%3C/svg%3E")
+        repeat-x left top / 40px 6px,
+      linear-gradient(#000, #000) center / 100% calc(100% - 11px) no-repeat,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='6' viewBox='0 0 40 6'%3E%3Cpath d='M0 3Q10 0 20 3T40 3V0H0Z'/%3E%3C/svg%3E")
+        repeat-x left bottom / 40px 6px;
   }
   /* While "I can't decide" shuffles, the lit row changes faster than water can rise. */
   .tide-instant :is(.tide-fill, .tide-heading, .tide-detail) {
     transition-duration: 0s;
   }
   .tide-crest {
-    @apply absolute inset-y-1 start-0 w-[3px] rounded-full bg-primary;
+    @apply absolute start-0 top-px bottom-[7px] w-[3px] rounded-full bg-primary;
   }
   .tide-heading,
   .tide-detail {

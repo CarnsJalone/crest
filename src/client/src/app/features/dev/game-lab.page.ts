@@ -19,6 +19,10 @@ import { ButtonComponent } from '../../shared/ui/button/button.component';
 import { CodeBlockComponent } from '../../shared/ui/code-block/code-block.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
 import { ThemeToggleComponent } from '../../shared/ui/theme-toggle/theme-toggle.component';
+import { registerIcons } from '../../shared/ui/icon/icon-registry';
+import { NAV_ICONS } from '../../shared/ui/icon/nav-icons';
+
+registerIcons(NAV_ICONS); // the theme toggle's icon
 
 const SAMPLES = 300;
 const FRAMES = {

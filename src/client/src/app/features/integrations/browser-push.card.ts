@@ -61,7 +61,9 @@ const WHY: Partial<Record<PushState, string>> = {
       <crest-alert [message]="push.error()" />
     }
     @if (push.state() !== 'on') {
-      <a class="tap w-fit underline underline-offset-4" routerLink="/settings/integrations/help"
+      <a
+        class="tap w-fit underline underline-offset-4"
+        routerLink="/integrations/notifications/help"
         >How to set this up</a
       >
     }

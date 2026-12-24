@@ -1,15 +1,20 @@
 import type { Routes } from '@angular/router';
 import { adminGuard } from '../../core/auth/auth.guard';
 
-/** `/settings/integrations`: the connected services, and one form to add or change each. */
+/** `/integrations`: a hub, the services crest can notify (one form each), and sign-in providers. */
 export const INTEGRATIONS_ROUTES: Routes = [
   {
     path: '',
     title: 'Integrations',
-    loadComponent: () => import('./integrations.page').then((m) => m.IntegrationsPage),
+    loadComponent: () => import('./integrations-hub.page').then((m) => m.IntegrationsHubPage),
   },
   {
-    path: 'help',
+    path: 'notifications',
+    title: 'Notifications',
+    loadComponent: () => import('./notifications.page').then((m) => m.NotificationsPage),
+  },
+  {
+    path: 'notifications/help',
     title: 'Setup and troubleshooting',
     loadComponent: () => import('./setup-help.page').then((m) => m.SetupHelpPage),
   },
@@ -32,12 +37,12 @@ export const INTEGRATIONS_ROUTES: Routes = [
     loadComponent: () => import('./auth/provider-form.page').then((m) => m.ProviderFormPage),
   },
   {
-    path: 'new/:kind',
+    path: 'notifications/new/:kind',
     title: 'Add a service',
     loadComponent: () => import('./integration-form.page').then((m) => m.IntegrationFormPage),
   },
   {
-    path: ':id',
+    path: 'notifications/:id',
     title: 'Edit a service',
     loadComponent: () => import('./integration-form.page').then((m) => m.IntegrationFormPage),
   },

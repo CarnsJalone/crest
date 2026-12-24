@@ -4,9 +4,13 @@ import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { HeaderComponent } from '../header/header.component';
 import { LayoutService } from '../layout.service';
 import { AuthStore } from '../../core/auth/auth.store';
-import { NAV_ITEMS, visibleNav } from '../nav';
+import { registerIcons } from '../../shared/ui/icon/icon-registry';
+import { NAV_ICONS } from '../../shared/ui/icon/nav-icons';
+import { NAV_GROUPS, visibleGroups } from '../nav';
 import { SafetyFooterComponent } from '../safety-footer/safety-footer.component';
 import { SidebarComponent } from '../sidebar/sidebar.component';
+
+registerIcons(NAV_ICONS);
 
 /** Chrome for browsing pages (home, reports): header, sidebar on desktop, bottom nav on phones. */
 @Component({
@@ -20,8 +24,8 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block min-h-dvh' },
-  template: `<crest-header />
-    <crest-sidebar [items]="nav()" />
+  template: `<crest-header [name]="name()" />
+    <crest-sidebar [groups]="nav()" [name]="name()" />
     <div class="flex min-h-[calc(100dvh-3.5rem)] flex-col lg:min-h-dvh lg:pl-18">
       <main id="main" class="gutter flex flex-1 flex-col py-8 lg:py-12"><router-outlet /></main>
       <div class="gutter">
@@ -31,10 +35,14 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
         />
       </div>
     </div>
-    <crest-bottom-nav [items]="nav()" />`,
+    <crest-bottom-nav [groups]="nav()" />`,
 })
 export class AppShellComponent {
   private readonly auth = inject(AuthStore);
-  protected readonly nav = computed(() => visibleNav(NAV_ITEMS, this.auth.isAdmin()));
+  protected readonly nav = computed(() => visibleGroups(NAV_GROUPS, this.auth.isAdmin()));
+  protected readonly name = computed(() => {
+    const me = this.auth.me();
+    return me?.display_name || me?.username || '';
+  });
   protected readonly layout = inject(LayoutService);
 }
