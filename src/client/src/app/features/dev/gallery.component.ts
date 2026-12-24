@@ -26,6 +26,21 @@ import { ThemeToggleComponent } from '../../shared/ui/theme-toggle/theme-toggle.
 import { TypedTextComponent } from '../../shared/ui/typed-text/typed-text.component';
 import { WaveWashComponent } from '../../shared/ui/wave-wash/wave-wash.component';
 
+import { AddRowComponent } from '../../shared/ui/add-row/add-row.component';
+import { CheckRowComponent } from '../../shared/ui/check-row/check-row.component';
+import { EmptyRowComponent } from '../../shared/ui/empty-row/empty-row.component';
+import { ItemRowComponent } from '../../shared/ui/item-row/item-row.component';
+import { ListRowComponent } from '../../shared/ui/list-row/list-row.component';
+import { NoticeComponent } from '../../shared/ui/notice/notice.component';
+import { OpenRowComponent } from '../../shared/ui/open-row/open-row.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header/page-header.component';
+import { PageTabsComponent } from '../../shared/ui/page-tabs/page-tabs.component';
+import { RowComponent } from '../../shared/ui/row/row.component';
+import { SaveRowComponent } from '../../shared/ui/save-row/save-row.component';
+import { SectionComponent } from '../../shared/ui/section/section.component';
+import { ServiceRowComponent } from '../../shared/ui/service-row/service-row.component';
+import { StepRowComponent } from '../../shared/ui/step-row/step-row.component';
+import { ToggleComponent } from '../../shared/ui/toggle/toggle.component';
 import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
 import { ACCOUNT_ICONS } from '../account/account-icons';
@@ -34,7 +49,6 @@ import { IconPickerComponent } from '../../shared/ui/icon-picker/icon-picker.com
 import { FixBadgeComponent } from '../../shared/ui/fix-badge/fix-badge.component';
 import { LockBadgeComponent } from '../../shared/ui/lock-badge/lock-badge.component';
 import { ItemChooserComponent } from '../../shared/ui/item-chooser/item-chooser.component';
-import { OrderedPickerComponent } from '../../shared/ui/ordered-picker/ordered-picker.component';
 import { SwitchComponent } from '../../shared/ui/switch/switch.component';
 import { SHAPE_ICONS } from '../shape/shape-icons';
 
@@ -58,12 +72,26 @@ const PRINCIPLES: Principle[] = [
   selector: 'crest-gallery',
   imports: [
     RouterLink,
+    AddRowComponent,
+    CheckRowComponent,
+    EmptyRowComponent,
+    ItemRowComponent,
+    ListRowComponent,
+    NoticeComponent,
+    OpenRowComponent,
+    PageHeaderComponent,
+    PageTabsComponent,
+    RowComponent,
+    SaveRowComponent,
+    SectionComponent,
+    ServiceRowComponent,
+    StepRowComponent,
+    ToggleComponent,
     PasswordFieldComponent,
     CodeBlockComponent,
     IconPickerComponent,
     LockBadgeComponent,
     FixBadgeComponent,
-    OrderedPickerComponent,
     ItemChooserComponent,
     SwitchComponent,
     AlertComponent,
@@ -95,6 +123,64 @@ const PRINCIPLES: Principle[] = [
     <p class="text-muted">Dev only. Toggle the theme to check both.</p>
 
     <section class="flex flex-col gap-4">
+      <h2 class="text-xl">Settings kit</h2>
+      <crest-page-tabs [items]="tabs" label="Example" />
+      <crest-page-header
+        heading="Page header"
+        sentence="One sentence about the page."
+        [back]="{ to: '/', label: 'Back' }"
+      >
+        <button actions crest-button icon="plus">Action</button>
+      </crest-page-header>
+      <crest-notice>Saved.</crest-notice>
+      <crest-notice tone="locked">These come from your config files.</crest-notice>
+      <crest-notice tone="problem">Something didn't load.</crest-notice>
+      <crest-section heading="A section" description="Heading beside one panel of rows.">
+        <crest-row label="A switch" hint="Saves at once.">
+          <crest-switch bare [checked]="on()" (asked)="on.set($event)" />
+        </crest-row>
+        <crest-row label="A field" problem="Say what is wrong." [field]="true">
+          <crest-text-field bare value="Robin Shore" />
+        </crest-row>
+        <crest-row label="A button">
+          <button crest-button variant="ghost" size="compact">Change</button>
+        </crest-row>
+        <a crest-open-row routerLink="/" label="An open row" hint="The whole row" icon="waves"></a>
+        <crest-list-row
+          avatar="Robin Shore"
+          title="Robin Shore"
+          detail="robin"
+          [badges]="[{ text: 'Admin' }]"
+          [facts]="['Password', 'Last here today']"
+          openLabel="Edit Robin Shore"
+        />
+        <crest-service-row
+          name="Example ID"
+          icon="nav-oidc"
+          detail="1 person signs in with it"
+          switchLabel="Show on the sign-in page"
+          [checked]="on()"
+          (toggled)="on.set($event)"
+        >
+          <button crest-button variant="secondary" size="compact">Check it</button>
+          <button crest-button variant="ghost" size="compact">Edit</button>
+        </crest-service-row>
+        <crest-item-row
+          title="Take a short walk"
+          icon="footprints"
+          [movable]="true"
+          [removable]="true"
+        />
+        <button crest-add-row type="button">Add a break</button>
+        <crest-empty-row text="Nothing connected yet." />
+        <crest-step-row [number]="1" heading="A step">What to do.</crest-step-row>
+        <crest-check-row [ok]="false" label="This browser is subscribed" fix="Switch it on." />
+        <crest-save-row [dirty]="true" />
+      </crest-section>
+      <crest-toggle legend="Pick or make" [choices]="toggleChoices" [(value)]="toggled" />
+    </section>
+
+    <section class="flex flex-col gap-4">
       <h2 class="text-xl">Editor pieces</h2>
       <crest-switch
         label="Ask for a 1-10 rating"
@@ -105,12 +191,6 @@ const PRINCIPLES: Principle[] = [
       <crest-lock-badge text="Built into crest" />
       <crest-fix-badge />
       <crest-icon-picker [icons]="pickable" [(value)]="icon" />
-      <crest-ordered-picker
-        label="Breaks"
-        addLabel="Add a break…"
-        [options]="options"
-        [(value)]="chosen"
-      />
       <crest-item-chooser
         [groups]="chooserGroups"
         [disabled]="['walk']"
@@ -289,6 +369,15 @@ const PRINCIPLES: Principle[] = [
   `,
 })
 export class GalleryComponent {
+  protected readonly tabs = [
+    { path: '/dev/gallery', label: 'Gallery' },
+    { path: '/dev/games', label: 'Games' },
+  ];
+  protected readonly toggleChoices = [
+    { id: 'pick', label: 'Pick one you have' },
+    { id: 'make', label: 'Make a new one' },
+  ];
+  protected readonly toggled = signal('pick');
   protected readonly navIcons = Object.keys(NAV_ICONS);
   protected readonly washing = signal(false);
   protected readonly washDone = signal(false);
@@ -300,11 +389,6 @@ export class GalleryComponent {
   protected readonly on = signal(true);
   protected readonly icon = signal('cloud');
   protected readonly pickable = Object.keys(CHOICE_ICONS).slice(0, 8);
-  protected readonly options = [
-    { id: 'walk', name: 'Short walk' },
-    { id: 'call', name: 'Call a friend' },
-    { id: 'water', name: 'Cold water' },
-  ];
   protected readonly picked = signal('');
   protected readonly chooserGroups = [
     {
@@ -313,7 +397,6 @@ export class GalleryComponent {
     },
     { label: 'Built into crest', items: [{ id: 'water', name: 'Cold water', icon: 'waves' }] },
   ];
-  protected readonly chosen = signal<readonly string[]>(['walk']);
   protected readonly lit = signal<string | null>(null);
   protected readonly intensity = signal<number | null>(null);
   protected readonly extended = signal<number | null>(null);

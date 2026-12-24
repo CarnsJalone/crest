@@ -1,12 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AuthStore } from '../../core/auth/auth.store';
-import { SETTINGS_ITEMS, visibleNav } from '../../layout/nav';
-import { PAGE } from '../../shared/page';
+import { useWideFooter } from '../../layout/footer-wide';
+import { SETTINGS_ITEMS } from '../../layout/nav';
+import { useTabs } from '../../layout/page-tabs';
+import { PAGE_SETTINGS } from '../../shared/page';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
 import { NAV_ICONS } from '../../shared/ui/icon/nav-icons';
-import { OptionCardComponent } from '../../shared/ui/option-card/option-card.component';
-import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
+import { OpenRowComponent } from '../../shared/ui/open-row/open-row.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header/page-header.component';
+import { SectionComponent } from '../../shared/ui/section/section.component';
 
 registerIcons(NAV_ICONS);
 
@@ -22,24 +24,32 @@ const DESCRIPTIONS: Record<string, string> = {
 /** `/settings`: the hub. The menus list the same pages. */
 @Component({
   selector: 'crest-settings-page',
-  imports: [OptionCardComponent, PageTitleComponent, RouterLink],
+  imports: [OpenRowComponent, PageHeaderComponent, RouterLink, SectionComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: PAGE },
-  template: `<crest-page-title>Settings</crest-page-title>
-    <nav aria-label="Settings" class="tide-list">
-      @for (item of items(); track item.path) {
-        <a
-          crest-option-card
-          [routerLink]="item.path"
-          [heading]="item.label"
-          [detail]="descriptions[item.path] ?? ''"
-          [icon]="item.icon"
-        ></a>
-      }
+  host: { class: PAGE_SETTINGS },
+  template: `<crest-page-header
+      heading="Settings"
+      sentence="Your account, and how crest runs for everyone here."
+    />
+    <nav aria-label="Settings">
+      <crest-section heading="Pages" layout="full" [hideHeading]="true">
+        @for (item of items(); track item.path) {
+          <a
+            crest-open-row
+            [routerLink]="item.path"
+            [label]="item.label"
+            [hint]="descriptions[item.path] ?? ''"
+            [icon]="item.icon"
+          ></a>
+        }
+      </crest-section>
     </nav>`,
 })
 export class SettingsPage {
-  private readonly auth = inject(AuthStore);
-  protected readonly items = computed(() => visibleNav(SETTINGS_ITEMS, this.auth.isAdmin()));
+  protected readonly items = useTabs(SETTINGS_ITEMS);
   protected readonly descriptions = DESCRIPTIONS;
+
+  constructor() {
+    useWideFooter();
+  }
 }

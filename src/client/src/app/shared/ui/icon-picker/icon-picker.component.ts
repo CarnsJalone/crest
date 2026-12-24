@@ -7,9 +7,9 @@ import { IconComponent } from '../icon/icon.component';
   imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  template: `<fieldset class="flex flex-col gap-2">
-    <legend class="mb-2 font-semibold">{{ label() }}</legend>
-    <div class="flex flex-wrap gap-2">
+  template: `<fieldset class="flex flex-col gap-2 p-4 sm:px-6">
+    <legend class="sr-only">{{ label() }}</legend>
+    <div class="flex flex-wrap gap-3">
       <button
         type="button"
         class="tap rounded-xl border px-3 text-sm font-semibold"
@@ -39,6 +39,6 @@ export class IconPickerComponent {
   readonly icons = input.required<readonly string[]>();
   readonly value = model('');
 
-  protected readonly on = 'border-primary bg-primary text-on-primary';
-  protected readonly off = 'border-line-strong bg-surface text-ink';
+  protected readonly on = 'border-primary bg-primary-soft text-on-primary-soft';
+  protected readonly off = 'border-line bg-surface text-ink';
 }

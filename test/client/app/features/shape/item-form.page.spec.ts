@@ -79,9 +79,9 @@ const text = (el: HTMLElement) => el.textContent ?? '';
 describe('Shape item form: links from either end', () => {
   it('on a locked swell shows its links, says which you added, and offers to add a break', async () => {
     const { el } = await setup('swell', 'bored');
-    expect(text(el)).toContain('Breaks on this swell');
+    expect(text(el)).toContain('Its breaks');
     expect(text(el)).toContain('Name of porch');
-    expect(text(el)).toContain('added by you');
+    expect(text(el)).toContain('Added by you');
     const add = Array.from(el.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Add a break to this swell'),
     );
@@ -95,7 +95,7 @@ describe('Shape item form: links from either end', () => {
 
   it('offers no add button when saving is off', async () => {
     const { el } = await setup('swell', 'bored', overview({ writable: false }));
-    expect(text(el)).toContain('Breaks on this swell');
+    expect(text(el)).toContain('Its breaks');
     expect(text(el)).not.toContain('Add a break to this swell');
   });
 
@@ -164,7 +164,7 @@ describe('Shape item form: links from either end', () => {
 
   it('on a swell you made, "Add a break" opens the sheet and a pick is added to the unsaved list', async () => {
     const { f, http, el } = await setup('swell', 'mine');
-    expect(el.querySelector('select')).toBeNull(); // the add row is a button now
+    expect(el.querySelector('select')).toBeNull(); // the add row is a button, not a list
     const open = Array.from(el.querySelectorAll('button')).find(
       (b) => b.textContent?.trim() === 'Add a break',
     );
@@ -199,7 +199,7 @@ describe('Shape item form: links from either end', () => {
     const { el } = await setup('swell', 'mine', overview({ swells }));
     expect(text(el)).toContain('Also here');
     expect(text(el)).toContain('Name of porch');
-    expect(text(el)).not.toContain('added by you');
+    expect(text(el)).not.toContain('Added by you');
   });
 
   it('a new break opened from a swell starts out joined to it, and the picker saves `swells`', async () => {
@@ -226,7 +226,7 @@ describe('Shape item form: links from either end', () => {
 
   it('a new principle opened from a break starts out joined to it', async () => {
     const { el } = await setup('principle', undefined, overview(), { break: 'walk' });
-    expect(text(el)).toContain('Breaks it shows with');
+    expect(text(el)).toContain('Where it shows');
     expect(text(el)).toContain('Name of walk');
   });
 
@@ -246,5 +246,31 @@ describe('Shape item form: links from either end', () => {
     const { el } = await setup('swell', 'mine', overview({ swells, issues }));
     expect(text(el)).toContain('Needs a fix');
     expect(text(el)).toContain('needs at least one break');
+  });
+
+  it('following a link to another item fills the form again', async () => {
+    const { f, el } = await setup('swell', 'mine');
+    const name = () => el.querySelector<HTMLInputElement>('input')!.value;
+    expect(name()).toBe('Name of mine');
+    f.componentRef.setInput('id', 'bored');
+    await settle();
+    f.detectChanges();
+    expect(name()).toBe('Name of bored');
+  });
+
+  it('Save waits for a change, and Undo puts the item back', async () => {
+    const { f, el } = await setup('swell', 'mine');
+    const button = (label: string) =>
+      Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === label);
+    expect(button('Save')!.disabled).toBe(true);
+    const name = el.querySelector<HTMLInputElement>('input')!;
+    name.value = 'Renamed';
+    name.dispatchEvent(new Event('input'));
+    f.detectChanges();
+    expect(button('Save')!.disabled).toBe(false);
+    button('Undo')!.click();
+    f.detectChanges();
+    expect(name.value).toBe('Name of mine');
+    expect(button('Save')!.disabled).toBe(true);
   });
 });

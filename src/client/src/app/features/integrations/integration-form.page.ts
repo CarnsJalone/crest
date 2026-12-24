@@ -1,114 +1,136 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import type { Integration, IntegrationKind } from '../../core/api/models';
-import { PAGE } from '../../shared/page';
-import { AlertComponent } from '../../shared/ui/alert/alert.component';
-import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
+import { useWideFooter } from '../../layout/footer-wide';
+import { PAGE_SETTINGS } from '../../shared/page';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
-import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
+import { NoticeComponent } from '../../shared/ui/notice/notice.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header/page-header.component';
+import { RowControlDirective } from '../../shared/ui/row/row-control.directive';
+import { RowComponent } from '../../shared/ui/row/row.component';
+import { SaveRowComponent } from '../../shared/ui/save-row/save-row.component';
+import { SectionComponent } from '../../shared/ui/section/section.component';
 import { SwitchComponent } from '../../shared/ui/switch/switch.component';
 import { TextFieldComponent } from '../../shared/ui/text-field/text-field.component';
 import { fieldsOf, isSaved, toConfig, toValues, type Field, type Values } from './form-fields';
 import { IntegrationsApi } from './integrations-api';
 
 const BACK = '/integrations/notifications';
-const INPUT = 'min-h-12 rounded-xl border border-line-strong bg-surface px-4 py-3 text-ink';
+/** Which section a field sits in; one the map doesn't know goes in Connection, so a new kind works. */
+const SECTION_OF: Record<string, 'service' | 'reach'> = {
+  base_url: 'service',
+  key: 'reach',
+  urls: 'reach',
+  tag: 'reach',
+};
 
 /** Add a service (`new/:kind`) or change one (`:id`). The fields come from the kind's own schema. */
 @Component({
   selector: 'crest-integration-form-page',
   imports: [
-    AlertComponent,
-    BackLinkComponent,
     ButtonComponent,
-    PageTitleComponent,
+    NgTemplateOutlet,
+    NoticeComponent,
+    PageHeaderComponent,
+    RowComponent,
+    RowControlDirective,
+    SaveRowComponent,
+    SectionComponent,
     SwitchComponent,
     TextFieldComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: PAGE },
-  template: `<crest-back-link [to]="back" label="Notifications" />
-    <crest-page-title>{{
-      existing() ? existing()!.name : 'Add ' + (chosen()?.label ?? '')
-    }}</crest-page-title>
+  host: { class: PAGE_SETTINGS },
+  template: `<crest-page-header
+      [heading]="existing() ? existing()!.name : 'Add ' + (chosen()?.label ?? '')"
+      [sentence]="existing() ? (chosen()?.label ?? '') : ''"
+      [back]="{ to: back, label: 'Notifications' }"
+    >
+      @if (existing()) {
+        <button actions crest-button variant="slip" [disabled]="busy()" (click)="remove()">
+          Remove this service
+        </button>
+      }
+    </crest-page-header>
     @if (error()) {
-      <crest-alert [message]="error()" />
+      <crest-notice tone="problem">{{ error() }}</crest-notice>
     }
-    @if (chosen()) {
-      <form class="flex flex-col gap-5" (submit)="$event.preventDefault(); save()">
-        <crest-text-field
-          label="Name"
-          hint="Just for you, like “My phone”"
-          [value]="name()"
-          (valueChange)="name.set($event)"
-        />
-        @for (f of fields(); track f.key) {
-          @if (f.type === 'switch') {
-            <crest-switch
-              [label]="f.label"
-              [hint]="f.hint"
-              [checked]="values()[f.key] === true"
-              (checkedChange)="set(f.key, $event)"
-            />
-          } @else if (f.type === 'lines') {
-            <div class="flex flex-col gap-2">
-              <label class="font-semibold" [for]="'f-' + f.key">{{ f.label }}</label>
-              <textarea
-                [id]="'f-' + f.key"
-                rows="3"
-                [class]="input"
-                [placeholder]="saved(f) ? 'Saved. Type here to replace it.' : ''"
-                [value]="text(f.key)"
-                (input)="set(f.key, $any($event.target).value)"
-              ></textarea>
-              <span class="text-sm text-muted">{{ f.hint }}</span>
-            </div>
-          } @else if (f.secret) {
-            <div class="flex flex-col gap-2">
-              <label class="font-semibold" [for]="'f-' + f.key">{{ f.label }}</label>
-              <input
-                [id]="'f-' + f.key"
-                type="password"
-                autocomplete="off"
-                [class]="input"
-                [placeholder]="saved(f) ? 'Saved. Type to replace it.' : ''"
-                [value]="text(f.key)"
-                (input)="set(f.key, $any($event.target).value)"
-              />
-              <span class="text-sm text-muted">{{ f.hint }}</span>
-            </div>
-          } @else {
-            <crest-text-field
-              [label]="f.label"
-              [hint]="f.hint"
-              [value]="text(f.key)"
-              (valueChange)="set(f.key, $event)"
-            />
+    @if (chosen(); as kind) {
+      <form class="flex flex-col gap-7 lg:gap-8" (submit)="$event.preventDefault(); save()">
+        <crest-section
+          heading="The service"
+          [description]="'Where ' + kind.label + ' runs, and what you call it.'"
+        >
+          <crest-row label="Name" hint="Just for you, like “My phone”" [field]="true">
+            <crest-text-field bare [value]="name()" (valueChange)="name.set($event)" />
+          </crest-row>
+          @for (f of inSection('service'); track f.key) {
+            <ng-container *ngTemplateOutlet="row; context: { $implicit: f }" />
           }
+          <crest-row label="Send check-backs here">
+            <crest-switch bare [checked]="enabled()" (asked)="enabled.set($event)" />
+          </crest-row>
+        </crest-section>
+        @if (inSection('reach').length) {
+          <crest-section
+            heading="Who it reaches"
+            description="Give a saved config key or the service URLs, not both."
+          >
+            @for (f of inSection('reach'); track f.key) {
+              <ng-container *ngTemplateOutlet="row; context: { $implicit: f }" />
+            }
+          </crest-section>
         }
-        <crest-switch
-          label="Send check-backs here"
-          [checked]="enabled()"
-          (checkedChange)="enabled.set($event)"
+        @if (inSection('connection').length) {
+          <crest-section heading="Connection" description="Only if the server needs it.">
+            @for (f of inSection('connection'); track f.key) {
+              <ng-container *ngTemplateOutlet="row; context: { $implicit: f }" />
+            }
+          </crest-section>
+        }
+        <crest-save-row
+          class="rounded-2xl border border-line"
+          [dirty]="!existing() || changed()"
+          [undoable]="changed()"
+          [busy]="busy()"
+          (undo)="undo()"
         />
-        <div class="flex flex-wrap gap-2">
-          <button crest-button type="submit" [disabled]="busy()">Save</button>
-          @if (existing()) {
-            <button
-              crest-button
-              type="button"
-              variant="slip"
-              [disabled]="busy()"
-              (click)="remove()"
-            >
-              Remove
-            </button>
-          }
-        </div>
       </form>
-    }`,
+    }
+
+    <ng-template #row let-f>
+      @if (f.type === 'switch') {
+        <crest-row [label]="f.label" [hint]="f.hint">
+          <crest-switch bare [checked]="values()[f.key] === true" (asked)="set(f.key, $event)" />
+        </crest-row>
+      } @else {
+        <crest-row [label]="f.label" [hint]="f.hint" [field]="true">
+          @if (f.type === 'lines') {
+            <textarea
+              crestRowControl
+              rows="3"
+              [placeholder]="saved(f) ? 'Saved. Type here to replace it.' : ''"
+              [value]="text(f.key)"
+              (input)="set(f.key, $any($event.target).value)"
+            ></textarea>
+          } @else if (f.secret) {
+            <input
+              crestRowControl
+              type="password"
+              autocomplete="off"
+              [placeholder]="saved(f) ? 'Saved. Type to replace it.' : ''"
+              [value]="text(f.key)"
+              (input)="set(f.key, $any($event.target).value)"
+            />
+          } @else {
+            <crest-text-field bare [value]="text(f.key)" (valueChange)="set(f.key, $event)" />
+          }
+        </crest-row>
+      }
+    </ng-template>`,
 })
 export class IntegrationFormPage {
   /** Route inputs: `kind` on the add page, `id` on the edit page. */
@@ -118,7 +140,6 @@ export class IntegrationFormPage {
   private readonly api = inject(IntegrationsApi);
   private readonly router = inject(Router);
   protected readonly back = BACK;
-  protected readonly input = INPUT;
 
   protected readonly chosen = signal<IntegrationKind | null>(null);
   protected readonly existing = signal<Integration | null>(null);
@@ -132,7 +153,11 @@ export class IntegrationFormPage {
     return k ? fieldsOf(k.config_schema, k.secrets) : [];
   });
 
+  private readonly start = signal('');
+  protected readonly changed = computed(() => this.snapshot() !== this.start());
+
   constructor() {
+    useWideFooter();
     void this.load();
   }
 
@@ -148,9 +173,25 @@ export class IntegrationFormPage {
       this.name.set(found?.name ?? '');
       this.enabled.set(found?.enabled ?? true);
       this.values.set(toValues(fieldsOf(kind.config_schema, kind.secrets), found?.config ?? {}));
+      this.start.set(this.snapshot());
     } catch {
       this.error.set("Couldn't find that service.");
     }
+  }
+
+  private snapshot(): string {
+    return JSON.stringify([this.name(), this.enabled(), this.values()]);
+  }
+
+  protected undo(): void {
+    const [name, enabled, values] = JSON.parse(this.start()) as [string, boolean, Values];
+    this.name.set(name);
+    this.enabled.set(enabled);
+    this.values.set(values);
+  }
+
+  protected inSection(section: 'service' | 'reach' | 'connection'): Field[] {
+    return this.fields().filter((f) => (SECTION_OF[f.key] ?? 'connection') === section);
   }
 
   protected text = (key: string): string => {

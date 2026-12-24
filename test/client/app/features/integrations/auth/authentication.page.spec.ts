@@ -54,10 +54,12 @@ describe('AuthenticationPage', () => {
     expect(el.querySelector('a[href$="/new"]')).not.toBeNull();
   });
 
-  it('marks a provider set by the environment as locked', async () => {
+  it('marks a provider set by the environment as locked, with no switch to refuse', async () => {
     const { el } = await setup([provider({ origin: 'env' })]);
-    expect(el.querySelector('crest-lock-badge')).not.toBeNull();
+    expect(el.textContent).toContain("Set by the server's environment");
     expect(el.textContent).toContain('View');
+    expect(el.textContent).toContain('Check it');
+    expect(el.querySelectorAll('crest-service-row [role=switch]')).toHaveLength(0);
   });
 
   it('switching password sign-in off asks the server, and puts the switch back if it refuses', async () => {
@@ -69,7 +71,7 @@ describe('AuthenticationPage', () => {
     await settle();
     await f.whenStable();
     expect(el.querySelector('[role=switch]')!.getAttribute('aria-checked')).toBe('true');
-    expect(el.querySelector('crest-alert')).not.toBeNull();
+    expect(el.querySelector('[role=alert]')).not.toBeNull();
   });
 
   it('turning a provider off re-reads whether passwords are back on', async () => {

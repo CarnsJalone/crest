@@ -4,93 +4,104 @@ import { firstValueFrom } from 'rxjs';
 import type { AuthProvider } from '../../../core/api/models';
 import { AuthApi } from '../../../core/auth/auth-api';
 import { ApiError } from '../../../core/http/api-error';
-import { PAGE } from '../../../shared/page';
-import { AlertComponent } from '../../../shared/ui/alert/alert.component';
-import { BackLinkComponent } from '../../../shared/ui/back-link/back-link.component';
+import { useWideFooter } from '../../../layout/footer-wide';
+import { INTEGRATION_ITEMS } from '../../../layout/nav';
+import { useTabs } from '../../../layout/page-tabs';
+import { PAGE_SETTINGS } from '../../../shared/page';
 import { ButtonComponent } from '../../../shared/ui/button/button.component';
+import { EmptyRowComponent } from '../../../shared/ui/empty-row/empty-row.component';
 import { registerIcons } from '../../../shared/ui/icon/icon-registry';
-import { LockBadgeComponent } from '../../../shared/ui/lock-badge/lock-badge.component';
-import { PageTitleComponent } from '../../../shared/ui/page-title/page-title.component';
+import { NAV_ICONS } from '../../../shared/ui/icon/nav-icons';
+import { NoticeComponent } from '../../../shared/ui/notice/notice.component';
+import { PageHeaderComponent } from '../../../shared/ui/page-header/page-header.component';
+import { PageTabsComponent } from '../../../shared/ui/page-tabs/page-tabs.component';
+import { RowComponent } from '../../../shared/ui/row/row.component';
+import { SectionComponent } from '../../../shared/ui/section/section.component';
+import { ServiceRowComponent } from '../../../shared/ui/service-row/service-row.component';
 import { SwitchComponent } from '../../../shared/ui/switch/switch.component';
 import { ACCOUNT_ICONS } from '../../account/account-icons';
 
-/** Integrations › OIDC: how people sign in (password, and sign-in providers). */
+/** Integrations › Sign-in: how people sign in (password, and sign-in providers). */
 @Component({
   selector: 'crest-authentication-page',
   imports: [
-    AlertComponent,
-    BackLinkComponent,
     ButtonComponent,
-    LockBadgeComponent,
-    PageTitleComponent,
+    EmptyRowComponent,
+    NoticeComponent,
+    PageHeaderComponent,
+    PageTabsComponent,
     RouterLink,
+    RowComponent,
+    SectionComponent,
+    ServiceRowComponent,
     SwitchComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: PAGE },
-  template: `<crest-back-link to="/integrations" label="Integrations" />
-    <crest-page-title>Authentication</crest-page-title>
-    <p class="text-muted">
-      People can sign in with a username and password, with a provider such as Authelia, Authentik
-      or Keycloak, or both.
-    </p>
+  host: { class: PAGE_SETTINGS },
+  template: `<crest-page-tabs [items]="tabs()" label="Integrations" />
+    <crest-page-header
+      heading="Sign-in"
+      sentence="People can sign in with a password, a provider, or both."
+      [back]="{ to: '/integrations', label: 'Integrations' }"
+      [inTabs]="true"
+    >
+      <a actions crest-button icon="plus" routerLink="new">Add a provider</a>
+    </crest-page-header>
     @if (error()) {
-      <crest-alert [message]="error()" />
+      <crest-notice tone="problem">{{ error() }}</crest-notice>
     }
-    @if (localLogin() !== null) {
-      <crest-switch
-        label="Sign in with a password"
-        hint="Switch it off once a provider works, to use only that. You can always switch it back on from the machine that runs crest."
-        [checked]="localLogin() === true"
-        (checkedChange)="setLocal($event)"
-      />
-    }
-    <h2 class="text-lg font-semibold">Providers</h2>
-    @if (loaded() && !providers().length) {
-      <p class="rounded-2xl border border-dashed border-line-strong bg-raised p-4 text-muted">
-        No provider yet. Add one and people will see a button for it on the sign-in page.
-      </p>
-    }
-    <ul class="flex flex-col gap-3">
-      @for (p of providers(); track p.id) {
-        <li class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
-          <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <a
-              class="text-lg font-semibold underline-offset-4 hover:underline"
-              [routerLink]="[p.id]"
-              >{{ p.name }}</a
-            >
-            <span class="text-sm text-muted"
-              >{{ p.linked_users }} {{ p.linked_users === 1 ? 'person' : 'people' }}</span
-            >
-          </div>
-          @if (p.origin === 'env') {
-            <crest-lock-badge text="Set by the server's environment" />
-          }
-          @if (results()[p.id]; as r) {
-            <p class="text-sm" [class]="r.ok ? 'text-muted' : 'text-on-coral-soft'" role="status">
-              {{ r.ok ? 'Reachable. The provider answered.' : r.error }}
-            </p>
-          } @else if (p.last_error) {
-            <p class="text-sm text-on-coral-soft">Last check failed: {{ p.last_error }}</p>
-          }
-          <crest-switch
-            label="Show on the sign-in page"
-            [checked]="p.enabled"
-            (checkedChange)="toggle(p, $event)"
-          />
-          <div class="flex flex-wrap gap-2">
-            <button crest-button variant="secondary" [disabled]="busy() === p.id" (click)="test(p)">
-              Check it
-            </button>
-            <a crest-button variant="ghost" [routerLink]="[p.id]">{{
-              p.origin === 'env' ? 'View' : 'Edit'
-            }}</a>
-          </div>
-        </li>
+    <crest-section heading="Passwords" description="The way in that needs nothing else set up.">
+      @if (localLogin() !== null) {
+        <crest-row
+          label="Sign in with a password"
+          hint="Switch it off once a provider works, to use only that. You can always switch it back on from the machine that runs crest."
+        >
+          <crest-switch bare [checked]="localLogin() === true" (asked)="setLocal($event)" />
+        </crest-row>
       }
-    </ul>
-    <a crest-button icon="plus" class="self-start" routerLink="new">Add a provider</a>`,
+    </crest-section>
+    <crest-section
+      heading="Providers"
+      description="Authelia, Authentik, Keycloak or anything else that speaks OIDC."
+    >
+      @if (loaded() && !providers().length) {
+        <crest-empty-row
+          text="No provider yet. Add one and people will see a button for it on the sign-in page."
+        />
+      }
+      @for (p of providers(); track p.id) {
+        <crest-service-row
+          icon="nav-oidc"
+          [name]="p.name"
+          [detail]="detail(p)"
+          [problem]="p.last_error ? 'Last check failed: ' + p.last_error : ''"
+          [message]="message(p.id)"
+          [switchLabel]="p.origin === 'env' ? '' : 'Show on the sign-in page'"
+          [checked]="p.enabled"
+          [busy]="busy() === p.id"
+          (toggled)="toggle(p, $event)"
+        >
+          <button
+            crest-button
+            variant="secondary"
+            size="compact"
+            [attr.aria-label]="'Check ' + p.name"
+            [disabled]="busy() === p.id"
+            (click)="test(p)"
+          >
+            Check it
+          </button>
+          <a
+            crest-button
+            variant="ghost"
+            size="compact"
+            [attr.aria-label]="(p.origin === 'env' ? 'View ' : 'Edit ') + p.name"
+            [routerLink]="[p.id]"
+            >{{ p.origin === 'env' ? 'View' : 'Edit' }}</a
+          >
+        </crest-service-row>
+      }
+    </crest-section>`,
 })
 export class AuthenticationPage {
   private readonly api = inject(AuthApi);
@@ -101,8 +112,11 @@ export class AuthenticationPage {
   protected readonly busy = signal('');
   protected readonly results = signal<Record<string, { ok: boolean; error?: string | null }>>({});
 
+  protected readonly tabs = useTabs(INTEGRATION_ITEMS);
+
   constructor() {
-    registerIcons(ACCOUNT_ICONS);
+    useWideFooter();
+    registerIcons({ ...ACCOUNT_ICONS, ...NAV_ICONS });
     void this.load();
   }
 
@@ -122,6 +136,20 @@ export class AuthenticationPage {
 
   private fail(e: unknown): void {
     this.error.set(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
+  }
+
+  protected detail(p: AuthProvider): string {
+    if (p.origin === 'env') return "Set by the server's environment";
+    return p.linked_users === 1
+      ? '1 person signs in with it'
+      : `${p.linked_users} people sign in with it`;
+  }
+
+  protected message(id: string): { text: string; ok: boolean } | null {
+    const r = this.results()[id];
+    return r
+      ? { ok: r.ok, text: r.ok ? 'Reachable. The provider answered.' : (r.error ?? '') }
+      : null;
   }
 
   protected async setLocal(on: boolean): Promise<void> {
@@ -144,8 +172,7 @@ export class AuthenticationPage {
       this.providers.update((all) => all.map((x) => (x.id === saved.id ? saved : x)));
       this.localLogin.set((await firstValueFrom(this.api.settings())).local_login);
     } catch (e) {
-      this.fail(e);
-      this.providers.update((all) => [...all]); // put the switch back where the server has it
+      this.fail(e); // the switch shows the server's value, which has not moved
     } finally {
       this.busy.set('');
     }

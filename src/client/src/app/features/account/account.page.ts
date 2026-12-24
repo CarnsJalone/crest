@@ -5,6 +5,7 @@ import {
   inject,
   signal,
   viewChild,
+  type WritableSignal,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
@@ -12,14 +13,20 @@ import type { AuthStatus, Device } from '../../core/api/models';
 import { AuthApi } from '../../core/auth/auth-api';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ApiError } from '../../core/http/api-error';
-import { PAGE } from '../../shared/page';
-import { AlertComponent } from '../../shared/ui/alert/alert.component';
-import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
+import { useWideFooter } from '../../layout/footer-wide';
+import { SETTINGS_ITEMS } from '../../layout/nav';
+import { useTabs } from '../../layout/page-tabs';
+import { PAGE_SETTINGS } from '../../shared/page';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
-import { IconComponent } from '../../shared/ui/icon/icon.component';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
-import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
+import { ListRowComponent } from '../../shared/ui/list-row/list-row.component';
+import { NoticeComponent } from '../../shared/ui/notice/notice.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header/page-header.component';
+import { PageTabsComponent } from '../../shared/ui/page-tabs/page-tabs.component';
 import { PasswordFieldComponent } from '../../shared/ui/password-field/password-field.component';
+import { RowComponent } from '../../shared/ui/row/row.component';
+import { SaveRowComponent } from '../../shared/ui/save-row/save-row.component';
+import { SectionComponent } from '../../shared/ui/section/section.component';
 import { SheetComponent } from '../../shared/ui/sheet/sheet.component';
 import { TextFieldComponent } from '../../shared/ui/text-field/text-field.component';
 import { signInReason } from '../auth/auth-error';
@@ -32,218 +39,217 @@ const NEXT = '/settings/account';
 @Component({
   selector: 'crest-account-page',
   imports: [
-    AlertComponent,
-    BackLinkComponent,
     ButtonComponent,
     DatePipe,
-    IconComponent,
-    PageTitleComponent,
+    ListRowComponent,
+    NoticeComponent,
+    PageHeaderComponent,
+    PageTabsComponent,
     PasswordFieldComponent,
+    RowComponent,
+    SaveRowComponent,
+    SectionComponent,
     SheetComponent,
     TextFieldComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: PAGE },
-  template: `<crest-back-link to="/settings" label="Settings" />
-    <crest-page-title>Account</crest-page-title>
-    @if (notice(); as n) {
-      <p class="rounded-2xl bg-primary-soft p-4 text-on-primary-soft" role="status">{{ n }}</p>
-    }
-    @if (error()) {
-      <crest-alert [message]="error()" />
-    }
-    @if (me(); as m) {
-      <p class="text-muted">
-        Signed in as <span class="font-semibold text-ink">{{ m.username }}</span>
-        @if (m.role === 'admin') {
-          , an admin
-        }
-        .
-      </p>
-
-      <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); saveProfile()">
-        <h2 class="text-lg font-semibold">About you</h2>
-        <crest-text-field
-          label="Your name"
-          hint="What crest calls you in its greetings."
-          autocomplete="name"
-          [value]="name()"
-          (valueChange)="name.set($event)"
-        />
-        <crest-text-field
-          label="Time zone"
-          hint="For example America/New_York. Your days and reports follow it."
-          [value]="timezone()"
-          (valueChange)="timezone.set($event)"
-        />
-        @if (suggestion(); as tz) {
-          <button
-            type="button"
-            class="tap -mt-2 w-fit rounded-xl px-1 text-left text-muted underline underline-offset-4"
-            (click)="timezone.set(tz)"
-          >
-            This device says {{ tz }}. Use it
-          </button>
-        }
-        <button
-          crest-button
-          type="submit"
-          class="self-start"
-          [disabled]="busy() === 'profile' || !profileChanged()"
-        >
-          Save
-        </button>
-      </form>
-
-      <section class="flex flex-col gap-3" aria-labelledby="pw">
-        <h2 id="pw" class="text-lg font-semibold">Password</h2>
-        <p class="text-muted">
-          {{
-            m.has_password
-              ? 'You can sign in with a password.'
-              : 'No password yet. You sign in through a provider.'
-          }}
-        </p>
-        <button
-          crest-button
-          variant="secondary"
-          icon="key-round"
-          class="self-start"
-          (click)="openPassword()"
-        >
-          {{ m.has_password ? 'Change password' : 'Set a password' }}
-        </button>
-      </section>
-
-      @if (m.identities.length || connectable().length) {
-        <section class="flex flex-col gap-3" aria-labelledby="ids">
-          <h2 id="ids" class="text-lg font-semibold">Connected sign-ins</h2>
-          <ul class="flex flex-col gap-2">
-            @for (i of m.identities; track i.id) {
-              <li
-                class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4"
-              >
-                <span class="flex min-w-0 flex-col">
-                  <span class="font-semibold">{{ i.provider_name }}</span>
-                  @if (i.email) {
-                    <span class="text-sm text-muted wrap-break-word">{{ i.email }}</span>
-                  }
-                </span>
-                <button
-                  crest-button
-                  variant="ghost"
-                  (click)="disconnect(i.id)"
-                  [disabled]="busy() === i.id"
-                >
-                  Disconnect
-                </button>
-              </li>
-            }
-          </ul>
-          @for (p of connectable(); track p.id) {
-            <a
-              crest-button
-              variant="secondary"
-              icon="link"
-              class="self-start"
-              [href]="connectHref(p.id)"
-            >
-              Connect {{ p.name }}
-            </a>
-          }
-        </section>
-      }
-
-      <section class="flex flex-col gap-3" aria-labelledby="dev">
-        <h2 id="dev" class="text-lg font-semibold">Where you're signed in</h2>
-        <ul class="flex flex-col gap-2">
-          @for (d of devices(); track d.id) {
-            <li
-              class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4"
-            >
-              <span class="flex min-w-0 items-start gap-3">
-                <crest-icon name="smartphone" class="mt-0.5 text-muted" />
-                <span class="flex min-w-0 flex-col">
-                  <span class="font-semibold wrap-break-word"
-                    >{{ d.label }}
-                    @if (d.current) {
-                      <span
-                        class="ml-2 rounded-full bg-primary-soft px-2.5 py-0.5 text-sm font-medium text-on-primary-soft"
-                        >This device</span
-                      >
-                    }
-                  </span>
-                  <span class="text-sm text-muted"
-                    >Last used {{ d.last_seen_at | date: 'MMM d, h:mm a' }}</span
-                  >
-                </span>
-              </span>
-              @if (!d.current) {
-                <button
-                  crest-button
-                  variant="ghost"
-                  (click)="revoke(d)"
-                  [disabled]="busy() === d.id"
-                >
-                  Sign out
-                </button>
-              }
-            </li>
-          }
-        </ul>
-        @if (others()) {
-          <button
-            crest-button
-            variant="ghost"
-            class="self-start"
-            (click)="signOutOthers()"
-            [disabled]="busy() === 'others'"
-          >
-            Sign out everywhere else
-          </button>
-        }
-      </section>
-
+  host: { class: PAGE_SETTINGS },
+  template: `<crest-page-tabs [items]="tabs()" label="Settings" />
+    <crest-page-header
+      heading="Account"
+      [sentence]="signedInAs()"
+      [back]="{ to: '/settings', label: 'Settings' }"
+      [inTabs]="true"
+    >
       <button
+        actions
         crest-button
-        variant="secondary"
+        variant="ghost"
+        [strong]="true"
         icon="log-out"
-        class="self-start"
         (click)="signOut()"
       >
         Sign out
       </button>
+    </crest-page-header>
+    @if (notice(); as n) {
+      <crest-notice status>{{ n }}</crest-notice>
+    }
+    @if (error()) {
+      <crest-notice tone="problem">{{ error() }}</crest-notice>
+    }
+    @if (me(); as m) {
+      <form (submit)="$event.preventDefault(); saveProfile()">
+        <crest-section
+          heading="About you"
+          description="What crest calls you, and the clock your days follow."
+        >
+          <crest-row label="Your name" hint="What crest calls you in its greetings." [field]="true">
+            <crest-text-field
+              bare
+              autocomplete="name"
+              [value]="name()"
+              (valueChange)="edit(name, $event)"
+            />
+          </crest-row>
+          <crest-row
+            label="Time zone"
+            hint="For example America/New_York. Your days and reports follow it."
+            [field]="true"
+          >
+            @if (suggestion(); as tz) {
+              <button
+                under
+                type="button"
+                class="min-h-11 w-fit text-left text-sm underline underline-offset-4"
+                (click)="edit(timezone, tz)"
+              >
+                This device says {{ tz }}. Use it
+              </button>
+            }
+            <crest-text-field bare [value]="timezone()" (valueChange)="edit(timezone, $event)" />
+          </crest-row>
+          <crest-save-row
+            [dirty]="dirty()"
+            [busy]="busy() === 'profile' || !profileChanged()"
+            [saved]="saved()"
+            (undo)="undo()"
+          />
+        </crest-section>
+      </form>
+
+      <crest-section
+        heading="Signing in"
+        description="Your password, and the providers connected to this account."
+      >
+        <crest-row
+          label="Password"
+          [hint]="
+            m.has_password
+              ? 'You can sign in with a password.'
+              : 'No password yet. You sign in through a provider.'
+          "
+        >
+          <button crest-button variant="ghost" size="compact" (click)="openPassword()">
+            {{ m.has_password ? 'Change password' : 'Set a password' }}
+          </button>
+        </crest-row>
+        @for (i of m.identities; track i.id) {
+          <crest-row [label]="i.provider_name" [hint]="i.email ?? ''">
+            <button
+              crest-button
+              variant="ghost"
+              size="compact"
+              [attr.aria-label]="'Disconnect ' + i.provider_name"
+              (click)="disconnect(i.id)"
+              [disabled]="busy() === i.id"
+            >
+              Disconnect
+            </button>
+          </crest-row>
+        }
+        @for (p of connectable(); track p.id) {
+          <crest-row [label]="p.name" hint="Not connected. Use it to sign in here too.">
+            <a
+              crest-button
+              variant="secondary"
+              size="compact"
+              [attr.aria-label]="'Connect ' + p.name"
+              [href]="connectHref(p.id)"
+            >
+              Connect
+            </a>
+          </crest-row>
+        }
+      </crest-section>
+
+      <crest-section
+        heading="Where you're signed in"
+        description="Sign out anything you don't recognise."
+      >
+        @for (d of devices(); track d.id) {
+          <crest-list-row
+            icon="smartphone"
+            [title]="d.label"
+            [badges]="d.current ? [{ text: 'This device' }] : []"
+            [detail]="'Last used ' + (d.last_seen_at | date: 'MMM d, h:mm a')"
+          >
+            @if (!d.current) {
+              <button
+                crest-button
+                variant="ghost"
+                size="compact"
+                [attr.aria-label]="'Sign out ' + d.label"
+                (click)="revoke(d)"
+                [disabled]="busy() === d.id"
+              >
+                Sign out
+              </button>
+            }
+          </crest-list-row>
+        }
+        @if (others()) {
+          <crest-row label="Every other device">
+            <button
+              crest-button
+              variant="ghost"
+              size="compact"
+              (click)="signOutOthers()"
+              [disabled]="busy() === 'others'"
+            >
+              Sign out everywhere else
+            </button>
+          </crest-row>
+        }
+      </crest-section>
     }
 
-    <crest-sheet [heading]="me()?.has_password ? 'Change password' : 'Set a password'" #sheet>
-      <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); savePassword()">
+    <crest-sheet
+      [kit]="true"
+      [heading]="me()?.has_password ? 'Change password' : 'Set a password'"
+      description="Your other devices will be signed out."
+      #sheet
+    >
+      <form
+        id="password-form"
+        class="divide-y divide-line border-t border-line"
+        (submit)="$event.preventDefault(); savePassword()"
+      >
         @if (sheetError()) {
-          <crest-alert [message]="sheetError()" />
+          <crest-notice tone="problem" class="m-4">{{ sheetError() }}</crest-notice>
         }
         @if (me()?.has_password) {
-          <crest-password-field
-            label="Current password"
-            autocomplete="current-password"
-            [value]="current()"
-            (valueChange)="current.set($event)"
-          />
+          <crest-row label="Current password" [field]="true">
+            <crest-password-field
+              bare
+              autocomplete="current-password"
+              [value]="current()"
+              (valueChange)="current.set($event)"
+            />
+          </crest-row>
         }
-        <crest-password-field
-          label="New password"
-          [hint]="'At least ' + min + ' characters.'"
-          autocomplete="new-password"
-          [value]="fresh()"
-          (valueChange)="fresh.set($event)"
-        />
-        <button
-          crest-button
-          type="submit"
-          [full]="true"
-          [disabled]="busy() === 'password' || !passwordReady()"
-        >
-          Save password
-        </button>
+        <crest-row label="New password" [hint]="'At least ' + min + ' characters.'" [field]="true">
+          <crest-password-field
+            bare
+            autocomplete="new-password"
+            [value]="fresh()"
+            (valueChange)="fresh.set($event)"
+          />
+        </crest-row>
       </form>
+      <button sheetFoot crest-button variant="ghost" size="compact" (click)="sheet.close()">
+        Cancel
+      </button>
+      <button
+        sheetFoot
+        crest-button
+        size="compact"
+        type="submit"
+        form="password-form"
+        [disabled]="busy() === 'password' || !passwordReady()"
+      >
+        Save password
+      </button>
     </crest-sheet>`,
 })
 export class AccountPage {
@@ -264,6 +270,15 @@ export class AccountPage {
   protected readonly current = signal('');
   protected readonly fresh = signal('');
 
+  protected readonly tabs = useTabs(SETTINGS_ITEMS);
+  protected readonly saved = signal(false);
+  protected readonly signedInAs = computed(() => {
+    const m = this.me();
+    return m ? `Signed in as ${m.username}${m.role === 'admin' ? ', an admin' : ''}.` : '';
+  });
+  protected readonly dirty = computed(
+    () => this.name() !== this.me()?.display_name || this.timezone() !== this.me()?.timezone,
+  );
   protected readonly others = computed(() => this.devices().some((d) => !d.current));
   protected readonly passwordReady = computed(
     () => this.fresh().length >= MIN_PASSWORD && (!this.me()?.has_password || !!this.current()),
@@ -286,6 +301,7 @@ export class AccountPage {
   });
 
   constructor() {
+    useWideFooter();
     registerIcons(ACCOUNT_ICONS);
     const query = new URLSearchParams(window.location.search);
     const reason = signInReason(query.get('error'));
@@ -325,13 +341,26 @@ export class AccountPage {
     }
   }
 
+  protected edit(field: WritableSignal<string>, value: string): void {
+    this.saved.set(false);
+    field.set(value);
+  }
+
+  protected undo(): void {
+    this.name.set(this.me()?.display_name ?? '');
+    this.timezone.set(this.me()?.timezone ?? 'UTC');
+  }
+
   protected async saveProfile(): Promise<void> {
+    if (!this.profileChanged()) return;
     await this.run('profile', async () => {
       const me = await firstValueFrom(
         this.api.updateMe({ display_name: this.name().trim(), timezone: this.timezone().trim() }),
       );
       this.auth.set(me);
-      this.notice.set('Saved.');
+      this.name.set(me.display_name);
+      this.timezone.set(me.timezone);
+      this.saved.set(true);
     });
   }
 

@@ -19,6 +19,7 @@
   --coral-soft: #fbe6e0;
   --on-coral-soft: #8a3a2b;
   --focus: #0e7490;
+  --scrim: #0f2a35;
   color-scheme: light;
 }
 /* tokens:dark */
@@ -41,6 +42,7 @@
   --coral-soft: #3a1f1c;
   --on-coral-soft: #f6b9ab;
   --focus: #5ed3e6;
+  --scrim: #000000;
   color-scheme: dark;
 }
 /* /tokens */

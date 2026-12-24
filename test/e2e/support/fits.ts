@@ -4,13 +4,22 @@ import { expect, type Page } from '@playwright/test';
 export const MIN_TAP = 44;
 
 // Interactive elements on screen that are smaller than the floor. Inline text links inside
-// a sentence (underlined) are exempt, as WCAG allows.
+// a sentence (underlined) are exempt, as WCAG allows. A `compact` button is 40px high to a mouse
+// (it grows to 48 for a finger, so touch projects hold it to the floor like the rest).
 const TAP_CHECK = (min: number): string[] =>
   [...document.querySelectorAll<HTMLElement>('a, button, label.tap, summary')]
     .filter((e) => e.offsetParent !== null && !e.closest('dialog:not([open])'))
     .filter((e) => !e.classList.contains('underline') && !e.classList.contains('sr-only'))
-    .map((e) => [e, e.getBoundingClientRect()] as const)
-    .filter(([, r]) => r.width > 0 && (r.height < min || r.width < min))
+    .map((e) => {
+      // a `data-stretched` link is pressed anywhere on its row, so measure the row
+      const hit = e.hasAttribute('data-stretched') ? e.offsetParent! : e;
+      return [e, hit.getBoundingClientRect()] as const;
+    })
+    .filter(([e, r]) => {
+      const mouse = !matchMedia('(pointer: coarse)').matches;
+      const floor = mouse && e.hasAttribute('data-compact') ? 40 : min;
+      return r.width > 0 && (r.height < floor || r.width < min);
+    })
     .map(
       ([e, r]) =>
         `${e.tagName} "${(e.textContent ?? '').trim().slice(0, 30)}" ` +

@@ -40,7 +40,7 @@ uv run crest auth local-login on     # if password sign-in was switched off and 
 
 ## Providers (OIDC)
 
-Integrations › OIDC adds any OpenID Connect provider: Authelia, Authentik,
+Integrations › Sign-in adds any OpenID Connect provider: Authelia, Authentik,
 Keycloak, Pocket ID, or anything that publishes a discovery document. The form shows the redirect
 address (`<your address>/api/v1/auth/oidc/<id>/callback`) to register at the provider first. crest
 uses the authorization-code flow with PKCE and checks the ID token (signature from the provider's

@@ -22,7 +22,7 @@ describe('MoreSheetComponent', () => {
     expect(rows(el)).toEqual([
       'Integrations',
       'Notifications',
-      'OIDC',
+      'Sign-in',
       'Settings',
       'Account',
       'General',

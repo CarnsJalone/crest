@@ -34,7 +34,7 @@ export const INTEGRATION_ITEMS: readonly NavItem[] = [
   },
   {
     path: '/integrations/authentication',
-    label: 'OIDC',
+    label: 'Sign-in',
     icon: 'nav-oidc',
     exact: false,
     adminOnly: true,

@@ -28,7 +28,7 @@ describe('visibleGroups', () => {
       'Reports',
       'Integrations',
       'Notifications',
-      'OIDC',
+      'Sign-in',
       'Settings',
       'Account',
       'General',
@@ -45,6 +45,6 @@ describe('visibleGroups', () => {
   it('never changes the source lists', () => {
     visibleGroups(NAV_GROUPS, false);
     expect(SETTINGS_ITEMS.map((i) => i.label)).toContain('Shape');
-    expect(NAV_GROUPS[1]![0]!.children!.map((i) => i.label)).toContain('OIDC');
+    expect(NAV_GROUPS[1]![0]!.children!.map((i) => i.label)).toContain('Sign-in');
   });
 });

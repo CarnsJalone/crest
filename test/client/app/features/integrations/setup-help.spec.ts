@@ -44,6 +44,6 @@ describe('setup checks', () => {
     const fix = (p: Facts['permission']) =>
       checks({ ...ready, permission: p }).find((c) => c.label.startsWith('You allowed'))?.fix;
     expect(fix('denied')).toContain('blocked');
-    expect(fix('default')).toContain('Turn on notifications');
+    expect(fix('default')).toContain('Notify me here');
   });
 });

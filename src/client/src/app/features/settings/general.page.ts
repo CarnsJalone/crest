@@ -1,17 +1,22 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   signal,
   untracked,
 } from '@angular/core';
-import { PAGE } from '../../shared/page';
-import { AlertComponent } from '../../shared/ui/alert/alert.component';
-import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
-import { ButtonComponent } from '../../shared/ui/button/button.component';
-import { LockBadgeComponent } from '../../shared/ui/lock-badge/lock-badge.component';
-import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
+import { useWideFooter } from '../../layout/footer-wide';
+import { SETTINGS_ITEMS } from '../../layout/nav';
+import { useTabs } from '../../layout/page-tabs';
+import { PAGE_SETTINGS } from '../../shared/page';
+import { NoticeComponent } from '../../shared/ui/notice/notice.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header/page-header.component';
+import { PageTabsComponent } from '../../shared/ui/page-tabs/page-tabs.component';
+import { RowComponent } from '../../shared/ui/row/row.component';
+import { SaveRowComponent } from '../../shared/ui/save-row/save-row.component';
+import { SectionComponent } from '../../shared/ui/section/section.component';
 import { TextFieldComponent } from '../../shared/ui/text-field/text-field.component';
 import { BREAK_MINUTES, CHECK_BACK_MINUTES, GeneralStore } from './general.store';
 
@@ -19,72 +24,80 @@ import { BREAK_MINUTES, CHECK_BACK_MINUTES, GeneralStore } from './general.store
 @Component({
   selector: 'crest-general-page',
   imports: [
-    AlertComponent,
-    BackLinkComponent,
-    ButtonComponent,
-    LockBadgeComponent,
-    PageTitleComponent,
+    NoticeComponent,
+    PageHeaderComponent,
+    PageTabsComponent,
+    RowComponent,
+    SaveRowComponent,
+    SectionComponent,
     TextFieldComponent,
   ],
   providers: [GeneralStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: PAGE },
-  template: `<crest-back-link to="/settings" label="Settings" />
-    <crest-page-title>General</crest-page-title>
+  host: { class: PAGE_SETTINGS },
+  template: `<crest-page-tabs [items]="tabs()" label="Settings" />
+    <crest-page-header
+      heading="General"
+      sentence="The defaults every wave starts with."
+      [back]="{ to: '/settings', label: 'Settings' }"
+      [inTabs]="true"
+    />
     @if (store.overview.value()) {
       @if (store.savingOff()) {
-        <crest-alert message="Saving is turned off on this server." />
+        <crest-notice tone="locked">Saving is turned off on this server.</crest-notice>
       } @else if (store.locked()) {
-        <div
-          class="flex flex-col gap-2 rounded-2xl border border-dashed border-line-strong bg-raised p-4"
-        >
-          <crest-lock-badge />
+        <crest-notice tone="locked">
           <p>
             These come from <code>crest.yaml</code> in your config files. Change them there; they
-            will show up here after a restart.
+            show up here after a restart.
           </p>
-        </div>
+        </crest-notice>
       }
       @if (store.error(); as e) {
         @if (!store.issues().length) {
-          <crest-alert [message]="e.message" />
+          <crest-notice tone="problem">{{ e.message }}</crest-notice>
         }
       }
-      @if (store.saved()) {
-        <p role="status" class="rounded-lg bg-primary-soft px-3 py-2 text-on-primary-soft">
-          Saved.
-        </p>
-      }
-      <form class="flex flex-1 flex-col gap-5" (submit)="$event.preventDefault(); save()">
-        <fieldset class="flex flex-col gap-5" [disabled]="store.locked()">
-          <div class="flex flex-col gap-1">
+      <form (submit)="$event.preventDefault(); save()">
+        <crest-section
+          heading="Timing"
+          description="How long a break runs, and when crest checks back in. Everyone here shares these."
+        >
+          <crest-row
+            label="Default break timer"
+            hint="Minutes. A break can set its own, and you can add time while it runs."
+            [problem]="store.messages('/break_minutes').join(' ')"
+            [field]="true"
+          >
             <crest-text-field
-              label="Default break timer (minutes)"
-              hint="Every break starts with this long, unless it sets its own. You can add more time while it runs."
+              bare
+              [disabled]="store.locked()"
               [value]="breakMinutes()"
               (valueChange)="breakMinutes.set($event)"
             />
-            @for (m of store.messages('/break_minutes'); track m) {
-              <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
-            }
-          </div>
-          <div class="flex flex-col gap-1">
+          </crest-row>
+          <crest-row
+            label="Check back after"
+            hint="Minutes a wave can sit open before crest asks how it's going."
+            [problem]="store.messages('/check_back_minutes').join(' ')"
+            [field]="true"
+          >
             <crest-text-field
-              label="Check back after (minutes)"
-              hint="How long a wave can sit open before crest asks how it's going."
+              bare
+              [disabled]="store.locked()"
               [value]="checkBack()"
               (valueChange)="checkBack.set($event)"
             />
-            @for (m of store.messages('/check_back_minutes'); track m) {
-              <p class="rounded-lg bg-coral-soft px-3 py-2 text-on-coral-soft">{{ m }}</p>
-            }
-          </div>
-        </fieldset>
-        @if (!store.locked()) {
-          <button crest-button type="submit" icon="check" [full]="true" [disabled]="store.busy()">
-            Save
-          </button>
-        }
+          </crest-row>
+          @if (!store.locked()) {
+            <crest-save-row
+              [dirty]="dirty()"
+              [busy]="store.busy()"
+              [saved]="store.saved()"
+              (undo)="undo()"
+            />
+          }
+        </crest-section>
       </form>
     }`,
 })
@@ -93,8 +106,15 @@ export class GeneralPage {
   protected readonly breakMinutes = signal('');
   protected readonly checkBack = signal('');
   private loaded = false;
+  protected readonly tabs = useTabs(SETTINGS_ITEMS);
+  protected readonly dirty = computed(
+    () =>
+      this.breakMinutes() !== String(this.store.breakMinutes()) ||
+      this.checkBack() !== String(this.store.checkBackMinutes()),
+  );
 
   constructor() {
+    useWideFooter();
     effect(() => {
       if (!this.store.overview.value() || this.loaded) return;
       const b = this.store.breakMinutes();
@@ -105,6 +125,11 @@ export class GeneralPage {
         this.loaded = true;
       });
     });
+  }
+
+  protected undo(): void {
+    this.breakMinutes.set(String(this.store.breakMinutes()));
+    this.checkBack.set(String(this.store.checkBackMinutes()));
   }
 
   protected save(): void {

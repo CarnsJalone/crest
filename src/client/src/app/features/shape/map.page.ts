@@ -12,14 +12,15 @@ import {
 import type { ElementRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { ShapeItem } from '../../core/api/models';
-import { PAGE_WIDE } from '../../shared/page';
-import { AlertComponent } from '../../shared/ui/alert/alert.component';
-import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
+import { useWideFooter } from '../../layout/footer-wide';
+import { PAGE_SETTINGS } from '../../shared/page';
+import { ItemRowComponent } from '../../shared/ui/item-row/item-row.component';
 import { LockBadgeComponent } from '../../shared/ui/lock-badge/lock-badge.component';
-import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
+import { NoticeComponent } from '../../shared/ui/notice/notice.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header/page-header.component';
 import { linkParts } from './item-form';
 import { curve, mapLinks, type Link } from './map';
-import { isReadOnly, lockText } from './origin';
+import { isReadOnly } from './origin';
 import { ShapeStore } from './shape.store';
 
 interface Path {
@@ -39,15 +40,17 @@ const COLUMNS = [
  */
 @Component({
   selector: 'crest-map-page',
-  imports: [AlertComponent, BackLinkComponent, LockBadgeComponent, PageTitleComponent, RouterLink],
+  imports: [ItemRowComponent, LockBadgeComponent, NoticeComponent, PageHeaderComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: PAGE_WIDE },
-  template: `<crest-back-link to="/settings/shape" label="Shape" />
-    <crest-page-title>Map</crest-page-title>
-    <p class="text-lg text-muted">How a swell leads to breaks, and breaks to principles.</p>
+  host: { class: PAGE_SETTINGS },
+  template: `<crest-page-header
+      heading="Map"
+      sentence="How a swell leads to breaks, and breaks to principles."
+      [back]="{ to: '/settings/shape', label: 'Shape' }"
+    />
 
     @if (store.overview.value()) {
-      <div #board class="relative hidden grid-cols-3 gap-x-20 sm:grid">
+      <div #board class="relative hidden grid-cols-3 gap-x-12 sm:grid lg:gap-x-[9.375rem]">
         <svg class="pointer-events-none absolute inset-0 size-full" aria-hidden="true">
           @for (p of paths(); track p.link.from + p.link.to) {
             <path
@@ -61,13 +64,13 @@ const COLUMNS = [
           }
         </svg>
         @for (col of columns; track col.kind) {
-          <div class="flex flex-col gap-3">
-            <h2 class="text-xl">{{ col.title }}</h2>
+          <div class="flex min-w-0 flex-col gap-6">
+            <h2 class="text-xl font-semibold">{{ col.title }}</h2>
             @for (i of store.items(col.kind); track i.id) {
               <a
                 [routerLink]="['/settings/shape', col.kind, i.id]"
                 [attr.data-card]="col.kind + ':' + i.id"
-                class="tap flex flex-col gap-1 rounded-2xl border p-3"
+                class="relative flex min-h-18 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl border p-4"
                 [class]="
                   readOnly(i)
                     ? 'border-dashed border-line-strong bg-raised'
@@ -80,9 +83,9 @@ const COLUMNS = [
                 (focus)="active.set(col.kind + ':' + i.id)"
                 (blur)="active.set(null)"
               >
-                <span class="font-semibold wrap-break-word">{{ name(i) }}</span>
+                <span class="min-w-0 font-semibold wrap-break-word">{{ name(i) }}</span>
                 @if (readOnly(i)) {
-                  <crest-lock-badge [text]="lockText(i)" />
+                  <span class="text-xs font-medium">{{ badge(i) }}</span>
                 }
                 <span class="sr-only">{{ leadsTo(i) }}</span>
               </a>
@@ -91,29 +94,34 @@ const COLUMNS = [
         }
       </div>
 
-      <div class="flex flex-col gap-6 sm:hidden">
+      <div class="flex flex-col gap-7 sm:hidden">
         @for (s of store.items('swell'); track s.id) {
-          <section class="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
-            <h2 class="text-xl">
-              <a
-                [routerLink]="['/settings/shape', 'swell', s.id]"
-                class="tap flex items-center underline underline-offset-4"
-                >{{ name(s) }}</a
-              >
-            </h2>
-            <ul class="flex flex-col gap-1 pl-4">
+          <section class="flex flex-col gap-3">
+            <div>
+              <h2 class="text-xl font-semibold">
+                <a
+                  [routerLink]="['/settings/shape', 'swell', s.id]"
+                  class="tap flex items-center"
+                  >{{ name(s) }}</a
+                >
+              </h2>
+              <p class="text-sm text-muted">{{ whose(s) }}</p>
+            </div>
+            <ul
+              class="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface empty:hidden"
+            >
               @for (b of children(s); track b.id) {
                 <li>
-                  <a [routerLink]="['/settings/shape', 'break', b.id]" class="tap flex items-center"
-                    >→ {{ name(b) }}</a
+                  <crest-item-row
+                    [title]="name(b)"
+                    [icon]="icon(b)"
+                    [link]="['/settings/shape', 'break', b.id]"
+                    [detail]="principles(b)"
                   >
-                  @for (p of children(b); track p.id) {
-                    <a
-                      [routerLink]="['/settings/shape', 'principle', p.id]"
-                      class="tap ml-6 flex items-center text-muted"
-                      >→ {{ name(p) }}</a
-                    >
-                  }
+                    @if (readOnly(b)) {
+                      <crest-lock-badge [quiet]="true" [text]="badge(b)" />
+                    }
+                  </crest-item-row>
                 </li>
               }
             </ul>
@@ -121,12 +129,13 @@ const COLUMNS = [
         }
       </div>
     } @else if (store.overview.error()) {
-      <crest-alert message="We couldn't load your config. Try again in a moment." />
+      <crest-notice tone="problem"
+        >We couldn't load your config. Try again in a moment.</crest-notice
+      >
     }`,
 })
 export class MapPage {
   protected readonly readOnly = isReadOnly;
-  protected readonly lockText = lockText;
   protected readonly store = inject(ShapeStore);
   private readonly destroyRef = inject(DestroyRef); // not inject()ed later: render callbacks have no context
   protected readonly columns = COLUMNS;
@@ -139,6 +148,7 @@ export class MapPage {
   );
 
   constructor() {
+    useWideFooter();
     // Re-measure when the data changes and whenever the board changes size.
     effect(() => {
       this.links();
@@ -151,6 +161,24 @@ export class MapPage {
       ro.observe(el);
       this.destroyRef.onDestroy(() => ro.disconnect());
     });
+  }
+
+  protected badge(i: ShapeItem): string {
+    return i.origin === 'builtin' ? 'Built in' : 'From your files';
+  }
+
+  protected whose(i: ShapeItem): string {
+    return i.origin === 'app' ? 'Yours' : this.badge(i);
+  }
+
+  protected icon(i: ShapeItem): string {
+    return String(i.data['icon'] ?? '') || 'circle';
+  }
+
+  protected principles(b: ShapeItem): string {
+    return this.children(b)
+      .map((p) => this.name(p))
+      .join(', ');
   }
 
   protected name(i: ShapeItem): string {

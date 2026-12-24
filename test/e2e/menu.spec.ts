@@ -394,7 +394,7 @@ test.describe('the phone menu', () => {
       await expect(sheet(page)).toBeVisible();
       await expect(more(page)).toHaveAttribute('aria-expanded', 'true');
       await expectFits(page, 'More sheet');
-      await sheet(page).getByRole('link', { name: 'OIDC' }).click();
+      await sheet(page).getByRole('link', { name: 'Sign-in' }).click();
       await expect(page).toHaveURL(/\/integrations\/authentication$/);
       await expect(sheet(page)).toBeHidden();
       await expect(more(page)).toHaveClass(/text-primary/);
@@ -443,7 +443,7 @@ test.describe('a member', () => {
             ? page.locator('crest-more-sheet')
             : page.locator('crest-sidebar nav');
         await expect(menu.locator('a[href="/integrations/notifications"]')).toBeAttached();
-        for (const gone of ['OIDC', 'General', 'Users', 'Shape'])
+        for (const gone of ['Sign-in', 'General', 'Users', 'Shape'])
           await expect(menu.getByText(gone)).toHaveCount(0);
       });
     });

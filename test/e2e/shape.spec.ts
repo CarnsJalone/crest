@@ -11,7 +11,7 @@ const fill = (where: Page | Locator, label: string, value: string) =>
 async function addBreakInSheet(page: Page, name: string, confirm = false) {
   await page.getByRole('button', { name: 'Add a break' }).click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByRole('button', { name: 'Make a new one' }).click();
+  await sheet.getByText('Make a new one').click();
   await fill(sheet, 'Name', name);
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
   if (confirm) await sheet.getByRole('button', { name: 'Save it' }).click();
@@ -63,7 +63,7 @@ test.describe('making things in the app, on a server of its own', () => {
       // The first save of a visit asks once; the id follows the name.
       await page.getByRole('button', { name: 'Add a break' }).click();
       const sheet = page.getByRole('dialog');
-      await sheet.getByRole('button', { name: 'Make a new one' }).click();
+      await sheet.getByText('Make a new one').click();
       await fill(sheet, 'Name', 'Roll your shoulders');
       await expect(sheet.getByLabel('Id', { exact: true })).toHaveValue('roll-your-shoulders');
       await sheet.getByRole('button', { name: 'Save', exact: true }).click();
@@ -144,7 +144,7 @@ test.describe('app mode: no config files at all', () => {
       await expect(page.getByText('There are no config files')).toBeVisible();
       await expect(page.getByText('From your config files')).toHaveCount(0);
       // What ships with crest is there from the start, marked and locked.
-      await expect(page.getByText('Built into crest').first()).toBeVisible();
+      await expect(page.getByText('Built in', { exact: true }).first()).toBeVisible();
       await expectFits(page, 'shape-app 1-empty');
 
       await addBreakInSheet(page, 'Hum a tune'); // no confirmation question in app mode
@@ -161,8 +161,8 @@ test.describe('app mode: no config files at all', () => {
 
       await page.goto('/shape');
       // The settings are editable here, and the greeting uses them.
-      await page.getByRole('link', { name: 'Name, greetings and check-ins' }).click();
-      await fill(page, 'Greetings (one per line)', 'Hello from the app.');
+      await page.getByRole('link', { name: 'Name and greetings' }).click();
+      await fill(page, 'Greetings', 'Hello from the app.');
       await page.getByRole('button', { name: 'Save' }).click();
       await expect(page.getByRole('status')).toContainText('Saved settings');
 

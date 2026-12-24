@@ -2,12 +2,20 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import type { Integration, IntegrationKind } from '../../core/api/models';
-import { PAGE } from '../../shared/page';
-import { AlertComponent } from '../../shared/ui/alert/alert.component';
-import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
+import { useWideFooter } from '../../layout/footer-wide';
+import { INTEGRATION_ITEMS } from '../../layout/nav';
+import { useTabs } from '../../layout/page-tabs';
+import { PAGE_SETTINGS } from '../../shared/page';
+import { AddRowComponent } from '../../shared/ui/add-row/add-row.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
-import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
-import { SwitchComponent } from '../../shared/ui/switch/switch.component';
+import { EmptyRowComponent } from '../../shared/ui/empty-row/empty-row.component';
+import { registerIcons } from '../../shared/ui/icon/icon-registry';
+import { KIT_ICONS } from '../../shared/ui/icon/kit-icons';
+import { NoticeComponent } from '../../shared/ui/notice/notice.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header/page-header.component';
+import { PageTabsComponent } from '../../shared/ui/page-tabs/page-tabs.component';
+import { SectionComponent } from '../../shared/ui/section/section.component';
+import { ServiceRowComponent } from '../../shared/ui/service-row/service-row.component';
 import { BrowserPushCard } from './browser-push.card';
 import { IntegrationsApi } from './integrations-api';
 
@@ -15,76 +23,95 @@ import { IntegrationsApi } from './integrations-api';
 @Component({
   selector: 'crest-notifications-page',
   imports: [
-    AlertComponent,
-    BackLinkComponent,
+    AddRowComponent,
     BrowserPushCard,
     ButtonComponent,
-    PageTitleComponent,
+    EmptyRowComponent,
+    NoticeComponent,
+    PageHeaderComponent,
+    PageTabsComponent,
     RouterLink,
-    SwitchComponent,
+    SectionComponent,
+    ServiceRowComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: PAGE },
-  template: `<crest-back-link to="/integrations" label="Integrations" />
-    <crest-page-title>Notifications</crest-page-title>
-    <p class="text-muted">
-      Services that can nudge you when a wave has been open a while. The message is always the same,
-      short and private: it never says what the wave was about.
-    </p>
-    <a class="w-fit underline underline-offset-4" routerLink="help"
-      >Setup and troubleshooting: what to configure, and what to check when nothing arrives</a
+  host: { class: PAGE_SETTINGS },
+  template: `<crest-page-tabs [items]="tabs()" label="Integrations" />
+    <crest-page-header
+      heading="Notifications"
+      sentence="A nudge when a wave has been open a while."
+      [back]="{ to: '/integrations', label: 'Integrations' }"
+      [inTabs]="true"
     >
+      <a actions crest-button variant="ghost" [strong]="true" icon="circle-help" routerLink="help">
+        Setup and troubleshooting
+      </a>
+    </crest-page-header>
     @if (failed()) {
-      <crest-alert message="Couldn't load your services. Try again in a moment." />
+      <crest-notice tone="problem"
+        >Couldn't load your services. Try again in a moment.</crest-notice
+      >
     }
     <crest-browser-push-card />
-    @if (loaded() && !items().length) {
-      <p class="rounded-2xl border border-dashed border-line-strong bg-raised p-4 text-muted">
-        Nothing connected yet. Notifications will show up inside crest, and nowhere else.
-      </p>
-    }
-    <ul class="flex flex-col gap-3">
-      @for (it of items(); track it.id) {
-        <li class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
-          <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <a
-              class="text-lg font-semibold underline-offset-4 hover:underline"
-              [routerLink]="[it.id]"
-              >{{ it.name }}</a
-            >
-            <span class="text-sm text-muted">{{ label(it.kind) }}</span>
-          </div>
-          @if (results()[it.id]; as r) {
-            <p class="text-sm" [class]="r.ok ? 'text-muted' : 'text-on-coral-soft'" role="status">
-              {{ r.ok ? 'Sent. Check your device.' : r.error }}
-            </p>
-          } @else if (it.last_error) {
-            <p class="text-sm text-on-coral-soft">Last try failed: {{ it.last_error }}</p>
-          }
-          <crest-switch
-            label="Send check-backs here"
-            [checked]="it.enabled"
-            (checkedChange)="toggle(it, $event)"
-          />
+    <crest-section
+      heading="Services"
+      description="Send the same short, private line somewhere else too. It never says what the wave was about."
+    >
+      @if (loaded() && !items().length) {
+        <crest-empty-row
+          text="Nothing connected yet. Notifications show up inside crest, and nowhere else."
+        >
           <div class="flex flex-wrap gap-2">
-            <button
-              crest-button
-              variant="secondary"
-              [disabled]="busy() === it.id"
-              (click)="test(it)"
-            >
-              Send a test
-            </button>
-            <a crest-button variant="ghost" [routerLink]="[it.id]">Edit</a>
+            @for (k of kinds(); track k.kind) {
+              <a
+                crest-button
+                variant="secondary"
+                size="compact"
+                icon="plus"
+                [routerLink]="['new', k.kind]"
+                >Add {{ k.label }}</a
+              >
+            }
           </div>
-        </li>
+        </crest-empty-row>
       }
-    </ul>
-    <div class="flex flex-wrap gap-2">
-      @for (k of kinds(); track k.kind) {
-        <a crest-button variant="ghost" [routerLink]="['new', k.kind]">Add {{ k.label }}</a>
+      @for (it of items(); track it.id) {
+        <crest-service-row
+          icon="nav-notifications"
+          [name]="it.name"
+          [detail]="label(it.kind)"
+          [problem]="it.last_error ? 'Last try failed: ' + it.last_error : ''"
+          [message]="message(it.id)"
+          switchLabel="Send check-backs here"
+          [checked]="it.enabled"
+          (toggled)="toggle(it, $event)"
+        >
+          <button
+            crest-button
+            variant="secondary"
+            size="compact"
+            [attr.aria-label]="'Send a test to ' + it.name"
+            [disabled]="busy() === it.id"
+            (click)="test(it)"
+          >
+            Send a test
+          </button>
+          <a
+            crest-button
+            variant="ghost"
+            size="compact"
+            [attr.aria-label]="'Edit ' + it.name"
+            [routerLink]="[it.id]"
+            >Edit</a
+          >
+        </crest-service-row>
       }
-    </div>`,
+      @if (items().length) {
+        @for (k of kinds(); track k.kind) {
+          <a crest-add-row [routerLink]="['new', k.kind]">Add {{ k.label }}</a>
+        }
+      }
+    </crest-section>`,
 })
 export class NotificationsPage {
   private readonly api = inject(IntegrationsApi);
@@ -95,7 +122,11 @@ export class NotificationsPage {
   protected readonly busy = signal('');
   protected readonly results = signal<Record<string, { ok: boolean; error?: string | null }>>({});
 
+  protected readonly tabs = useTabs(INTEGRATION_ITEMS);
+
   constructor() {
+    useWideFooter();
+    registerIcons(KIT_ICONS);
     void this.load();
   }
 
@@ -115,6 +146,11 @@ export class NotificationsPage {
 
   protected label = (kind: string): string =>
     this.kinds().find((k) => k.kind === kind)?.label ?? kind;
+
+  protected message(id: string): { text: string; ok: boolean } | null {
+    const r = this.results()[id];
+    return r ? { ok: r.ok, text: r.ok ? 'Sent. Check your device.' : (r.error ?? '') } : null;
+  }
 
   protected async toggle(it: Integration, enabled: boolean): Promise<void> {
     try {

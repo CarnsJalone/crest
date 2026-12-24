@@ -2,11 +2,15 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type { PushConfig } from '../../core/api/models';
-import { PAGE } from '../../shared/page';
-import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
+import { useWideFooter } from '../../layout/footer-wide';
+import { PAGE_SETTINGS } from '../../shared/page';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
+import { CheckRowComponent } from '../../shared/ui/check-row/check-row.component';
 import { CodeBlockComponent } from '../../shared/ui/code-block/code-block.component';
-import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header/page-header.component';
+import { RowComponent } from '../../shared/ui/row/row.component';
+import { SectionComponent } from '../../shared/ui/section/section.component';
+import { StepRowComponent } from '../../shared/ui/step-row/step-row.component';
 import { LOCAL_KEY, isAppleMobile } from './browser-push';
 
 export interface Check {
@@ -63,12 +67,12 @@ export function checks(f: Facts): Check[] {
       fix:
         f.permission === 'denied'
           ? 'They are blocked. Click the icon left of the address bar (site settings), set Notifications to Allow, then reload.'
-          : 'Press "Turn on notifications" on the Integrations page and choose Allow.',
+          : 'Switch on "Notify me here" on the Notifications page and choose Allow.',
     },
     {
       label: 'This browser is subscribed',
       ok: f.subscribed,
-      fix: 'Press "Turn on notifications" on the Integrations page. If it was on before, turn it off and on again.',
+      fix: 'Switch on "Notify me here" on the Notifications page. If it was on before, switch it off and on again.',
     },
   );
   return list;
@@ -92,172 +96,190 @@ const APPRISE_EMAIL = `mailtos://USER:APP_PASSWORD@example.org?smtp=smtp.example
 /** Integrations › Notifications › Setup and troubleshooting: live checks, then the steps behind them. */
 @Component({
   selector: 'crest-setup-help-page',
-  imports: [BackLinkComponent, ButtonComponent, CodeBlockComponent, PageTitleComponent],
+  imports: [
+    ButtonComponent,
+    CheckRowComponent,
+    CodeBlockComponent,
+    PageHeaderComponent,
+    RowComponent,
+    SectionComponent,
+    StepRowComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: PAGE },
-  template: `<crest-back-link to="/integrations/notifications" label="Notifications" />
-    <crest-page-title>Setup and troubleshooting</crest-page-title>
-    <p class="text-muted">
-      Two ways to hear "How's the water?" when crest isn't open: notifications in this browser
-      (nothing else to run), or a service such as email or a chat app, through Apprise. Neither
-      needs an email server unless you want the message by email.
-    </p>
+  host: { class: PAGE_SETTINGS },
+  template: `<crest-page-header
+      heading="Setup and troubleshooting"
+      sentence="Two ways to hear &quot;How's the water?&quot; when crest isn't open: notifications in this browser (nothing else to run), or a service such as email or a chat app, through Apprise. Neither needs an email server unless you want the message by email."
+      [back]="{ to: '/integrations/notifications', label: 'Notifications' }"
+    />
 
-    <section class="flex flex-col gap-3" aria-labelledby="check-h">
-      <h2 id="check-h" class="text-xl">Check this browser</h2>
+    <crest-section heading="Check this browser" description="What crest can see from here.">
       <p class="sr-only" role="status">{{ summary() }}</p>
       @if (list(); as items) {
-        <ul class="flex flex-col gap-2">
+        <ul class="divide-y divide-line">
           @for (c of items; track c.label) {
-            <li class="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-3">
-              <p class="flex gap-2">
-                <span aria-hidden="true" [class]="c.ok ? 'text-primary' : 'text-on-coral-soft'">{{
-                  c.ok ? '✓' : '✕'
-                }}</span>
-                <span
-                  >{{ c.label }}<span class="sr-only">: {{ c.ok ? 'yes' : 'no' }}</span></span
-                >
-              </p>
-              @if (!c.ok) {
-                <p class="text-sm text-muted">{{ c.fix }}</p>
-              }
-            </li>
+            <li><crest-check-row [ok]="c.ok" [label]="c.label" [fix]="c.fix" /></li>
           }
         </ul>
       } @else {
-        <p class="text-muted">Checking…</p>
+        <p class="p-4 text-muted">Checking…</p>
       }
-      <button crest-button variant="secondary" class="w-fit" (click)="run()">Check again</button>
-    </section>
+      <crest-row label="Changed something?">
+        <button crest-button variant="secondary" size="compact" (click)="run()">Check again</button>
+      </crest-row>
+    </crest-section>
 
-    <section class="flex flex-col gap-3" aria-labelledby="push-h">
-      <h2 id="push-h" class="text-xl">Browser notifications, step by step</h2>
-      <ol class="flex list-decimal flex-col gap-4 pl-6">
-        <li class="flex flex-col gap-2">
-          <p>
-            <strong>Tell crest its address.</strong> On this computer there is nothing to set. When
-            crest is deployed, set <code>CREST_PUBLIC_URL</code> to its https address. Push services
-            (Google, Apple, Mozilla, Microsoft) ask every sender for a contact, in case something
-            goes wrong, and crest gives them that address. No email is sent, and nothing personal is
-            shared.
-          </p>
-          <crest-code-block [text]="envPush" label="Settings for browser notifications" />
-          <p class="text-sm text-muted">
-            Restart crest after changing it. Safari on a Mac refuses the built-in contact when you
-            test against localhost: use Chrome or Firefox, or set
-            <code>CREST_VAPID_SUBJECT</code> to a <code>mailto:</code> address you own. The key pair
-            that signs each push (VAPID) is made for you on first use and kept in the database; you
-            never type it. To use your own, set <code>CREST_VAPID_PRIVATE_KEY</code> to a P-256
-            private key in PEM form. Changing the key (or starting a new database) means every
-            browser has to turn notifications on again.
-          </p>
-        </li>
-        <li class="flex flex-col gap-2">
-          <p>
-            <strong>Run the app with its notification worker.</strong> Notifications arrive through
-            a service worker. <code>ng serve</code> (port 4200) has a push-only one, handy while
-            developing. The production build adds the offline app cache.
-          </p>
-          <crest-code-block [text]="prodRun" label="Build and start crest" />
-        </li>
-        <li class="flex flex-col gap-2">
-          <p>
-            <strong>Use a secure address.</strong> On this computer,
-            <code>http://localhost:8000</code> counts as secure. A phone needs HTTPS: put crest
-            behind a reverse proxy with a certificate (Caddy, nginx, a tunnel such as Tailscale
-            Serve or Cloudflare Tunnel), then set <code>CREST_PUBLIC_URL</code> to that address.
-          </p>
-        </li>
-        <li class="flex flex-col gap-2">
-          <p>
-            <strong>Turn it on in each browser.</strong> Integrations › This browser › Turn on
-            notifications, choose Allow, then Send a test.
-          </p>
-          <ul class="flex list-disc flex-col gap-1 pl-5 text-muted">
-            <li><strong class="text-ink">Android:</strong> works with the browser closed.</li>
-            <li>
-              <strong class="text-ink">iPhone and iPad (iOS 16.4+):</strong> only from the Home
-              Screen. In Safari: Share › Add to Home Screen, open crest from the icon, then turn it
-              on there.
-            </li>
-            <li>
-              <strong class="text-ink">Windows, Mac, Linux:</strong> the browser has to be running
-              (on a Mac, closing its windows is fine). In Chrome or Edge, "Continue running
-              background apps when the browser is closed" keeps it going.
-            </li>
-          </ul>
-        </li>
-      </ol>
-    </section>
-
-    <section class="flex flex-col gap-3" aria-labelledby="apprise-h">
-      <h2 id="apprise-h" class="text-xl">Email, chat and other services (Apprise)</h2>
-      <p>
-        Apprise is a small server that forwards one message to almost anything: email, Telegram,
-        Signal, Discord, ntfy, Pushover and more. Email is the one place SMTP comes in, and it lives
-        in Apprise, not in crest.
-      </p>
-      <ol class="flex list-decimal flex-col gap-3 pl-6">
-        <li class="flex flex-col gap-2">
-          <p>
-            Run Apprise's API server somewhere crest can reach. Port 8001 here, since crest uses
-            8000; in crest, its address is then <code>http://localhost:8001</code>.
-          </p>
-          <crest-code-block [text]="appriseRun" label="Run Apprise" />
-        </li>
-        <li class="flex flex-col gap-2">
-          <p>
-            Write the address of each service as an Apprise URL. For email, use your provider's SMTP
-            server and an app password (not your normal one):
-          </p>
-          <crest-code-block [text]="appriseEmail" label="An Apprise email URL" />
-          <p class="text-sm text-muted">
-            Every service's URL format is in the Apprise wiki (github.com/caronc/apprise/wiki).
-          </p>
+    <crest-section heading="Browser notifications" description="Nothing else to run.">
+      <ol class="divide-y divide-line">
+        <li>
+          <crest-step-row [number]="1" heading="Tell crest its address">
+            <p class="text-muted">
+              On this computer there is nothing to set. When crest is deployed, set
+              <code>CREST_PUBLIC_URL</code> to its https address. Push services (Google, Apple,
+              Mozilla, Microsoft) ask every sender for a contact, in case something goes wrong, and
+              crest gives them that address. No email is sent, and nothing personal is shared.
+            </p>
+            <crest-code-block
+              [inline]="true"
+              [text]="envPush"
+              label="Settings for browser notifications"
+            />
+            <p class="text-sm text-muted">
+              Restart crest after changing it. Safari on a Mac refuses the built-in contact when you
+              test against localhost: use Chrome or Firefox, or set
+              <code>CREST_VAPID_SUBJECT</code> to a <code>mailto:</code> address you own. The key
+              pair that signs each push (VAPID) is made for you on first use and kept in the
+              database; you never type it. To use your own, set
+              <code>CREST_VAPID_PRIVATE_KEY</code> to a P-256 private key in PEM form. Changing the
+              key (or starting a new database) means every browser has to turn notifications on
+              again.
+            </p>
+          </crest-step-row>
         </li>
         <li>
-          <p>
-            In crest: Integrations › Add Apprise. Give its address, then either a saved config key
-            or the URLs. Save, then Send a test.
-          </p>
+          <crest-step-row [number]="2" heading="Run the app with its notification worker">
+            <p class="text-muted">
+              Notifications arrive through a service worker. <code>ng serve</code> (port 4200) has a
+              push-only one, handy while developing. The production build adds the offline app
+              cache.
+            </p>
+            <crest-code-block [inline]="true" [text]="prodRun" label="Build and start crest" />
+          </crest-step-row>
+        </li>
+        <li>
+          <crest-step-row [number]="3" heading="Use a secure address">
+            <p class="text-muted">
+              On this computer, <code>http://localhost:8000</code> counts as secure. A phone needs
+              HTTPS: put crest behind a reverse proxy with a certificate (Caddy, nginx, a tunnel
+              such as Tailscale Serve or Cloudflare Tunnel), then set <code>CREST_PUBLIC_URL</code>
+              to that address.
+            </p>
+          </crest-step-row>
+        </li>
+        <li>
+          <crest-step-row [number]="4" heading="Turn it on in each browser">
+            <p class="text-muted">
+              Integrations › Notifications: switch on "Notify me here", choose Allow, then Send a
+              test.
+            </p>
+            <ul class="flex list-disc flex-col gap-1 pl-5 text-muted">
+              <li><strong class="text-ink">Android:</strong> works with the browser closed.</li>
+              <li>
+                <strong class="text-ink">iPhone and iPad (iOS 16.4+):</strong> only from the Home
+                Screen. In Safari: Share › Add to Home Screen, open crest from the icon, then turn
+                it on there.
+              </li>
+              <li>
+                <strong class="text-ink">Windows, Mac, Linux:</strong> the browser has to be running
+                (on a Mac, closing its windows is fine). In Chrome or Edge, "Continue running
+                background apps when the browser is closed" keeps it going.
+              </li>
+            </ul>
+          </crest-step-row>
         </li>
       </ol>
-    </section>
+    </crest-section>
 
-    <section class="flex flex-col gap-3" aria-labelledby="signin-h">
-      <h2 id="signin-h" class="text-xl">Sign-in providers (admins)</h2>
-      <p>
-        Integrations › OIDC lets people sign in with Authelia, Authentik, Keycloak, Pocket ID or any
-        OpenID Connect provider.
-      </p>
-      <ol class="flex list-decimal flex-col gap-2 pl-6">
+    <crest-section
+      heading="Email, chat and others"
+      description="Apprise forwards one message to almost anything: email, Telegram, Signal, Discord, ntfy, Pushover and more. Email is the one place SMTP comes in, and it lives in Apprise, not in crest."
+    >
+      <ol class="divide-y divide-line">
         <li>
-          In your provider, add crest as a client and paste the redirect address shown on the form.
+          <crest-step-row [number]="1" heading="Run Apprise somewhere crest can reach">
+            <p class="text-muted">
+              Apprise's API server. Port 8001 here, since crest uses 8000; in crest, its address is
+              then <code>http://localhost:8001</code>.
+            </p>
+            <crest-code-block [inline]="true" [text]="appriseRun" label="Run Apprise" />
+          </crest-step-row>
         </li>
-        <li>Paste the issuer, client ID and client secret here, and press Check it.</li>
         <li>
-          To make some people admins, list a group under Admin groups. Keycloak's roles live in
-          realm_access.roles.
+          <crest-step-row [number]="2" heading="Write each service as an Apprise URL">
+            <p class="text-muted">
+              For email, use your provider's SMTP server and an app password (not your normal one):
+            </p>
+            <crest-code-block [inline]="true" [text]="appriseEmail" label="An Apprise email URL" />
+            <p class="text-sm text-muted">
+              Every service's URL format is in the Apprise wiki (github.com/caronc/apprise/wiki).
+            </p>
+          </crest-step-row>
+        </li>
+        <li>
+          <crest-step-row [number]="3" heading="Add it in crest">
+            <p class="text-muted">
+              Integrations › Notifications › Add Apprise. Give its address, then either a saved
+              config key or the URLs. Save, then Send a test.
+            </p>
+          </crest-step-row>
         </li>
       </ol>
-      <p class="text-muted">
-        If you are ever locked out, run <code>crest auth local-login on</code> on the machine that
-        runs crest to bring password sign-in back. If crest sits behind a proxy, set
-        CREST_PUBLIC_URL to the address people use.
-      </p>
-    </section>
+    </crest-section>
 
-    <section class="flex flex-col gap-3" aria-labelledby="trouble-h">
-      <h2 id="trouble-h" class="text-xl">When it doesn't arrive</h2>
-      <dl class="flex flex-col gap-3">
+    <crest-section
+      heading="Sign-in providers"
+      description="For admins. Integrations › Sign-in lets people sign in with Authelia, Authentik, Keycloak, Pocket ID or any OpenID Connect provider."
+    >
+      <ol class="divide-y divide-line">
+        <li>
+          <crest-step-row [number]="1" heading="Add crest as a client in your provider">
+            <p class="text-muted">Paste the redirect address shown on the form.</p>
+          </crest-step-row>
+        </li>
+        <li>
+          <crest-step-row [number]="2" heading="Paste the issuer, client ID and secret">
+            <p class="text-muted">Then press Check it.</p>
+          </crest-step-row>
+        </li>
+        <li>
+          <crest-step-row [number]="3" heading="Choose who is an admin">
+            <p class="text-muted">
+              To make some people admins, list a group under Admin groups. Keycloak's roles live in
+              realm_access.roles.
+            </p>
+          </crest-step-row>
+        </li>
+      </ol>
+      <div class="flex flex-col gap-0.5 p-4 @xl:px-6">
+        <h3 class="font-sans font-semibold">Locked out?</h3>
+        <p class="text-muted">
+          Run <code>crest auth local-login on</code> on the machine that runs crest to bring
+          password sign-in back. If crest sits behind a proxy, set CREST_PUBLIC_URL to the address
+          people use.
+        </p>
+      </div>
+    </crest-section>
+
+    <crest-section heading="When it doesn't arrive" description="The usual causes.">
+      <dl class="divide-y divide-line">
         @for (t of troubles; track t.q) {
-          <div class="flex flex-col gap-1 rounded-2xl bg-sand p-4 text-on-sand">
+          <div class="flex flex-col gap-0.5 p-4 @xl:px-6">
             <dt class="font-semibold">{{ t.q }}</dt>
-            <dd>{{ t.a }}</dd>
+            <dd class="text-muted">{{ t.a }}</dd>
           </div>
         }
       </dl>
-    </section>`,
+    </crest-section>`,
 })
 export class SetupHelpPage {
   private readonly http = inject(HttpClient);
@@ -283,10 +305,10 @@ export class SetupHelpPage {
     },
     {
       q: '"That browser is no longer subscribed"',
-      a: 'The browser dropped its subscription (cleared site data, reinstalled, or the key changed). Turn notifications on again in that browser.',
+      a: 'The browser dropped its subscription (cleared site data, reinstalled, or the key changed). Switch "Notify me here" on again in that browser.',
     },
     {
-      q: '"Turn on notifications" does nothing',
+      q: '"Notify me here" switches itself back off',
       a: 'The browser has blocked the request. Allow notifications in the site settings (the icon left of the address bar), reload, and try again. Private windows often cannot receive pushes at all.',
     },
     {
@@ -304,6 +326,7 @@ export class SetupHelpPage {
   ];
 
   constructor() {
+    useWideFooter();
     void this.run();
   }
 

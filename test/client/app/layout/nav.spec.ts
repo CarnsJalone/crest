@@ -18,7 +18,7 @@ describe('nav', () => {
   });
 
   it('lists the sub-pages, each under its parent path', () => {
-    expect(labels(INTEGRATION_ITEMS)).toEqual(['Notifications', 'OIDC']);
+    expect(labels(INTEGRATION_ITEMS)).toEqual(['Notifications', 'Sign-in']);
     expect(labels(SETTINGS_ITEMS)).toEqual(['Account', 'General', 'Users', 'Shape']);
     for (const item of NAV_GROUPS.flat())
       for (const child of item.children ?? [])

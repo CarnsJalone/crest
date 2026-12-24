@@ -52,6 +52,8 @@ const button = (el: HTMLElement, text: string): HTMLButtonElement =>
   Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
     (b) => b.textContent?.trim() === text,
   )!;
+const row = (el: HTMLElement, name: string): HTMLButtonElement =>
+  el.querySelector<HTMLButtonElement>(`ul button[aria-label="Edit ${name}"]`)!;
 const fill = (input: HTMLInputElement, value: string): void => {
   input.value = value;
   input.dispatchEvent(new Event('input'));
@@ -64,7 +66,7 @@ describe('UsersPage', () => {
     expect(text).toContain('Sam');
     expect(text).toContain('Admin');
     expect(text).toContain('Switched off');
-    expect(text).toContain('password, Authelia');
+    expect(text).toContain('Password, Authelia');
     expect(text).toContain('Has not signed in yet');
   });
 
@@ -105,9 +107,7 @@ describe('UsersPage', () => {
 
   it('edits someone: makes them an admin', async () => {
     const { f, http, el } = await setup();
-    Array.from(el.querySelectorAll<HTMLButtonElement>('ul button'))
-      .find((b) => b.textContent!.includes('Jo'))!
-      .click();
+    row(el, 'Jo').click();
     el.querySelector<HTMLButtonElement>('dialog [role=switch]')!.click(); // Admin
     await f.whenStable();
     button(el, 'Save').click();
@@ -131,20 +131,18 @@ describe('UsersPage', () => {
       .flush({ code: 'last_admin' }, { status: 409, statusText: 'Conflict' });
     await settle();
     await f.whenStable();
-    expect(el.querySelector('dialog crest-alert')!.textContent).toContain('at least one admin');
+    expect(el.querySelector('dialog [role=alert]')!.textContent).toContain('at least one admin');
   });
 
   it('asks twice before deleting, and cannot delete yourself', async () => {
     const { f, http, el } = await setup();
-    el.querySelector<HTMLButtonElement>('ul button')!.click(); // Sam, the signed-in admin
+    row(el, 'Sam').click(); // Sam, the signed-in admin
     await f.whenStable();
-    expect(button(el, 'Delete this user')).toBeUndefined();
+    expect(el.querySelector('[aria-label="Delete this user"]')).toBeNull();
     el.querySelector('dialog')!.dispatchEvent(new Event('close'));
-    Array.from(el.querySelectorAll<HTMLButtonElement>('ul button'))
-      .find((b) => b.textContent!.includes('Jo'))!
-      .click();
+    row(el, 'Jo').click();
     await f.whenStable();
-    button(el, 'Delete this user').click();
+    el.querySelector<HTMLButtonElement>('[aria-label="Delete this user"]')!.click();
     await f.whenStable();
     expect(el.textContent).toContain("It can't be undone");
     http.expectNone('/api/v1/users/u2');
@@ -157,13 +155,14 @@ describe('UsersPage', () => {
 
   it('sets a new password, signing the person out everywhere', async () => {
     const { f, http, el } = await setup();
-    Array.from(el.querySelectorAll<HTMLButtonElement>('ul button'))
-      .find((b) => b.textContent!.includes('Jo'))!
-      .click();
+    row(el, 'Jo').click();
     await f.whenStable();
-    fill(el.querySelector<HTMLInputElement>('dialog section input')!, 'a fresh password');
+    button(el, 'Set password').click(); // the row: opens the second pop-up
     await f.whenStable();
-    button(el, 'Set password').click();
+    expect(el.querySelectorAll('dialog[open]')).toHaveLength(1);
+    fill(el.querySelector<HTMLInputElement>('#reset-form input')!, 'a fresh password');
+    await f.whenStable();
+    el.querySelector<HTMLButtonElement>('button[form=reset-form]')!.click();
     const req = http.expectOne('/api/v1/users/u2/password');
     expect(req.request.body).toEqual({ password: 'a fresh password' });
     req.flush(null, { status: 204, statusText: 'No Content' });

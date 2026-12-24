@@ -99,13 +99,24 @@ describe('AccountPage', () => {
     expect(TestBed.inject(AuthStore).me()?.display_name).toBe('Sammy');
   });
 
+  it('Undo puts the name and time zone back to the saved ones', async () => {
+    const { f, el } = await setup();
+    const [name] = Array.from(el.querySelectorAll<HTMLInputElement>('form input'));
+    expect(buttons(el, 'Undo')).toHaveLength(0);
+    name!.value = 'Sammy';
+    name!.dispatchEvent(new Event('input'));
+    await f.whenStable();
+    buttons(el, 'Undo')[0]!.click();
+    await f.whenStable();
+    expect(name!.value).toBe('Sam');
+    expect(el.textContent).toContain('Nothing to save');
+  });
+
   it('lists devices, marks this one, and can sign another out', async () => {
     const { f, http, el } = await setup();
     expect(el.textContent).toContain('This device');
     expect(el.textContent).toContain('Safari on iPhone');
-    buttons(el, 'Sign out')
-      .find((b) => b.closest('li'))!
-      .click();
+    el.querySelector<HTMLButtonElement>('[aria-label="Sign out Safari on iPhone"]')!.click();
     http
       .expectOne('/api/v1/auth/me/sessions/d2')
       .flush(null, { status: 204, statusText: 'No Content' });
@@ -116,9 +127,9 @@ describe('AccountPage', () => {
 
   it('offers only providers not yet connected, and links through the API', async () => {
     const { el } = await setup();
-    const connect = buttons(el, 'Connect');
+    const connect = buttons(el, 'Connect').filter((b) => b.tagName === 'A');
     expect(connect).toHaveLength(1);
-    expect(connect[0]!.textContent).toContain('Keycloak');
+    expect(connect[0]!.getAttribute('aria-label')).toBe('Connect Keycloak');
     expect(connect[0]!.getAttribute('href')).toBe(
       '/api/v1/auth/oidc/kc/link?next=%2Fsettings%2Faccount',
     );
@@ -132,7 +143,7 @@ describe('AccountPage', () => {
       .flush({ code: 'invalid' }, { status: 422, statusText: 'x' });
     await settle();
     await f.whenStable();
-    expect(el.querySelector('crest-alert')).not.toBeNull();
+    expect(el.querySelector('[role=alert]')).not.toBeNull();
     expect(el.textContent).not.toContain('Disconnected.');
   });
 
@@ -177,7 +188,7 @@ describe('AccountPage', () => {
       .flush({ code: 'bad_credentials' }, { status: 401, statusText: 'x' });
     await settle();
     await f.whenStable();
-    expect(el.querySelector('dialog crest-alert')!.textContent).toContain(
+    expect(el.querySelector('dialog [role=alert]')!.textContent).toContain(
       "isn't your current password",
     );
   });
@@ -193,6 +204,6 @@ describe('AccountPage', () => {
     expect(a.el.textContent).toContain('Connected.');
     TestBed.resetTestingModule();
     const b = await setup(ME, '/settings/account?error=not_allowed');
-    expect(b.el.querySelector('crest-alert')!.textContent).toContain("isn't allowed");
+    expect(b.el.querySelector('[role=alert]')!.textContent).toContain("isn't allowed");
   });
 });

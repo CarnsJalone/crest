@@ -27,12 +27,22 @@ function setup(inputs: { disabled?: string[]; query?: string } = {}) {
   return { el: f.nativeElement as HTMLElement, picked };
 }
 
+/** A row's pieces of text, in order. */
+const words = (b: Element) =>
+  Array.from(b.querySelectorAll('span span'))
+    .map((e) => e.textContent?.trim())
+    .filter(Boolean)
+    .join(' ');
+
 describe('ItemChooserComponent', () => {
-  it('groups the items and leaves out empty groups', () => {
+  it('lists the groups in order, each row saying which it is in', () => {
     const { el } = setup();
-    const heads = Array.from(el.querySelectorAll('h3')).map((h) => h.textContent?.trim());
-    expect(heads).toEqual(['Yours', 'Built into crest']);
-    expect(el.querySelectorAll('button')).toHaveLength(3);
+    const rows = Array.from(el.querySelectorAll('button')).map(words);
+    expect(rows).toEqual([
+      'Porch Sit outside Yours',
+      'Short walk Built into crest',
+      'Cold water Splash your face Built into crest',
+    ]);
   });
 
   it('chooses an item', () => {
@@ -45,7 +55,6 @@ describe('ItemChooserComponent', () => {
     expect(setup({ query: 'SPLASH' }).el.textContent).toContain('Cold water');
     const { el } = setup({ query: 'porch' });
     expect(el.querySelectorAll('button')).toHaveLength(1);
-    expect(el.querySelectorAll('h3')).toHaveLength(1);
   });
 
   it('says so when nothing matches', () => {
