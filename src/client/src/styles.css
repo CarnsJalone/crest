@@ -277,6 +277,10 @@
     position: relative;
     isolation: isolate;
   }
+  /* A pressed row fills but keeps its size (.tap shrinks): the wave above it does not move. */
+  .tide-row:active {
+    scale: none;
+  }
   /* The water fills the row from the wave above it to the wave below it, so it is cut along both
      (same tile and phase as the rule). The 6px above belong to the row before: no pointer there. */
   .tide-fill {
