@@ -84,6 +84,12 @@ cd src/client && npm ci && npm start                                            
 You need [uv](https://docs.astral.sh/uv/) and Node 22+. Everything else (checks, e2e, the
 production-style build) is in [docs/dev.md](docs/dev.md).
 
+## AI
+
+Yes, this project was built using the help of Anthropic LLMs.
+Yes, a humans mind still guided the solution architecture.
+Yes, the quality of source code is much higher because of LLMs than otherwise acheivable by a single human contributor.
+
 ## More
 
 - [docs/config.md](docs/config.md): your own swells, breaks and principles, and the editor in the app
