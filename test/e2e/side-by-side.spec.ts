@@ -175,7 +175,7 @@ test('a missing file sets an app swell aside, and the app still starts', async (
 
   // It is not offered in a wave.
   await page.goto(`${second.url}/`);
-  await page.getByRole('button', { name: 'Riding a wave' }).click();
+  await page.getByRole('button', { name: /There's a wave swelling/ }).click();
   await expect(page.getByRole('button', { name: 'Tides' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'On edge', exact: true })).toHaveCount(0);
   await ctx.close();

@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
-import type { BreakRun, Session } from '../../../core/api/models';
+import type { BreakRun, Session, StillRiding } from '../../../core/api/models';
 import type { ExtendMinutes } from '../../../shared/ui/extend-chips/extend-chips.component';
 
 const V1 = '/api/v1';
@@ -25,11 +25,22 @@ export class BreakApi {
     return this.http.post<void>(`${V1}/sessions/${sid}/breaks/active/finish`, { result: 'done' });
   }
 
-  /** "I'm still riding": the wave stays open; the rating belongs to the break just finished. */
-  stillRiding(sid: string, intensity: number | null): Observable<Session> {
-    return this.http.post<Session>(`${V1}/sessions/${sid}/still-riding`, {
-      ...(intensity !== null && { intensity }),
-    });
+  /** "Another random break" on this wave. */
+  capsize(sid: string): Observable<Session> {
+    return this.http.post<Session>(`${V1}/sessions/${sid}/capsize`, {});
+  }
+
+  /** "Try a different one": swap the running capsize break. */
+  swap(sid: string): Observable<BreakRun> {
+    return this.http.post<BreakRun>(`${V1}/sessions/${sid}/breaks/active/swap`, {});
+  }
+
+  /**
+   * "I'm still riding": the wave stays open; the ratings belong to the break just finished. Send
+   * only what has a value.
+   */
+  stillRiding(sid: string, body: StillRiding): Observable<Session> {
+    return this.http.post<Session>(`${V1}/sessions/${sid}/still-riding`, body);
   }
 
   /** The app showed the break-timer check-back, so nothing else needs to send it. */

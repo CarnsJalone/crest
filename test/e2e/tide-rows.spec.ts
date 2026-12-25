@@ -67,7 +67,7 @@ test('a pressed row keeps its size, so the water still meets both waves', async 
 
 test('focusing a swell fills it the same way', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Riding a wave' }).click();
+  await page.getByRole('button', { name: /There's a wave swelling/ }).click();
   const swell = page.getByRole('button', { name: 'Stressed or on edge' });
   await expect(swell).toBeVisible();
   await page.keyboard.press('Tab');

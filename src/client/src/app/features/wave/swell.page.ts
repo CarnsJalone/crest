@@ -85,7 +85,12 @@ export class SwellPage {
 
   /** The breaks this wave has already run (they stay selectable). */
   protected readonly tried = computed(
-    () => new Set((this.store.session()?.break_runs ?? []).map((r) => r.break_id)),
+    () =>
+      new Set(
+        (this.store.session()?.break_runs ?? [])
+          .filter((r) => r.result !== 'skipped') // swapped away: never tried
+          .map((r) => r.break_id),
+      ),
   );
 
   /** The break being lit by "I can't decide" (an id). */

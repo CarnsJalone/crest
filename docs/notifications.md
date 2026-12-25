@@ -29,6 +29,9 @@ check-back does exactly that. Pressing Done resolves the timer and schedules a f
 "I'm still riding" keeps that check-back (the wave stays open); starting the next break cancels it
 as usual. Closing the wave resolves everything.
 
+A break started by **I'm about to capsize** has the same timer check-back. **Try a different one**
+resolves it and starts the new break's.
+
 A break-timer notification opens the break page (where Done and more time live), not the close page.
 
 ## The open app always goes first

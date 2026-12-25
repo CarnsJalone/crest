@@ -1,8 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import type { Session } from '../../../../../src/client/src/app/core/api/models';
+import { errorInterceptor } from '../../../../../src/client/src/app/core/http/error.interceptor';
 import { settle } from '../../../testing';
 import { HomeStore } from '../../../../../src/client/src/app/features/home/home.store';
 
@@ -22,7 +23,12 @@ const session = (over: Partial<Session>): Session => ({
 
 async function setup(open: { session: Session | null; check_back_due: boolean }) {
   TestBed.configureTestingModule({
-    providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), HomeStore],
+    providers: [
+      provideHttpClient(withInterceptors([errorInterceptor])),
+      provideHttpClientTesting(),
+      provideRouter([]),
+      HomeStore,
+    ],
   });
   const http = TestBed.inject(HttpTestingController);
   const router = TestBed.inject(Router);
@@ -74,6 +80,32 @@ describe('HomeStore', () => {
     http.expectOne('/api/v1/sessions').flush(session({ id: 'new1' }));
     await done;
     expect(nav).toHaveBeenCalledWith(['/s', 'new1']);
+  });
+
+  it('capsize posts once and opens the running break', async () => {
+    const { store, http, nav } = await setup({ session: null, check_back_due: false });
+    const done = store.capsize();
+    expect(store.busy()).toBe(true);
+    const req = http.expectOne('/api/v1/capsize');
+    expect(req.request.method).toBe('POST');
+    req.flush(session({ id: 'new1', active_break: { break_id: 'walk' } as never }));
+    await done;
+    expect(nav).toHaveBeenCalledWith(['/s', 'new1', 'b', 'walk']);
+    expect(store.busy()).toBe(false);
+  });
+
+  it('a failed capsize shows the error and frees the buttons', async () => {
+    const { store, http, nav } = await setup({ session: null, check_back_due: false });
+    const done = store.capsize();
+    http
+      .expectOne('/api/v1/capsize')
+      .flush({ detail: 'x', code: 'invalid' }, { status: 422, statusText: 'x' });
+    await done;
+    await settle();
+    http.expectOne('/api/v1/sessions/open').flush({ session: null, check_back_due: false });
+    expect(store.error()).not.toBeNull();
+    expect(store.busy()).toBe(false);
+    expect(nav).not.toHaveBeenCalled();
   });
 
   it('"I rode it out" on the check-back card closes the wave', async () => {

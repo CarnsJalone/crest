@@ -6,7 +6,7 @@ import { expect, test } from './fixtures';
 
 test('a swell that does not rate skips the rating', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Riding a wave' }).click();
+  await page.getByRole('button', { name: /There's a wave swelling/ }).click();
   await page.getByRole('button', { name: 'Something caught you off guard' }).click();
   await expect(page.getByRole('heading', { name: 'Something caught you off guard' })).toBeVisible();
   await page.getByRole('link', { name: 'Splash cold water' }).click();
@@ -22,7 +22,7 @@ test('principles are logged only when the sheet opens', async ({ page }) => {
     if (r.url().endsWith('/events')) posted.push(r.url());
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Riding a wave' }).click();
+  await page.getByRole('button', { name: /There's a wave swelling/ }).click();
   await page.getByRole('button', { name: 'Stressed or on edge' }).click();
   await page.getByRole('button', { name: 'Skip rating' }).click();
   await expect(page.getByRole('button', { name: 'Remember why' })).toBeVisible();
@@ -46,7 +46,7 @@ test('principles are logged only when the sheet opens', async ({ page }) => {
 
 test('back, then resubmit, is not a dead end', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Riding a wave' }).click();
+  await page.getByRole('button', { name: /There's a wave swelling/ }).click();
   await page.getByRole('button', { name: 'Stressed or on edge' }).click();
   await page.getByRole('button', { name: 'Skip rating' }).click();
   await page.getByRole('link', { name: 'Take a short walk' }).click();
@@ -54,7 +54,7 @@ test('back, then resubmit, is not a dead end', async ({ page }) => {
   await page.getByRole('button', { name: 'I rode it out' }).click();
   await expect(page.getByRole('heading', { name: 'You rode it out.' })).toBeVisible();
   await page.goBack(); // the close page: its wave is over, so the app sends you home
-  await expect(page.getByRole('button', { name: 'Riding a wave' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /There's a wave swelling/ })).toBeVisible();
   await expect(page.getByText('That step already happened')).toHaveCount(0);
 });
 

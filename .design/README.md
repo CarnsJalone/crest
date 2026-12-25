@@ -15,6 +15,7 @@ Every design is a light and dark pair: light on the left, dark beside it.
 | Foundations | The colour tokens and the type scale. |
 | Components | One empty section per component in `src/client/src/app/shared/ui/`, and `layout/sidebar`: the menu, its rows, the phone header, bottom nav and sheet, and the menu icons. `layout/settings` is the kit for every settings and integrations page: page header, tabs, sections, rows, buttons, fields, pop-ups, item rows, steps and the map's nodes, with its rules written beside it. |
 | Mobile | A 393×852 light and dark pair per screen, the phone menu included. Settings pages are drawn at their full scroll height. |
+| Core Loop | The three ways in from Home (a wave swelling, about to capsize, calm waters) as flows: one card per step holding its light and dark pair, joined by labelled arrows. Phone (393×852) on top, desktop (1440×1024, cards named `Desktop: …`) below. Its parts are in `layout/core-loop` on Components. |
 | Desktop | A 1440×1024 light and dark pair per screen, the menu states included (the short-window one is 580 high; a page with more to show is taller). Below the menu states: every settings, integrations and Shape page, one frame holding the small pop-ups, then sign-in, first account and not found. |
 | Logo | The logo: the wave c and the crest wordmark (components), their variations, the dark versions, app icons and usage. |
 | Scratch | Room to try things. Holds the two Account layouts that were not chosen (options B and C). |

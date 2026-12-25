@@ -4,16 +4,26 @@ import { LayoutService } from '../../layout/layout.service';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
+import { SeaButtonComponent } from '../../shared/ui/sea-button/sea-button.component';
 import { TypedTextComponent } from '../../shared/ui/typed-text/typed-text.component';
+import { resumePath } from '../wave/wave-path';
 import { PAGE } from '../../shared/page';
 import { HomeStore } from './home.store';
 
 @Component({
   selector: 'crest-home',
-  imports: [AlertComponent, ButtonComponent, PageTitleComponent, RouterLink, TypedTextComponent],
+  imports: [
+    AlertComponent,
+    ButtonComponent,
+    PageTitleComponent,
+    RouterLink,
+    SeaButtonComponent,
+    TypedTextComponent,
+  ],
   providers: [HomeStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: PAGE },
+  // On phones the last lines sit right above the bottom nav, without scrolling.
+  host: { class: PAGE + ' -mb-8 lg:mb-0' },
   template: `<crest-page-title>
       @if (store.greeting.value(); as g) {
         <crest-typed-text [text]="g.text" />
@@ -33,12 +43,7 @@ import { HomeStore } from './home.store';
         <button crest-button [full]="true" [disabled]="store.busy()" (click)="store.rodeIt()">
           I rode it out
         </button>
-        <a
-          crest-button
-          variant="secondary"
-          [full]="true"
-          [routerLink]="wave.swell_id ? ['/s', wave.id, 'w'] : ['/s', wave.id]"
-        >
+        <a crest-button variant="secondary" [full]="true" [routerLink]="resume(wave)">
           Still riding it
         </a>
         <a
@@ -52,32 +57,43 @@ import { HomeStore } from './home.store';
         </a>
       </section>
     }
-    @if (!store.wave()) {
-      <div class="mt-auto flex flex-col gap-3">
+    <div class="flex flex-col gap-3">
+      @if (!store.wave()) {
         <button
-          crest-button
-          icon="check"
-          [full]="true"
-          [disabled]="store.busy()"
-          (click)="store.checkIn()"
-        >
-          I'm OK right now
-        </button>
-        <button
-          crest-button
-          variant="secondary"
-          icon="waves"
-          [full]="true"
+          crest-sea-button
+          type="button"
+          sea="swelling"
+          heading="There's a wave swelling"
+          hint="Rate it, then pick a break"
           [disabled]="store.busy()"
           (click)="store.startWave()"
-        >
-          Riding a wave
-        </button>
-      </div>
-    }`,
+        ></button>
+      }
+      <button
+        crest-sea-button
+        type="button"
+        sea="capsizing"
+        heading="I'm about to capsize"
+        hint="Start a break right now"
+        [disabled]="store.busy()"
+        (click)="store.capsize()"
+      ></button>
+      @if (!store.wave()) {
+        <button
+          crest-sea-button
+          type="button"
+          sea="calm"
+          heading="Waters are calm right now"
+          hint="Check in and carry on"
+          [disabled]="store.busy()"
+          (click)="store.checkIn()"
+        ></button>
+      }
+    </div>`,
 })
 export class HomeComponent {
   protected readonly store = inject(HomeStore);
+  protected readonly resume = resumePath;
 
   constructor() {
     // The check-back card already offers "I slipped"; don't show a second one in the footer.

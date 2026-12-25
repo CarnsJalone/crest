@@ -60,6 +60,8 @@ def test_a_wave_made_by_one_is_not_found_by_the_other(pair) -> None:
         ("POST", f"/sessions/{sid}/breaks/active/extend", {"minutes": 3}),
         ("POST", f"/sessions/{sid}/breaks/active/finish", {}),
         ("POST", f"/sessions/{sid}/still-riding", {}),
+        ("POST", f"/sessions/{sid}/capsize", {}),
+        ("POST", f"/sessions/{sid}/breaks/active/swap", {}),
         ("POST", f"/sessions/{sid}/slip", {}),
     ):
         r = jo.request(method, V1 + path, json=body)

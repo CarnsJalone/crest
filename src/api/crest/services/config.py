@@ -1,7 +1,7 @@
 """The live config as the app shows it: swells, breaks, principles, greeting, profile."""
 
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -30,7 +30,7 @@ from crest.schemas.config import (
     SwellsOut,
     ValidationOut,
 )
-from crest.services.errors import NotFound, require
+from crest.services.errors import Invalid, NotFound, require
 
 
 def swell_out(s: Swell) -> SwellOut:
@@ -90,6 +90,26 @@ class ConfigService:
     def swell_intensity(self, swell_id: str) -> bool:
         s = self.repo.swell(swell_id)
         return bool(s and s.intensity_enabled)
+
+    # ---- picking at random -------------------------------------------------------------------
+
+    def break_pool(self) -> list[str]:
+        """Every break in the current library that can be started, whatever its swell. Sorted,
+        so a seeded rng picks the same one every time."""
+        ids = list(self.repo.break_ids(self._version()))
+        return sorted(b.id for b in self.repo.breaks(ids) if REGISTRY[b.type].available)
+
+    def random_break_id(self, *, avoid: Sequence[str] = ()) -> str:
+        """A break not in `avoid` (in the order they ran); once all have been, just not the
+        latest one; with a single break, that one."""
+        pool = self.break_pool()
+        if not pool:
+            raise Invalid("there are no breaks to pick from yet")
+        for blocked in (set(avoid), set(avoid[-1:])):
+            left = [b for b in pool if b not in blocked]
+            if left:
+                return self.rng.choice(left)
+        return self.rng.choice(pool)
 
     # ---- swells and breaks -------------------------------------------------------------------
 

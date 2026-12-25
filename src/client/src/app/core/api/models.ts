@@ -24,6 +24,7 @@ export type Session = S['SessionOut'];
 export type OpenSession = S['OpenSessionOut'];
 export type SessionStart = S['SessionStart'];
 export type SessionUpdate = S['SessionUpdate'];
+export type StillRiding = S['StillRidingIn'];
 export type SessionEvent = S['EventOut'];
 export type NewEvent = S['EventIn'];
 export type Slip = S['SlipIn'];

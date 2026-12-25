@@ -67,7 +67,12 @@ import { BREAK_HOST } from './break-host';
           </button>
         </section>
       }
-      <div class="w-full" style="height: clamp(280px, calc(100dvh - 28rem), 125vw)">
+      <!-- A capsize break has a line above its title and it comes out of the stage. -->
+      <div
+        class="w-full"
+        style="height: clamp(280px, calc(100dvh - var(--stage-chrome)), 125vw)"
+        [style.--stage-chrome]="host.run()?.pick === 'capsize' ? '30rem' : '28rem'"
+      >
         <crest-game-stage
           [game]="p.id"
           [seed]="p.seed"
@@ -87,7 +92,7 @@ import { BREAK_HOST } from './break-host';
 export class GameBreakView {
   readonly detail = input.required<BreakDetail>();
   readonly running = input(false);
-  private readonly host = inject(BREAK_HOST);
+  protected readonly host = inject(BREAK_HOST);
 
   private readonly stage = viewChild(GameStageComponent);
   protected readonly help = signal(false);

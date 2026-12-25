@@ -19,8 +19,6 @@ export async function snap(page: Page, name: string, mask: Locator[] = []): Prom
 export { test };
 
 /** The greeting is picked at random (and wraps to one line or two), so a screenshot pins it. */
-export async function pinGreeting(page: Page): Promise<void> {
-  await page.route('**/api/v1/greeting', (route) =>
-    route.fulfill({ json: { text: 'Welcome back. No rush.' } }),
-  );
+export async function pinGreeting(page: Page, text = 'Welcome back. No rush.'): Promise<void> {
+  await page.route('**/api/v1/greeting', (route) => route.fulfill({ json: { text } }));
 }

@@ -7,7 +7,7 @@ test('a check-in, and the theme toggle remembers its pick', async ({ page }) => 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark'); // remembered
-  await page.getByRole('button', { name: "I'm OK right now" }).click();
+  await page.getByRole('button', { name: /Waters are calm right now/ }).click();
   await expect(page.getByRole('heading', { name: 'Nice. Logged.' })).toBeVisible();
   await expectFits(page, 'checked-in');
 });
@@ -17,7 +17,7 @@ test.describe('a page that is not there', () => {
 
   test('deep links and unknown pages', async ({ page }) => {
     await page.goto('/s/00000000-0000-0000-0000-000000000000/w'); // no such wave: home
-    await expect(page.getByRole('button', { name: "I'm OK right now" })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Waters are calm right now/ })).toBeVisible();
     await page.goto('/no/such/page');
     await expect(page.getByRole('heading', { name: "We couldn't find that page." })).toBeVisible();
     await page.goto('/slip/logged'); // reachable directly, and reloadable

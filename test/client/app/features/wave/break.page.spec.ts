@@ -42,6 +42,7 @@ const run = (endsInMs: number): BreakRun => ({
   started_at: new Date(Date.now() - 1000).toISOString(),
   ends_at: new Date(Date.now() + endsInMs).toISOString(),
   extended_minutes: 0,
+  pick: 'chosen' as const,
   check_back_id: 'cb1',
 });
 
@@ -58,6 +59,7 @@ function setup(d: BreakDetail, active: BreakRun | null, extra: Provider[] = []) 
     extendBreak: vi.fn().mockResolvedValue(undefined),
     finishBreak: vi.fn().mockResolvedValue(undefined),
     log: vi.fn().mockResolvedValue(undefined),
+    swap: vi.fn().mockResolvedValue(undefined),
   };
   const seen = vi.fn().mockReturnValue(of({}));
   TestBed.configureTestingModule({
@@ -173,6 +175,59 @@ describe('break page', () => {
   });
 });
 
+const capsizeRun = (endsInMs: number, over: Partial<BreakRun> = {}): BreakRun => ({
+  ...run(endsInMs),
+  pick: 'capsize',
+  swell_id: null,
+  can_swap: true,
+  ...over,
+});
+const PICKED = 'We picked this one for you';
+const SWAP = 'Try a different one';
+
+describe('break page: a capsize break', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('says it was picked, and can be swapped while the time runs', async () => {
+    const { f, store } = setup(detail('background-task'), capsizeRun(120_000));
+    await settle();
+    await f.whenStable();
+    expect(text(f)).toContain(PICKED);
+    byLabel(f, SWAP)!.click();
+    expect(store.swap).toHaveBeenCalledTimes(1);
+  });
+
+  it('cannot be swapped once the time is up', async () => {
+    const { f } = setup(detail('background-task'), capsizeRun(-5_000));
+    await settle();
+    await f.whenStable();
+    expect(text(f)).toContain(PICKED);
+    expect(byLabel(f, SWAP)).toBeUndefined();
+  });
+
+  it('a chosen break has neither the line nor the swap', async () => {
+    const { f } = setup(detail('background-task'), run(120_000));
+    await settle();
+    await f.whenStable();
+    expect(text(f)).not.toContain(PICKED);
+    expect(byLabel(f, SWAP)).toBeUndefined();
+  });
+
+  it('a new guided run starts at step 1, even for the same break type', async () => {
+    const { f, activeBreak } = setup(detail('guided-instructions', true), capsizeRun(120_000));
+    await settle();
+    await f.whenStable();
+    byLabel(f, 'Next')!.click();
+    await f.whenStable();
+    expect(text(f)).toContain('Step 2 of 2');
+    activeBreak.set(capsizeRun(120_000, { id: 'r2' }));
+    await settle();
+    await f.whenStable();
+    expect(text(f)).toContain('Step 1 of 2');
+    expect(byLabel(f, 'Next')).toBeDefined();
+  });
+});
+
 describe('break page: a game fills it', () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -224,6 +279,15 @@ describe('break page: a game fills it', () => {
     const stage = f.debugElement.query(By.directive(GameStageComponent)).componentInstance;
     stage.finished.emit();
     expect(store.finishBreak).toHaveBeenCalledTimes(1);
+  });
+
+  it('a capsize game puts the swap beside its own button, in the bar', async () => {
+    const { f } = setup(gameDetail(), { ...capsizeRun(120_000), game: 'current' }, [loader]);
+    await settle();
+    await f.whenStable();
+    const bar = f.nativeElement.querySelector('crest-bottom-bar') as HTMLElement;
+    const labels = Array.from(bar.querySelectorAll('button'), (x) => x.textContent?.trim());
+    expect(labels).toEqual([SWAP, "I'm done"]);
   });
 
   it('if the game fails, the usual timer, Extend and Done come back', async () => {

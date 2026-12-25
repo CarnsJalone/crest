@@ -29,6 +29,7 @@ const ran = (breakId: string, position: number): BreakRun => ({
   started_at: '2026-03-02T12:00:00Z',
   ends_at: '2026-03-02T12:03:00Z',
   extended_minutes: 0,
+  pick: 'chosen' as const,
   finished_at: '2026-03-02T12:03:00Z',
   result: 'done',
   intensity_after: null,

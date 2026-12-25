@@ -92,7 +92,7 @@ test.describe('making things in the app, on a server of its own', () => {
 
       // It is live: the normal flow offers it.
       await page.goto('/');
-      await page.getByRole('button', { name: 'Riding a wave' }).click();
+      await page.getByRole('button', { name: /There's a wave swelling/ }).click();
       await page.getByRole('button', { name: 'Restless legs' }).click();
       await expect(
         page.getByRole('heading', { name: 'How strong is it right now?' }),
@@ -167,7 +167,7 @@ test.describe('app mode: no config files at all', () => {
       await expect(page.getByRole('status')).toContainText('Saved settings');
 
       await page.goto('/');
-      await page.getByRole('button', { name: 'Riding a wave' }).click();
+      await page.getByRole('button', { name: /There's a wave swelling/ }).click();
       await expect(page.getByRole('button', { name: 'Winding down' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Riding a high' })).toBeVisible(); // built in
       await expectFits(page, 'shape-app 2-flow');

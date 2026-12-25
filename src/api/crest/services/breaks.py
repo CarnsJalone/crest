@@ -1,9 +1,11 @@
-"""The break lifecycle: start (locks the wave), extend, finish.
+"""The break lifecycle: start (locks the wave), extend, swap, finish.
 
 A break is a `BreakRun`. While one is unfinished the wave is locked to it. The run's timer is the
 wave's one pending check-back (reason `break_timer`); finishing it hands back to a normal wave
-check-back so a wave left on the re-rate page still gets asked about. Every write method is one
-commit, except `close_run`, which the session service calls inside its own unit of work.
+check-back so a wave left on the re-rate page still gets asked about. A break is started by
+choosing it, or at random by "I'm about to capsize" (`BreakPick`), which may be before the wave has
+a swell. Every write method is one commit, except `close_run` and `begin_random`, which the session
+service calls inside its own unit of work.
 """
 
 import random
@@ -16,6 +18,7 @@ from crest.breaks import REGISTRY, BreakContext
 from crest.models.base import utcnow
 from crest.models.break_ import Break
 from crest.models.break_run import BreakRun
+from crest.models.enums.break_pick import BreakPick
 from crest.models.enums.break_result import BreakResult
 from crest.models.enums.check_back_reason import CheckBackReason
 from crest.models.enums.check_back_status import CheckBackStatus
@@ -48,7 +51,7 @@ class BreakService:
         self.rng = rng or random.Random()
         self.repo, self.runs = TrackingRepo(session, user_id), BreakRunRepo(session, user_id)
         self.config_repo = ConfigRepo(session)
-        self.config = ConfigService(session, now)
+        self.config = ConfigService(session, now, self.rng)
         self.check_backs = CheckBackService(session, now, user_id=user_id, extend=self.extend)
 
     # ---- reading ------------------------------------------------------------------------------
@@ -59,13 +62,16 @@ class BreakService:
             id=run.id,
             break_id=run.break_id,
             swell_id=run.swell_id,
+            pick=run.pick,
             position=run.position,
             started_at=run.started_at,
             ends_at=run.ends_at,
             extended_minutes=run.extended_minutes,
             finished_at=run.finished_at,
             result=run.result,
+            intensity_before=run.intensity_before,
             intensity_after=run.intensity_after,
+            can_swap=self._can_swap(run),
             check_back_id=timers[-1].id if timers else None,
             game=GameId(run.game) if run.game in {g.value for g in GameId} else None,
             game_plays=self.runs.game_plays(run),
@@ -78,7 +84,22 @@ class BreakService:
         run = self.runs.active_run(session_id)
         return self.run_out(run) if run else None
 
+    def has_run(self, session_id: str, break_id: str) -> bool:
+        return any(r.break_id == break_id for r in self.runs.runs(session_id))
+
     # ---- helpers ------------------------------------------------------------------------------
+
+    def _can_swap(self, run: BreakRun) -> bool:
+        if run.finished_at is not None or run.pick is not BreakPick.CAPSIZE:
+            return False
+        return any(b != run.break_id for b in self.config.break_pool())
+
+    def _last_rating(self, sess: UrgeSession) -> int | None:
+        """The last number the person gave on this wave."""
+        for run in reversed(self.runs.runs(sess.id)):
+            if run.finished_at is not None and run.intensity_after is not None:
+                return run.intensity_after
+        return sess.intensity_start
 
     def _break_of_swell(self, sess: UrgeSession, break_id: str) -> Break:
         if sess.swell_id is None:
@@ -105,14 +126,8 @@ class BreakService:
 
     # ---- writes -------------------------------------------------------------------------------
 
-    def start(self, session_id: str, break_id: str) -> BreakRunOut:
-        """Lock the wave into a break and start its timer (one commit)."""
-        sess = open_session(self.repo, session_id)
-        brk = self._break_of_swell(sess, break_id)
-        active = self.runs.active_run(sess.id)
-        if active is not None:
-            raise BreakActive("a break is already running on this wave", active.break_id)
-        now = self.now()
+    def _begin(self, sess: UrgeSession, brk: Break, now: datetime, *, pick: BreakPick) -> BreakRun:
+        """Lock the wave into `brk` and start its timer (no commit)."""
         last = self.runs.last_game()
         started = REGISTRY[brk.type].start(
             BreakContext(
@@ -128,7 +143,10 @@ class BreakService:
             session_id=sess.id,
             break_id=brk.id,
             position=self.runs.next_position(sess.id),
-            swell_id=require(sess.swell_id, "swell"),
+            swell_id=sess.swell_id,
+            pick=pick,
+            # A capsize break asks afterwards.
+            intensity_before=self._last_rating(sess) if pick is BreakPick.CHOSEN else None,
             started_at=now,
             ends_at=now + timedelta(minutes=minutes),
             extended_minutes=0,
@@ -148,12 +166,46 @@ class BreakService:
                 "ends_at": run.ends_at.isoformat(),
                 "position": run.position,
                 **({"game": run.game} if run.game else {}),
+                **({"pick": pick.value} if pick is BreakPick.CAPSIZE else {}),
             },
         )
         self._new_timer(sess, run, now)
         self.s.flush()
+        return run
+
+    def start(self, session_id: str, break_id: str) -> BreakRunOut:
+        """Start a break the person chose (one commit)."""
+        sess = open_session(self.repo, session_id)
+        brk = self._break_of_swell(sess, break_id)
+        active = self.runs.active_run(sess.id)
+        if active is not None:
+            raise BreakActive("a break is already running on this wave", active.break_id)
+        run = self._begin(sess, brk, self.now(), pick=BreakPick.CHOSEN)
         self.s.commit()
         return self.run_out(run)
+
+    def begin_random(self, sess: UrgeSession, now: datetime) -> BreakRun:
+        """Start a break picked at random from the whole library (no commit). The caller has
+        made sure none is running."""
+        ran = [r.break_id for r in self.runs.runs(sess.id)]
+        break_id = self.config.random_break_id(avoid=ran)
+        brk = require(self.config_repo.break_(break_id), f"break {break_id!r}")
+        return self._begin(sess, brk, now, pick=BreakPick.CAPSIZE)
+
+    def swap(self, session_id: str) -> BreakRunOut:
+        """ "Try a different one": drop the random break and start another (one commit)."""
+        sess = open_session(self.repo, session_id)
+        run = self._active(sess)
+        if run.pick is not BreakPick.CAPSIZE:
+            raise Invalid("a break you chose cannot be swapped")
+        if not self._can_swap(run):
+            raise Invalid("there is no other break to swap to")
+        now = self.now()
+        self.close_run(sess, BreakResult.SKIPPED, now)
+        self.s.flush()  # one unfinished run per wave: end this one before the next is added
+        fresh = self.begin_random(sess, now)
+        self.s.commit()
+        return self.run_out(fresh)
 
     def extend(self, session_id: str, minutes: int) -> BreakRunOut:
         """Add minutes to the running break: from its end, or from now if it is already over."""
@@ -210,6 +262,20 @@ class BreakService:
         run = self.runs.latest_finished(sess.id)
         if run is not None:
             run.intensity_after = value
+
+    def rate_before(self, sess: UrgeSession, value: int) -> None:
+        """Put the "before" rating on the break that just finished (no commit)."""
+        run = self.runs.latest_finished(sess.id)
+        if run is None:
+            raise Invalid("there is no finished break to rate")
+        run.intensity_before = value
+
+    def fill_swell(self, sess: UrgeSession, swell_id: str) -> None:
+        """Give the wave's swell to its breaks that started before it was known (no commit).
+        Events are left alone: they are a log."""
+        for run in self.runs.runs(sess.id):
+            if run.swell_id is None:
+                run.swell_id = swell_id
 
     def finish(self, session_id: str, data: BreakFinishIn) -> None:
         """Done: free the wave and make sure it still gets asked about (one commit)."""

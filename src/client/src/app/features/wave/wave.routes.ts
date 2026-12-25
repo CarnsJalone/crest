@@ -35,8 +35,20 @@ export const WAVE_ROUTES: Routes = [
       {
         path: 'close',
         title: 'crest',
-        canActivate: [wave('live')],
+        canActivate: [wave('close')],
         loadComponent: () => import('./close.page').then((m) => m.ClosePage),
+      },
+      {
+        path: 'after',
+        title: 'crest',
+        canActivate: [wave('after')],
+        loadComponent: () => import('./capsize-close.page').then((m) => m.CapsizeClosePage),
+      },
+      {
+        path: 'still',
+        title: 'crest',
+        canActivate: [wave('live')],
+        loadComponent: () => import('./still-riding.page').then((m) => m.StillRidingPage),
       },
       {
         path: 'ridden',

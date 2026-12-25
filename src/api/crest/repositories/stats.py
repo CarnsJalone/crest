@@ -2,16 +2,28 @@
 
 from datetime import datetime
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.orm import Session
 
 from crest.models.break_ import Break
+from crest.models.break_run import BreakRun
+from crest.models.enums.break_result import BreakResult
 from crest.models.enums.event_type_code import EventTypeCode
 from crest.models.enums.session_entry import SessionEntry
 from crest.models.event_type import EventType
 from crest.models.session_event import SessionEvent
 from crest.models.swell import Swell
 from crest.models.urge_session import UrgeSession
+
+
+def _not_swapped_away() -> ColumnElement[bool]:
+    """A break only looked at counts. One that was run on the wave counts unless every run of
+    it was swapped away (`skipped`): it was never tried."""
+    runs = select(BreakRun.id).where(
+        BreakRun.session_id == SessionEvent.session_id, BreakRun.break_id == SessionEvent.break_id
+    )
+    kept = runs.where(or_(BreakRun.result.is_(None), BreakRun.result != BreakResult.SKIPPED))
+    return or_(~runs.exists(), kept.exists())
 
 
 class StatsRepo:
@@ -41,6 +53,7 @@ class StatsRepo:
                 EventType.code == EventTypeCode.BREAK_VIEWED.value,
                 UrgeSession.is_test.is_(False),
                 UrgeSession.user_id == self.user_id,
+                _not_swapped_away(),
             )
             .distinct()
         )
@@ -98,6 +111,7 @@ class StatsRepo:
             .where(
                 EventType.code == EventTypeCode.BREAK_VIEWED.value,
                 SessionEvent.session_id.in_(session_ids),
+                _not_swapped_away(),
             )
             .order_by(SessionEvent.id)
         )
