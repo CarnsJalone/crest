@@ -4,6 +4,7 @@ Each write method is one unit of work and commits. Free text (the slip note) is 
 Breaks live in `services.breaks`, check-backs in `services.check_backs`.
 """
 
+import random
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
@@ -12,6 +13,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from crest.models.base import utcnow
+from crest.models.enums.break_pick import BreakPick
 from crest.models.enums.break_result import BreakResult
 from crest.models.enums.check_back_reason import CheckBackReason
 from crest.models.enums.check_back_status import CheckBackStatus
@@ -52,11 +54,18 @@ def event_out(ev: SessionEvent) -> EventOut:
 
 
 class SessionService:
-    def __init__(self, session: Session, now: Callable[[], datetime] = utcnow, *, user_id: str):
+    def __init__(
+        self,
+        session: Session,
+        now: Callable[[], datetime] = utcnow,
+        rng: random.Random | None = None,
+        *,
+        user_id: str,
+    ):
         self.s, self.now, self.user_id = session, now, user_id
         self.repo, self.config_repo = TrackingRepo(session, user_id), ConfigRepo(session)
         self.config = ConfigService(session, now)
-        self.breaks = BreakService(session, now, user_id=user_id)
+        self.breaks = BreakService(session, now, rng, user_id=user_id)
         self.check_backs = self.breaks.check_backs
 
     def _out(self, sess: UrgeSession) -> SessionOut:
@@ -82,6 +91,24 @@ class SessionService:
         sess.outcome, sess.ended_at = outcome, max(now, sess.started_at)
         for cb in self.repo.open_check_backs(sess.id):  # nothing left to ask about
             cb.status, cb.resolved_at = CheckBackStatus.RESOLVED, now
+
+    def _takes_rating(self, sess: UrgeSession, swell_id: str | None) -> bool:
+        """Whether a rating is welcome on this wave with `swell_id`. After a capsize break it
+        always is: it was asked before the swell was named."""
+        if swell_id is None or self.config.swell_intensity(swell_id):
+            return True
+        run = self.breaks.runs.active_run(sess.id) or self.breaks.runs.latest_finished(sess.id)
+        return run is not None and run.pick is BreakPick.CAPSIZE
+
+    def _rate_before(self, sess: UrgeSession, value: int, now: datetime) -> None:
+        """The rating before the latest break. It is also the wave's first one if none was
+        given, so a capsize wave can say "It went from 9 to 5"."""
+        self.breaks.rate_before(sess, value)
+        if sess.intensity_start is None:
+            sess.intensity_start = value
+            self._rated(sess, "start", value, now)
+        else:
+            self._rated(sess, "before", value, now)
 
     def _rated(self, sess: UrgeSession, phase: str, value: int, now: datetime) -> None:
         self.repo.add_event(
@@ -125,6 +152,31 @@ class SessionService:
         self.s.commit()
         return self._out(sess)
 
+    def _open_craving(self) -> UrgeSession | None:
+        cravings = (s for s in self.repo.open_sessions() if s.entry is SessionEntry.CRAVING)
+        return next(cravings, None)
+
+    def capsize(self, session_id: str | None) -> SessionOut:
+        """ "I'm about to capsize": a random break starts at once, on the given wave, else the
+        open one, else a new one (one commit). Tapping again while that break runs changes
+        nothing."""
+        now = self.now()
+        if session_id is None:
+            sess = self._open_craving() or self._new(SessionStart(entry=SessionEntry.CRAVING), now)
+        else:
+            sess = self._open(session_id)
+            if sess.entry is not SessionEntry.CRAVING:
+                raise Invalid("only a craving can capsize")
+        active = self.breaks.runs.active_run(sess.id)
+        if active is not None:
+            if active.pick is BreakPick.CAPSIZE:
+                return self._out(sess)
+            self.breaks.close_run(sess, BreakResult.STOPPED, now)
+            self.repo.flush()
+        self.breaks.begin_random(sess, now)
+        self.s.commit()
+        return self._out(sess)
+
     def get(self, session_id: str) -> SessionOut:
         return self._out(self._get(session_id))
 
@@ -149,8 +201,9 @@ class SessionService:
                 self.repo.add_event(
                     sess.id, EventTypeCode.SWELL_CHOSEN, now, swell_id=data.swell_id
                 )
-        rated = data.intensity_start is not None or data.intensity_end is not None
-        if rated and sess.swell_id is not None and not self.config.swell_intensity(sess.swell_id):
+            self.breaks.fill_swell(sess, data.swell_id)
+        ratings = (data.intensity_start, data.intensity_before, data.intensity_end)
+        if any(r is not None for r in ratings) and not self._takes_rating(sess, sess.swell_id):
             raise Invalid("this swell does not use an intensity rating")
         if data.intensity_start is not None:
             sess.intensity_start = data.intensity_start
@@ -161,7 +214,10 @@ class SessionService:
         if data.outcome is not None:
             self.breaks.close_run(sess, BreakResult.DONE, now)
             self._close(sess, data.outcome, now)
-        if data.intensity_end is not None:  # after close_run, so a break still running gets it
+        # after close_run, so a break still running gets its ratings
+        if data.intensity_before is not None:
+            self._rate_before(sess, data.intensity_before, now)
+        if data.intensity_end is not None:
             self.breaks.rate_latest(sess, data.intensity_end)
         self.s.commit()
         return self._out(sess)
@@ -175,14 +231,30 @@ class SessionService:
         sess = self._open(session_id)
         if sess.entry is not SessionEntry.CRAVING:
             raise Invalid("only a craving can be ridden on")
-        if (
-            data.intensity is not None
-            and sess.swell_id is not None
-            and not self.config.swell_intensity(sess.swell_id)
-        ):
+        # Everything is checked before anything is written.
+        if data.swell_id is not None:
+            self._swell(data.swell_id, sess.config_version_id)
+        swell_id = data.swell_id or sess.swell_id
+        rated = data.intensity is not None or data.intensity_before is not None
+        if rated and not self._takes_rating(sess, swell_id):
             raise Invalid("this swell does not use an intensity rating")
+        if (
+            data.intensity_before is not None
+            and self.breaks.runs.active_run(sess.id) is None
+            and self.breaks.runs.latest_finished(sess.id) is None
+        ):
+            raise Invalid("there is no finished break to rate")
+        if data.swell_id is not None:
+            if data.swell_id != sess.swell_id:
+                sess.swell_id = data.swell_id
+                self.repo.add_event(
+                    sess.id, EventTypeCode.SWELL_CHOSEN, now, swell_id=data.swell_id
+                )
+            self.breaks.fill_swell(sess, data.swell_id)
         if self.breaks.close_run(sess, BreakResult.DONE, now):  # finished in another tab
             self.breaks.after_finish(sess, now)
+        if data.intensity_before is not None:
+            self._rate_before(sess, data.intensity_before, now)
         if data.intensity is not None:
             self.breaks.rate_latest(sess, data.intensity)
             self._rated(sess, "still_riding", data.intensity, now)
@@ -200,7 +272,8 @@ class SessionService:
         for name, value in refs.items():
             if (name == needs) != (value is not None):
                 raise Invalid(f"{data.type} {'needs' if name == needs else 'takes no'} {name}")
-        if data.break_id is not None:
+        # A break that ran on this wave is always fine: a capsize break needs no swell.
+        if data.break_id is not None and not self.breaks.has_run(sess.id, data.break_id):
             if sess.swell_id is None:
                 raise Invalid("choose a swell first")
             if not self.config.offers_break(sess.swell_id, data.break_id, sess.config_version_id):
@@ -244,11 +317,8 @@ class SessionService:
         """
         now = self.now()
         if session_id is None:
-            # Riding a wave already? The slip belongs to that session, not a new one.
-            open_cravings = [
-                s for s in self.repo.open_sessions() if s.entry is SessionEntry.CRAVING
-            ]
-            sess = open_cravings[0] if open_cravings else None
+            # A wave open already? The slip belongs to that session, not a new one.
+            sess = self._open_craving()
         else:
             sess = self._open(session_id)
             if sess.entry is not SessionEntry.CRAVING:
@@ -265,6 +335,8 @@ class SessionService:
             sess = self._new(SessionStart(entry=SessionEntry.CRAVING), now)
         if data.swell_id is not None and sess.swell_id is None:
             sess.swell_id = data.swell_id
+        if sess.swell_id is not None:
+            self.breaks.fill_swell(sess, sess.swell_id)
         self.repo.add(Slip(session_id=sess.id, ts=now, **data.model_dump()))
         self.repo.add_event(sess.id, EventTypeCode.SLIP_LOGGED, now, swell_id=data.swell_id)
         self.breaks.close_run(sess, BreakResult.STOPPED, now)

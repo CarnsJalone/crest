@@ -1,7 +1,14 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 export const START_LABELS = ['Start', 'Begin', 'Open my messages', 'Head out'];
-export const DONE_LABELS = ['Done', "I'm back", 'I sent the text'];
+export const DONE_LABELS = [
+  'Done',
+  'Done, glass empty',
+  "I'm back",
+  "I'm done",
+  'I moved',
+  'I sent the text',
+];
 const MAIN_BUTTON = new RegExp(
   `^(${[...START_LABELS, 'Next', ...DONE_LABELS].map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`,
 );
@@ -43,6 +50,22 @@ export async function newWave(api: APIRequestContext, swell?: string): Promise<s
   const id = ((await made.json()) as { id: string }).id;
   if (swell) await api.patch(`/api/v1/sessions/${id}`, { data: { swell_id: swell } });
   return id;
+}
+
+/**
+ * A capsize wave whose running break is `breakId`: the pick is random, so swap until it comes up
+ * (a swap never repeats a break while others are left). Returns the wave's id.
+ */
+export async function capsizeOn(api: APIRequestContext, breakId: string): Promise<string> {
+  const made = await api.post('/api/v1/capsize');
+  const wave = (await made.json()) as { id: string; active_break: { break_id: string } };
+  let current = wave.active_break.break_id;
+  for (let i = 0; i < 200 && current !== breakId; i++) {
+    const swapped = await api.post(`/api/v1/sessions/${wave.id}/breaks/active/swap`);
+    current = ((await swapped.json()) as { break_id: string }).break_id;
+  }
+  expect(current).toBe(breakId);
+  return wave.id;
 }
 
 /** A few finished waves, a slip and a check-in, made through the API. */

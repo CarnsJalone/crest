@@ -2,11 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   forwardRef,
   inject,
   input,
+  linkedSignal,
   resource,
   signal,
   untracked,
@@ -15,6 +18,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { NgComponentOutlet } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
+import { FocusService } from '../../core/focus.service';
 import { SafetyFooterComponent } from '../../layout/safety-footer/safety-footer.component';
 import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component';
 import { BottomBarComponent } from '../../shared/ui/bottom-bar/bottom-bar.component';
@@ -40,7 +44,8 @@ import { WaveStore } from './wave.store';
  * button. Starting locks the wave into it and starts the timer, so while it runs there is no
  * "Try another" and the countdown comes from the server's end time. When the time is up (no
  * rush: Done stays, and more time can be added) the person is asked how it went. The break's type
- * (see `breaks/registry.ts`) only decides what sits in the middle.
+ * (see `breaks/registry.ts`) only decides what sits in the middle. A capsize break was picked at
+ * random and is already running; it says so and can be swapped until the time is up.
  */
 @Component({
   selector: 'crest-break-page',
@@ -61,7 +66,14 @@ import { WaveStore } from './wave.store';
     @if (phase() === 'before') {
       <crest-back-link [to]="['/s', store.sid, 'w']" label="Try another" />
     }
-    <crest-page-title>{{ d.chosen.name }}</crest-page-title>
+    <div class="flex flex-col gap-2">
+      @if (run()?.pick === 'capsize') {
+        <p class="text-sm font-medium text-primary">
+          We picked this one for you. Your time has started.
+        </p>
+      }
+      <crest-page-title>{{ d.chosen.name }}</crest-page-title>
+    </div>
     @if (d.chosen.description && !immersive()) {
       <p class="text-lg">{{ d.chosen.description }}</p>
     }
@@ -89,8 +101,26 @@ import { WaveStore } from './wave.store';
         }
       </section>
     }
+    @if (swappable() && !immersive()) {
+      <button
+        crest-button
+        type="button"
+        variant="secondary"
+        icon="shuffle"
+        [full]="true"
+        [disabled]="store.busy()"
+        (click)="store.swap()"
+      >
+        Try a different one
+      </button>
+    }
     @if (view.value(); as v) {
-      <ng-container *ngComponentOutlet="v; inputs: { detail: d, running: phase() !== 'before' }" />
+      <!-- A new run gets a new view: two breaks of one type must not share its state. -->
+      @for (key of [run()?.id ?? 'before']; track key) {
+        <ng-container
+          *ngComponentOutlet="v; inputs: { detail: d, running: phase() !== 'before' }"
+        />
+      }
     }
     @if (phase() !== 'before' && !immersive()) {
       <crest-extend-chips [disabled]="store.busy()" (picked)="store.extendBreak($event)" />
@@ -110,20 +140,36 @@ import { WaveStore } from './wave.store';
     }
     <crest-safety-footer [sid]="store.sid" class="mt-auto" />
     <crest-bottom-bar [row]="true">
-      @if (action(); as a) {
-        <button
-          crest-button
-          type="button"
-          [variant]="immersive() ? 'ghost' : 'primary'"
-          [full]="!immersive()"
-          class="sm:w-auto sm:flex-1"
-          [icon]="a.icon"
-          [disabled]="a.disabled ?? false"
-          (click)="a.run()"
-        >
-          {{ a.label }}
-        </button>
-      }
+      <!-- A game's buttons share one line at every width. -->
+      <div [class]="immersive() ? 'flex flex-row gap-3 sm:flex-1' : 'contents'">
+        @if (swappable() && immersive()) {
+          <button
+            crest-button
+            type="button"
+            variant="ghost"
+            icon="shuffle"
+            [disabled]="store.busy()"
+            (click)="store.swap()"
+          >
+            Try a different one
+          </button>
+        }
+        @if (action(); as a) {
+          <button
+            crest-button
+            type="button"
+            [variant]="immersive() ? 'ghost' : 'primary'"
+            [full]="!immersive()"
+            class="sm:w-auto sm:flex-1"
+            [class.flex-1]="immersive()"
+            [icon]="a.icon"
+            [disabled]="a.disabled ?? false"
+            (click)="a.run()"
+          >
+            {{ a.label }}
+          </button>
+        }
+      </div>
       @if (store.principles.value(); as principles) {
         @if (principles.length && !immersive()) {
           <crest-remember-why
@@ -141,8 +187,15 @@ export class BreakPage implements BreakHost {
   protected readonly store = inject(WaveStore);
   /** What this page offers the view it hosts (the page is the host). */
   protected readonly host: BreakHost = this;
-  readonly primary = signal<PrimaryAction | null>(null);
-  readonly immersive = signal(false);
+  // What the hosted view sets; a new run starts from nothing.
+  readonly primary = linkedSignal<string | undefined, PrimaryAction | null>({
+    source: () => this.run()?.id,
+    computation: () => null,
+  });
+  readonly immersive = linkedSignal<string | undefined, boolean>({
+    source: () => this.run()?.id,
+    computation: () => false,
+  });
   private readonly api = inject(ApiClient);
   private readonly breakApi = inject(BreakApi);
 
@@ -166,6 +219,7 @@ export class BreakPage implements BreakHost {
   private readonly now = signal(Date.now());
   private readonly visible = signal(document.visibilityState === 'visible');
   private markedSeen: string | null = null;
+  private shown: string | null = null;
 
   readonly phase = computed<BreakPhase>(() => {
     const r = this.run();
@@ -183,6 +237,10 @@ export class BreakPage implements BreakHost {
     const total = Date.parse(r.ends_at) - Date.parse(r.started_at);
     return total > 0 ? Math.min(1, Math.max(0, (Date.parse(r.ends_at) - this.now()) / total)) : 0;
   });
+
+  protected readonly swappable = computed(
+    () => (this.run()?.can_swap ?? false) && this.phase() === 'running',
+  );
 
   async finish(): Promise<void> {
     await this.store.finishBreak();
@@ -224,6 +282,16 @@ export class BreakPage implements BreakHost {
     inject(DestroyRef).onDestroy(() => {
       clearInterval(tick);
       document.removeEventListener('visibilitychange', onVisible);
+    });
+
+    // A swap keeps this page and changes its break: once the new one is on screen, focus its title.
+    const focus = inject(FocusService);
+    const injector = inject(Injector);
+    effect(() => {
+      const id = this.detail.value()?.chosen.id;
+      if (!id || id !== this.breakId() || id === this.shown) return;
+      if (this.shown) afterNextRender(() => focus.focusHeading(), { injector });
+      this.shown = id;
     });
 
     // Time is up and the page is on screen: tell the server it was seen, so it does not also

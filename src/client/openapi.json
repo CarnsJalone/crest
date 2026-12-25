@@ -1923,6 +1923,114 @@
         }
       }
     },
+    "/api/v1/capsize": {
+      "post": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Capsize",
+        "description": "\"I'm about to capsize\": start a random break at once, on the open wave or a new one.\n`active_break` is always set.",
+        "operationId": "capsize_api_v1_capsize_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{session_id}/capsize": {
+      "post": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Capsize Session",
+        "description": "\"Another random break\" on this wave. 409 `session_closed` if it ended.",
+        "operationId": "capsize_session_api_v1_sessions__session_id__capsize_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{session_id}/breaks/active/swap": {
+      "post": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Swap Break",
+        "description": "\"Try a different one\": swap a running capsize break for another. 409 `no_active_break`;\n422 if it was chosen or there is no other break.",
+        "operationId": "swap_break_api_v1_sessions__session_id__breaks_active_swap_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreakRunOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/check-backs/pending": {
       "get": {
         "tags": [
@@ -3961,6 +4069,15 @@
         ],
         "title": "BreakOut"
       },
+      "BreakPick": {
+        "type": "string",
+        "enum": [
+          "chosen",
+          "capsize"
+        ],
+        "title": "BreakPick",
+        "description": "How a break came to be started."
+      },
       "BreakResult": {
         "type": "string",
         "enum": [
@@ -3981,8 +4098,18 @@
             "title": "Break Id"
           },
           "swell_id": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Swell Id"
+          },
+          "pick": {
+            "$ref": "#/components/schemas/BreakPick"
           },
           "position": {
             "type": "integer",
@@ -4024,6 +4151,17 @@
               }
             ]
           },
+          "intensity_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intensity Before"
+          },
           "intensity_after": {
             "anyOf": [
               {
@@ -4034,6 +4172,11 @@
               }
             ],
             "title": "Intensity After"
+          },
+          "can_swap": {
+            "type": "boolean",
+            "title": "Can Swap",
+            "default": false
           },
           "check_back_id": {
             "anyOf": [
@@ -4067,6 +4210,7 @@
           "id",
           "break_id",
           "swell_id",
+          "pick",
           "position",
           "started_at",
           "ends_at",
@@ -6091,6 +6235,19 @@
             ],
             "title": "Intensity Start"
           },
+          "intensity_before": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intensity Before"
+          },
           "intensity_end": {
             "anyOf": [
               {
@@ -6451,6 +6608,32 @@
               }
             ],
             "title": "Intensity"
+          },
+          "intensity_before": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intensity Before"
+          },
+          "swell_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Swell Id"
           }
         },
         "type": "object",

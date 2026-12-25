@@ -66,6 +66,10 @@ export class ApiClient {
   startSession(body: SessionStart): Observable<Session> {
     return this.http.post<Session>(`${V1}/sessions`, body);
   }
+  /** "I'm about to capsize": a random break starts at once, on the open wave or a new one. */
+  capsize(): Observable<Session> {
+    return this.http.post<Session>(`${V1}/capsize`, {});
+  }
   updateSession(id: string, body: SessionUpdate): Observable<Session> {
     return this.http.patch<Session>(`${V1}/sessions/${id}`, body);
   }

@@ -184,6 +184,7 @@ describe('WaveStore', () => {
     started_at: '2026-03-02T12:00:00Z',
     ends_at: '2026-03-02T12:03:00Z',
     extended_minutes: 0,
+    pick: 'chosen' as const,
     check_back_id: 'cb1',
   };
 
@@ -239,6 +240,8 @@ describe('WaveStore', () => {
     const req = http.expectOne(`/api/v1/sessions/${SID}/breaks/active/finish`);
     expect(req.request.body).toEqual({ result: 'done' });
     req.flush(null, { status: 204, statusText: 'No Content' });
+    await tick();
+    http.expectOne(`/api/v1/sessions/${SID}`).flush(session());
     await done;
     expect(store.activeBreak()).toBeNull();
     expect(nav).toHaveBeenCalledWith(['/s', SID, 'close']);
@@ -302,5 +305,116 @@ describe('WaveStore', () => {
     await store.slipFromClose(null);
     http.expectNone(`/api/v1/sessions/${SID}`);
     expect(nav).toHaveBeenCalledWith(['/slip'], { queryParams: { sid: SID } });
+  });
+
+  const CAPSIZE = { ...RUN, pick: 'capsize' as const, swell_id: null };
+
+  it('Done on a capsize break goes to its questions', async () => {
+    const { store, http, nav } = await setup();
+    store.session.set(session({ active_break: CAPSIZE }));
+    const done = store.finishBreak();
+    http.expectOne(`/api/v1/sessions/${SID}/breaks/active/finish`).flush(null);
+    await tick();
+    http
+      .expectOne(`/api/v1/sessions/${SID}`)
+      .flush(session({ break_runs: [{ ...CAPSIZE, result: 'done' }] }));
+    await done;
+    expect(nav).toHaveBeenCalledWith(['/s', SID, 'after']);
+    expect(store.rates).toBe(true);
+  });
+
+  it('a swap opens the new break without adding to history', async () => {
+    const { store, http, nav } = await setup();
+    const done = store.swap();
+    const req = http.expectOne(`/api/v1/sessions/${SID}/breaks/active/swap`);
+    expect(req.request.method).toBe('POST');
+    req.flush({ ...CAPSIZE, id: 'run2', break_id: 'water' });
+    await done;
+    expect(nav).toHaveBeenCalledWith(['/s', SID, 'b', 'water'], { replaceUrl: true });
+  });
+
+  it('a swap of a break finished elsewhere goes to the questions', async () => {
+    const { store, http, nav } = await setup();
+    const done = store.swap();
+    http
+      .expectOne(`/api/v1/sessions/${SID}/breaks/active/swap`)
+      .flush({ detail: 'x', code: 'no_active_break' }, { status: 409, statusText: 'x' });
+    await tick();
+    http.expectOne(`/api/v1/sessions/${SID}`).flush(session());
+    await done;
+    expect(nav).toHaveBeenCalledWith(['/s', SID, 'after']);
+  });
+
+  it('another random break opens it', async () => {
+    const { store, http, nav } = await setup();
+    const done = store.anotherRandom();
+    http
+      .expectOne(`/api/v1/sessions/${SID}/capsize`)
+      .flush(session({ active_break: CAPSIZE, break_runs: [CAPSIZE] }));
+    await done;
+    expect(nav).toHaveBeenCalledWith(['/s', SID, 'b', 'walk']);
+  });
+
+  const EMPTY = { before: null, now: null, swell: null };
+  const ALL = { before: 9, now: 5, swell: 'bored' };
+
+  it('"I rode it out" after a capsize sends one request with only the answers given', async () => {
+    const { store, http, nav } = await setup();
+    store.session.set(session());
+    const done = store.rodeItOutAfter(ALL);
+    const req = http.expectOne(`/api/v1/sessions/${SID}`);
+    expect(req.request.body).toEqual({
+      outcome: 'rode_it_out',
+      intensity_before: 9,
+      intensity_end: 5,
+      swell_id: 'bored',
+    });
+    req.flush(session({ outcome: 'rode_it_out' }));
+    await done;
+    expect(nav).toHaveBeenCalledWith(['/s', SID, 'ridden']);
+
+    const skipped = store.rodeItOutAfter(EMPTY);
+    const second = http.expectOne(`/api/v1/sessions/${SID}`);
+    expect(second.request.body).toEqual({ outcome: 'rode_it_out' });
+    second.flush(session({ outcome: 'rode_it_out' }));
+    await skipped;
+  });
+
+  it('"I\'m still riding" after a capsize posts once, then shows the still-riding page', async () => {
+    const { store, http, nav } = await setup();
+    store.session.set(session({ swell_id: 'bored' }));
+    const done = store.stillRidingAfter(ALL);
+    const req = http.expectOne(`/api/v1/sessions/${SID}/still-riding`);
+    // The swell is the wave's already: not sent again.
+    expect(req.request.body).toEqual({ intensity_before: 9, intensity: 5 });
+    req.flush(session());
+    await done;
+    expect(nav).toHaveBeenCalledWith(['/s', SID, 'still']);
+  });
+
+  it('"I slipped" after a capsize saves only when there is something to save', async () => {
+    const { store, http, nav } = await setup();
+    store.session.set(session());
+    await store.slipAfter(EMPTY);
+    http.expectNone(`/api/v1/sessions/${SID}`);
+    expect(nav).toHaveBeenCalledWith(['/slip'], { queryParams: { sid: SID } });
+
+    const done = store.slipAfter({ ...EMPTY, now: 7 });
+    const req = http.expectOne(`/api/v1/sessions/${SID}`);
+    expect(req.request.body).toEqual({ intensity_end: 7 });
+    req.flush(session());
+    await done;
+  });
+
+  it('changing the swell mid-wave does not ask for a rating again', async () => {
+    const { store, http, nav } = await setup();
+    const done = store.chooseSwell('bored');
+    http
+      .expectOne(`/api/v1/sessions/${SID}`)
+      .flush(session({ swell_id: 'bored', break_runs: [{ ...RUN, result: 'done' }] }));
+    await tick();
+    http.expectOne('/api/v1/swells/bored').flush(detail(true));
+    await done;
+    expect(nav).toHaveBeenCalledWith(['/s', SID, 'w']);
   });
 });

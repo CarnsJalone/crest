@@ -9,6 +9,14 @@ import type { ExtendMinutes } from '../../shared/ui/extend-chips/extend-chips.co
 import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
 import { ApiError } from '../../core/http/api-error';
+import { capsized, lastRun } from './wave-path';
+
+/** What the capsize close page asks; all of it optional. */
+export interface Answers {
+  before: number | null;
+  now: number | null;
+  swell: string | null;
+}
 
 /** Where a failed write on a finished wave should land. */
 type Intent = 'close' | 'other';
@@ -65,8 +73,13 @@ export class WaveStore {
     }
   }
 
-  /** Whether this session takes a rating, i.e. its swell has intensity on (default: yes). */
+  /**
+   * Whether this session takes a rating: its swell has intensity on (default: yes), or it is a
+   * capsize wave, which already asked.
+   */
   get rates(): boolean {
+    const session = this.session();
+    if (session && capsized(session)) return true;
     return this.swell()?.swell.intensity ?? true;
   }
 
@@ -78,7 +91,9 @@ export class WaveStore {
     if (!done) return;
     this.session.set(done.session);
     this.swell.set(done.swell);
-    await this.router.navigate(['/s', this.sid, this.rates ? 'rate' : 'w']);
+    // Changing the swell mid-wave does not ask for the opening rating again.
+    const fresh = !done.session.break_runs?.length;
+    await this.router.navigate(['/s', this.sid, fresh && this.rates ? 'rate' : 'w']);
   }
 
   /** Save the opening rating (optional), then show the swell's breaks. */
@@ -123,6 +138,7 @@ export class WaveStore {
 
   /** The Done button: free the wave, then ask how it is now. */
   async finishBreak(): Promise<void> {
+    const pick = this.activeBreak()?.pick;
     const done = await this.act('other', async () => {
       await firstValueFrom(this.breakApi.finish(this.sid));
       return true;
@@ -130,17 +146,93 @@ export class WaveStore {
     // "No break is running" means it was already finished elsewhere: carry on all the same.
     if (!done && !this.error()?.is('no_active_break')) return;
     this.setRun(null);
-    await this.router.navigate(['/s', this.sid, 'close']);
+    // The next page reads the finished run (`act` has already re-read a wave finished elsewhere).
+    const session = done ? await this.refresh().catch(() => null) : this.session();
+    const finished = pick ?? (session ? lastRun(session)?.pick : undefined);
+    await this.router.navigate(['/s', this.sid, finished === 'capsize' ? 'after' : 'close']);
+  }
+
+  /** "Try a different one": swap the running capsize break for another. */
+  async swap(): Promise<void> {
+    const run = await this.act('other', () => firstValueFrom(this.breakApi.swap(this.sid)));
+    if (!run) {
+      // It was finished elsewhere: ask the questions.
+      if (this.error()?.is('no_active_break')) {
+        await this.router.navigate(['/s', this.sid, 'after']);
+      }
+      return;
+    }
+    // The guard re-reads the wave. Back must not walk through discarded breaks.
+    await this.router.navigate(['/s', this.sid, 'b', run.break_id], { replaceUrl: true });
+  }
+
+  /** "Another random break" on this wave. */
+  async anotherRandom(): Promise<void> {
+    const session = await this.act('other', () => firstValueFrom(this.breakApi.capsize(this.sid)));
+    if (!session?.active_break) return;
+    this.session.set(session);
+    await this.router.navigate(['/s', this.sid, 'b', session.active_break.break_id]);
   }
 
   /** "I'm still riding": the wave stays open; go pick another break for the same swell. */
   async stillRiding(intensity: number | null): Promise<void> {
     const session = await this.act('close', () =>
-      firstValueFrom(this.breakApi.stillRiding(this.sid, intensity)),
+      firstValueFrom(
+        this.breakApi.stillRiding(this.sid, { ...(intensity !== null && { intensity }) }),
+      ),
     );
     if (!session) return;
     this.session.set(session);
     await this.router.navigate(['/s', this.sid, 'w']);
+  }
+
+  /** The answers that change something: nothing empty, and the swell only when it is new. */
+  private saved(a: Answers) {
+    return {
+      ...(a.before !== null && { intensity_before: a.before }),
+      ...(a.swell !== null && a.swell !== this.session()?.swell_id && { swell_id: a.swell }),
+    };
+  }
+
+  async rodeItOutAfter(a: Answers): Promise<void> {
+    const session = await this.act('close', () =>
+      firstValueFrom(
+        this.api.updateSession(this.sid, {
+          outcome: 'rode_it_out',
+          ...this.saved(a),
+          ...(a.now !== null && { intensity_end: a.now }),
+        }),
+      ),
+    );
+    if (!session) return;
+    this.session.set(session);
+    await this.router.navigate(['/s', this.sid, 'ridden']);
+  }
+
+  async stillRidingAfter(a: Answers): Promise<void> {
+    const session = await this.act('close', () =>
+      firstValueFrom(
+        this.breakApi.stillRiding(this.sid, {
+          ...this.saved(a),
+          ...(a.now !== null && { intensity: a.now }),
+        }),
+      ),
+    );
+    if (!session) return;
+    this.session.set(session);
+    await this.router.navigate(['/s', this.sid, 'still']);
+  }
+
+  async slipAfter(a: Answers): Promise<void> {
+    const body = { ...this.saved(a), ...(a.now !== null && { intensity_end: a.now }) };
+    if (Object.keys(body).length) {
+      const session = await this.act('close', () =>
+        firstValueFrom(this.api.updateSession(this.sid, body)),
+      );
+      if (!session) return;
+      this.session.set(session);
+    }
+    await this.router.navigate(['/slip'], { queryParams: { sid: this.sid } });
   }
 
   /** "I slipped" from the close page: keep the rating they gave, then go to the slip screens. */

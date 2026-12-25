@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from crest.models.break_run import BreakRun
 from crest.models.check_back import CheckBack
+from crest.models.enums.break_result import BreakResult
 from crest.models.enums.check_back_reason import CheckBackReason
 from crest.models.enums.check_back_status import CheckBackStatus
 from crest.models.urge_session import UrgeSession
@@ -77,9 +78,14 @@ class BreakRunRepo:
         return self.s.scalar(q) or 0
 
     def latest_finished(self, session_id: str) -> BreakRun | None:
+        """The latest finished run that was not swapped away (`skipped`)."""
         return self.s.scalar(
             select(BreakRun)
-            .where(BreakRun.session_id == session_id, BreakRun.finished_at.is_not(None))
+            .where(
+                BreakRun.session_id == session_id,
+                BreakRun.finished_at.is_not(None),
+                BreakRun.result != BreakResult.SKIPPED,
+            )
             .order_by(BreakRun.position.desc())
             .limit(1)
         )

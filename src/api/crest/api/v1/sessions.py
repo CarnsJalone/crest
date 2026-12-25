@@ -118,6 +118,30 @@ def log_slip_without_session(data: SlipIn, svc: Sessions) -> SessionOut:
     return svc.slip(None, data)
 
 
+@router.post("/capsize", response_model=SessionOut, status_code=CREATED)
+def capsize(svc: Sessions) -> SessionOut:
+    """ "I'm about to capsize": start a random break at once, on the open wave or a new one.
+    `active_break` is always set."""
+    return svc.capsize(None)
+
+
+@router.post("/sessions/{session_id}/capsize", response_model=SessionOut, status_code=CREATED)
+def capsize_session(session_id: str, svc: Sessions) -> SessionOut:
+    """ "Another random break" on this wave. 409 `session_closed` if it ended."""
+    return svc.capsize(session_id)
+
+
+@router.post(
+    "/sessions/{session_id}/breaks/active/swap",
+    response_model=BreakRunOut,
+    status_code=CREATED,
+)
+def swap_break(session_id: str, svc: Breaks) -> BreakRunOut:
+    """ "Try a different one": swap a running capsize break for another. 409 `no_active_break`;
+    422 if it was chosen or there is no other break."""
+    return svc.swap(session_id)
+
+
 @router.get("/check-backs/pending", response_model=list[CheckBackOut])
 def pending_check_backs(svc: CheckBacks) -> list[CheckBackOut]:
     """Moments waiting to ask "how did it go?" on the open wave, soonest first."""

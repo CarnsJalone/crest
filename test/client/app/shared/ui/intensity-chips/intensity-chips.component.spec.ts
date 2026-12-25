@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { IntensityChipsComponent } from '../../../../../../src/client/src/app/shared/ui/intensity-chips/intensity-chips.component';
 
 describe('intensity chips', () => {
-  async function render(value: number | null, clear?: 'none') {
+  async function render(value: number | null, clear?: 'none' | 'legend') {
     const f = TestBed.createComponent(IntensityChipsComponent);
     f.componentRef.setInput('value', value);
     if (clear) f.componentRef.setInput('clear', clear);
@@ -19,6 +19,19 @@ describe('intensity chips', () => {
     expect(on.disabled).toBe(false);
     expect(on.getAttribute('aria-label')).toBe('Clear rating');
     on.click();
+    expect(f.componentInstance.value()).toBeNull();
+  });
+
+  it('a legend Clear is hidden and inert until there is a value, then clears it', async () => {
+    const button = (f: { nativeElement: HTMLElement }) =>
+      f.nativeElement.querySelector(':scope > button') as HTMLButtonElement;
+    const empty = button(await render(null, 'legend'));
+    expect(empty.disabled).toBe(true);
+    expect(empty.classList.contains('invisible')).toBe(true);
+    expect(empty.getAttribute('aria-hidden')).toBe('true');
+    const f = await render(8, 'legend');
+    expect(button(f).getAttribute('aria-label')).toBe('Clear: How strong is it?');
+    button(f).click();
     expect(f.componentInstance.value()).toBeNull();
   });
 

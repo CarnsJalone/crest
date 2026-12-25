@@ -13,7 +13,7 @@ async function createAdmin(page: Page, url: string, name?: string) {
   await page.getByLabel('Password', { exact: true }).fill(ADMIN.password);
   await page.getByLabel('Password again').fill(ADMIN.password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('button', { name: "I'm OK right now" })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Waters are calm right now/ })).toBeVisible();
 }
 
 async function signIn(page: Page, username: string, password: string) {
@@ -61,7 +61,7 @@ test.describe('a member', () => {
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 
     await signIn(page, 'jo', 'tide pools at dawn');
-    await expect(page.getByRole('button', { name: "I'm OK right now" })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Waters are calm right now/ })).toBeVisible();
     await page.goto('/settings');
     await expect(page.getByRole('link', { name: 'Account' }).first()).toBeVisible();
     for (const hidden of ['Users', 'Shape', 'General']) {

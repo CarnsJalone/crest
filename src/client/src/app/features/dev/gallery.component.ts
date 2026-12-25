@@ -26,6 +26,8 @@ import { ThemeToggleComponent } from '../../shared/ui/theme-toggle/theme-toggle.
 import { TypedTextComponent } from '../../shared/ui/typed-text/typed-text.component';
 import { WaveWashComponent } from '../../shared/ui/wave-wash/wave-wash.component';
 
+import { SeaButtonComponent } from '../../shared/ui/sea-button/sea-button.component';
+import { SelectFieldComponent } from '../../shared/ui/select-field/select-field.component';
 import { AddRowComponent } from '../../shared/ui/add-row/add-row.component';
 import { CheckRowComponent } from '../../shared/ui/check-row/check-row.component';
 import { EmptyRowComponent } from '../../shared/ui/empty-row/empty-row.component';
@@ -72,6 +74,8 @@ const PRINCIPLES: Principle[] = [
   selector: 'crest-gallery',
   imports: [
     RouterLink,
+    SeaButtonComponent,
+    SelectFieldComponent,
     AddRowComponent,
     CheckRowComponent,
     EmptyRowComponent,
@@ -121,6 +125,42 @@ const PRINCIPLES: Principle[] = [
   template: `
     <crest-page-title>Component gallery</crest-page-title>
     <p class="text-muted">Dev only. Toggle the theme to check both.</p>
+
+    <section class="flex flex-col gap-3">
+      <h2 class="text-xl">Sea buttons</h2>
+      <button
+        crest-sea-button
+        type="button"
+        sea="swelling"
+        heading="There's a wave swelling"
+        hint="Rate it, then pick a break"
+      ></button>
+      <button
+        crest-sea-button
+        type="button"
+        sea="capsizing"
+        heading="I'm about to capsize"
+        hint="Start a break right now"
+      ></button>
+      <button
+        crest-sea-button
+        type="button"
+        sea="calm"
+        heading="Waters are calm right now"
+        hint="Check in and carry on"
+      ></button>
+    </section>
+
+    <section class="flex flex-col gap-3">
+      <h2 class="text-xl">Select field, chips cleared from the legend</h2>
+      <crest-select-field
+        label="What stirred it up? (optional)"
+        placeholder="Choose a swell"
+        [options]="choices"
+        [(value)]="choice"
+      />
+      <crest-intensity-chips legend="How strong is it now?" clear="legend" [(value)]="intensity" />
+    </section>
 
     <section class="flex flex-col gap-4">
       <h2 class="text-xl">Settings kit</h2>

@@ -94,6 +94,7 @@ describe('wave guards', () => {
       started_at: '2026-03-02T12:00:00Z',
       ends_at: '2026-03-02T12:03:00Z',
       extended_minutes: 0,
+      pick: 'chosen' as const,
       check_back_id: null,
     };
     const running = { swell_id: 'bored', active_break };
@@ -107,6 +108,40 @@ describe('wave guards', () => {
         expect(await run(need, running, swell(true), id)).toBe(`/s/${SID}/b/walk`);
       },
     );
+  });
+  describe('a capsize wave', () => {
+    const capsizeRun = {
+      id: 'r1',
+      break_id: 'walk',
+      swell_id: null,
+      position: 1,
+      started_at: '2026-03-02T12:00:00Z',
+      ends_at: '2026-03-02T12:03:00Z',
+      extended_minutes: 0,
+      pick: 'capsize' as const,
+      check_back_id: null,
+    };
+    const running = { active_break: capsizeRun, break_runs: [capsizeRun] };
+    const done = { break_runs: [{ ...capsizeRun, result: 'done' as const }] };
+
+    it('shows its running break with no swell', async () => {
+      expect(await run('break', running, null, 'walk')).toBe(true);
+    });
+    it('asks its questions at `after`: `close` leads there', async () => {
+      expect(await run('close', done, null)).toBe(`/s/${SID}/after`);
+      expect(await run('after', done, null)).toBe(true);
+    });
+    it('`after` belongs to capsize waves only', async () => {
+      expect(await run('after', {}, null)).toBe(`/s/${SID}/close`);
+      expect(await run('close', {}, null)).toBe(true);
+    });
+    it('Back to a finished capsize break goes to the questions', async () => {
+      expect(await run('break', done, null, 'walk')).toBe(`/s/${SID}/after`);
+    });
+    it('a running break sends `after` and `still` back to it', async () => {
+      expect(await run('after', running, null)).toBe(`/s/${SID}/b/walk`);
+      expect(await run('live', running, null)).toBe(`/s/${SID}/b/walk`);
+    });
   });
   it('shows the ridden page only after riding it out', async () => {
     expect(await run('ridden', { outcome: 'rode_it_out' }, null)).toBe(true);

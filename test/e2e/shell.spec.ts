@@ -19,7 +19,9 @@ for (const name of ['desktop-1366', 'desktop-1920'] as const) {
         { tag: '@pinned' },
         async ({ page }) => {
           await page.goto('/');
-          await expect(page.getByRole('button', { name: "I'm OK right now" })).toBeVisible();
+          await expect(
+            page.getByRole('button', { name: /Waters are calm right now/ }),
+          ).toBeVisible();
           await expect(page.locator('crest-header')).toBeHidden(); // the rail carries profile and theme
           await expectFits(page, 'rail collapsed');
 
@@ -71,7 +73,7 @@ test.describe('an iPad on its side', () => {
     { tag: '@pinned' },
     async ({ page }) => {
       await page.goto('/');
-      await expect(page.getByRole('button', { name: "I'm OK right now" })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Waters are calm right now/ })).toBeVisible();
       await expectFits(page, 'ipad landscape home');
       expect(Math.abs((await width(page)) - RAIL)).toBeLessThanOrEqual(1);
       await page.getByRole('link', { name: 'Reports' }).click();

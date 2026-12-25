@@ -102,7 +102,7 @@ def config_service(db: Db, request: Request) -> ConfigService:
 
 
 def session_service(db: Db, request: Request, user: CurrentUser) -> SessionService:
-    return SessionService(db, request.app.state.clock, user_id=user.id)
+    return SessionService(db, request.app.state.clock, request.app.state.rng, user_id=user.id)
 
 
 def break_service(db: Db, request: Request, user: CurrentUser) -> BreakService:

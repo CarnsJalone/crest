@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, firstValueFrom, map, of } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { ApiError } from '../../core/http/api-error';
+import { resumePath } from '../wave/wave-path';
 
 const UUID = /^[0-9a-f-]{36}$/;
 
@@ -37,7 +38,7 @@ export class SlipStore {
   get back(): string[] {
     const c = this.current.value();
     if (!this.sid || !c) return ['/'];
-    return c.swell_id ? ['/s', this.sid, 'w'] : ['/s', this.sid];
+    return resumePath(c);
   }
 
   async submit(swellId: string | null, note: string): Promise<void> {

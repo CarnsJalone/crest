@@ -767,6 +767,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/capsize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Capsize
+         * @description "I'm about to capsize": start a random break at once, on the open wave or a new one.
+         *     `active_break` is always set.
+         */
+        post: operations["capsize_api_v1_capsize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{session_id}/capsize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Capsize Session
+         * @description "Another random break" on this wave. 409 `session_closed` if it ended.
+         */
+        post: operations["capsize_session_api_v1_sessions__session_id__capsize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{session_id}/breaks/active/swap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Swap Break
+         * @description "Try a different one": swap a running capsize break for another. 409 `no_active_break`;
+         *     422 if it was chosen or there is no other break.
+         */
+        post: operations["swap_break_api_v1_sessions__session_id__breaks_active_swap_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/check-backs/pending": {
         parameters: {
             query?: never;
@@ -1401,6 +1463,12 @@ export interface components {
             done_label: string;
         };
         /**
+         * BreakPick
+         * @description How a break came to be started.
+         * @enum {string}
+         */
+        BreakPick: "chosen" | "capsize";
+        /**
          * BreakResult
          * @enum {string}
          */
@@ -1415,7 +1483,8 @@ export interface components {
             /** Break Id */
             break_id: string;
             /** Swell Id */
-            swell_id: string;
+            swell_id: string | null;
+            pick: components["schemas"]["BreakPick"];
             /** Position */
             position: number;
             /**
@@ -1433,8 +1502,15 @@ export interface components {
             /** Finished At */
             finished_at?: string | null;
             result?: components["schemas"]["BreakResult"] | null;
+            /** Intensity Before */
+            intensity_before?: number | null;
             /** Intensity After */
             intensity_after?: number | null;
+            /**
+             * Can Swap
+             * @default false
+             */
+            can_swap?: boolean;
             /** Check Back Id */
             check_back_id: string | null;
             game?: components["schemas"]["GameId"] | null;
@@ -2162,6 +2238,8 @@ export interface components {
             swell_id?: string | null;
             /** Intensity Start */
             intensity_start?: number | null;
+            /** Intensity Before */
+            intensity_before?: number | null;
             /** Intensity End */
             intensity_end?: number | null;
             /** Outcome */
@@ -2301,6 +2379,10 @@ export interface components {
         StillRidingIn: {
             /** Intensity */
             intensity?: number | null;
+            /** Intensity Before */
+            intensity_before?: number | null;
+            /** Swell Id */
+            swell_id?: string | null;
         };
         /** SummaryOut */
         SummaryOut: {
@@ -3811,6 +3893,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    capsize_api_v1_capsize_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+        };
+    };
+    capsize_session_api_v1_sessions__session_id__capsize_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    swap_break_api_v1_sessions__session_id__breaks_active_swap_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakRunOut"];
                 };
             };
             /** @description Validation Error */

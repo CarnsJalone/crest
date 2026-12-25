@@ -30,13 +30,19 @@ that line one tap away.
 
 ## How it works
 
-1. Tap **Riding a wave**.
+1. Tap **There's a wave swelling**.
 2. Pick what's stirring it: the **swell**.
 3. Rate it, if you like. Skipping is fine.
 4. Pick a **break**, or tap **I can't decide** and let crest choose.
 5. The break is timed. When it ends, rate the wave again.
 6. Say how it went: *I rode it out*, *I'm still riding* (pick another break), or *I slipped*.
 7. Leave mid-wave and crest checks back with you later.
+
+Home has two more buttons:
+
+- **I'm about to capsize** starts a random break in one tap. How strong the wave was, how strong it
+  is now and what stirred it are asked afterwards, and every question can be skipped.
+- **Waters are calm right now** logs a check-in.
 
 A **swell** is what makes a wave rise. A **break** is what a wave breaks on, like a reef or a
 jetty: one thing that helps. A **principle** is an idea to keep in mind along the way. They ship
@@ -77,6 +83,12 @@ cd src/client && npm ci && npm start                                            
 
 You need [uv](https://docs.astral.sh/uv/) and Node 22+. Everything else (checks, e2e, the
 production-style build) is in [docs/dev.md](docs/dev.md).
+
+## AI
+
+Yes, this project was built using the help of Anthropic LLMs.
+Yes, a humans mind still guided the solution architecture.
+Yes, the quality of source code is much higher because of LLMs than otherwise acheivable by a single human contributor.
 
 ## More
 

@@ -141,6 +141,73 @@ def test_a_baseline_database_upgrades_and_gains_the_game_column(engine: Engine) 
     assert "game" in {c["name"] for c in inspect(engine).get_columns("break_run")}
 
 
+def test_upgrading_to_capsize_keeps_every_break_run(engine: Engine) -> None:
+    from alembic import command
+
+    from crest.migrate import alembic_config
+
+    cfg = alembic_config()
+    with engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        command.upgrade(cfg, "c7e3a91b5d24")
+    now, later = "2026-01-01 10:00:00", "2026-01-01 10:05:00"
+    run = (
+        "INSERT INTO break_run (id, session_id, break_id, position, swell_id, started_at, "
+        "ends_at, extended_minutes, finished_at, result) "
+        "VALUES (:id, 'w', 'b', :pos, 's', :now, :later, 0, :done, :result)"
+    )
+    with engine.begin() as conn:
+        for statement in (
+            "INSERT INTO config_version (id, sha256, source, loaded_at, activated_at) "
+            "VALUES (1, 'x', 'file', :now, :now)",
+            "INSERT INTO swell (id, name, intensity_enabled, position) VALUES ('s', 'S', 1, 1)",
+            "INSERT INTO brk (id, name, position) VALUES ('b', 'B', 1)",
+            "INSERT INTO session (id, started_at, entry, config_version_id, is_test) "
+            "VALUES ('w', :now, 'craving', 1, 0)",
+            "INSERT INTO event_type (id, code) VALUES (1, 'break_viewed')",
+            "INSERT INTO session_event (session_id, event_type_id, ts, break_id) "
+            "VALUES ('w', 1, :now, 'b')",
+        ):
+            conn.execute(text(statement), {"now": now})
+        for i, (done, result) in enumerate(((later, "done"), (later, "stopped"), (None, None))):
+            conn.execute(
+                text(run),
+                dict(id=f"r{i}", pos=i + 1, now=now, later=later, done=done, result=result),
+            )
+        conn.execute(
+            text(
+                "INSERT INTO check_back (id, session_id, break_run_id, reason, due_at, "
+                "created_at, status, snoozes) "
+                "VALUES ('c', 'w', 'r2', 'break_timer', :now, :now, 'pending', 0)"
+            ),
+            {"now": now},
+        )
+
+    upgrade_to_head(engine)
+
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT id, pick, intensity_before FROM break_run ORDER BY id"))
+        assert rows.all() == [
+            ("r0", "chosen", None),
+            ("r1", "chosen", None),
+            ("r2", "chosen", None),
+        ]
+        assert conn.execute(text("SELECT count(*) FROM session_event")).scalar_one() == 1
+        assert conn.execute(text("SELECT break_run_id FROM check_back")).scalar_one() == "r2"
+
+    def refused(statement: str, **params: object) -> None:
+        with engine.begin() as conn, pytest.raises(IntegrityError):
+            conn.execute(text(statement), params)
+
+    unfinished = dict(id="r3", pos=4, now=now, later=later, done=None, result=None)
+    refused(run, **unfinished)  # still one unfinished run per wave
+    refused(run, **unfinished | dict(pos=0, done=later, result="done"))
+    refused("UPDATE break_run SET intensity_before = 11 WHERE id = 'r0'")
+    refused("UPDATE break_run SET pick = 'other' WHERE id = 'r0'")
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE break_run SET swell_id = NULL WHERE id = 'r0'"))
+
+
 def test_config_source_accepts_builtin(factory: sessionmaker[Session], engine: Engine) -> None:
     upgrade_to_head(engine)
     with factory() as session:

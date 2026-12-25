@@ -1,17 +1,17 @@
 /** The whole journey: home -> wave -> swell -> rate -> break -> close -> ridden -> slip. */
 import { expectFits } from './support/fits';
 import { pinGreeting, snap } from './support/snap';
-import { finishBreak, mainButton } from './support/wave';
+import { capsizeOn, finishBreak, mainButton } from './support/wave';
 import { expect, test } from './fixtures';
 
 test('the journey, from a craving to a slip', { tag: '@matrix' }, async ({ page }) => {
   await pinGreeting(page);
   await page.goto('/');
-  await expect(page.getByRole('button', { name: "I'm OK right now" })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Waters are calm right now/ })).toBeVisible();
   await expectFits(page, '1-home');
   await snap(page, '1-home');
 
-  await page.getByRole('button', { name: 'Riding a wave' }).click();
+  await page.getByRole('button', { name: /There's a wave swelling/ }).click();
   await expect(page.getByRole('heading', { name: "What's stirring it up?" })).toBeVisible();
   await expectFits(page, '2-swells');
   await snap(page, '2-swells');
@@ -63,3 +63,27 @@ test('the journey, from a craving to a slip', { tag: '@matrix' }, async ({ page 
   await expectFits(page, '9-slip-logged');
   await snap(page, '9-slip-logged');
 });
+
+test(
+  'the capsize path, from one tap to the same wave again',
+  { tag: '@matrix' },
+  async ({ page, api }) => {
+    await pinGreeting(page);
+    // The pick is random: land on a known break, so the screenshots are stable.
+    const sid = await capsizeOn(api, 'cold-water');
+    await page.goto(`/s/${sid}/b/cold-water`);
+    await expect(page.getByText('We picked this one for you.')).toBeVisible();
+    await expectFits(page, 'c1-break');
+    await snap(page, 'c1-break', [page.getByRole('region', { name: 'Break timer' })]);
+
+    await finishBreak(page);
+    await page.locator('label.tap', { hasText: '9' }).first().click();
+    await expectFits(page, 'c2-close');
+    await snap(page, 'c2-close');
+    await page.getByRole('button', { name: "I'm still riding" }).click();
+
+    await expect(page.getByRole('heading', { name: "Still riding. That's okay." })).toBeVisible();
+    await expectFits(page, 'c3-still');
+    await snap(page, 'c3-still');
+  },
+);

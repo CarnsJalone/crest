@@ -98,6 +98,10 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   and three endings (rode it out / still riding = the same wave stays open and you pick another break /
   slipped). A wave holds many break runs, ordered by `position`, each keeping its swell and re-rate.
   The timer defaults to `break_minutes` in `crest.yaml` (Settings › General); a break's `minutes` overrides it.
+  A run has a `pick`: `chosen`, or `capsize` (Home's "I'm about to capsize": random, started at once; may
+  have no swell yet; swapping one leaves a `skipped` run that counts nowhere). A capsize wave asks its
+  questions at `/s/:sid/after`, not `/close`. Intensity before and after are per run (spec `.rnd/21`).
+  Where a wave resumes is decided in one place, `features/wave/wave-path.ts`.
 - **Games** (`.rnd/13`, details in `docs/games.md`): a game break (`type: game`) plays a TypeScript Canvas 2D
   game behind `src/client/src/app/games/contract.ts` (`mount, start, pause, resume, stop, destroy`). The API's
   `GameId` enum is the catalog and `GAMES` mirrors it; the server picks the game per run (`break_run.game`).
@@ -135,7 +139,7 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   `version_bump.py --minor|--major` on the branch; the merge releases that version. A new versioned file goes in its `TARGETS`. MIT licensed (`LICENSE`; holder is "Crest contributors" to keep the privacy rule).
 - Designs live in `.design/` (FigCraft, `crest.figcraft`; committed, dockerignored; see `.design/README.md`).
   It is the one global design file: pages Cover, Foundations, Components (a section per `shared/ui` component),
-  Mobile (393×852), Desktop (1440×1024), Logo and Scratch. Edit it through the `figcraft` MCP server and save
+  Mobile (393×852), Core Loop (the Home entry flows, phone then desktop, joined by arrows), Desktop (1440×1024), Logo and Scratch. Edit it through the `figcraft` MCP server and save
   with `save_file`. The open window only lets agents into the folders it was launched with, so start it from the
   repo root: `flatpak run ai.storyteller.figcraft --automation-read-root "$PWD" --automation-write-root "$PWD"
   "$PWD/.design/crest.figcraft"`, with Preferences › AI agents on (that dialog has no folder setting). Menu

@@ -56,5 +56,5 @@ test('an unknown range falls back to the default, and the nav goes home', async 
     'true',
   );
   await page.getByRole('link', { name: 'Home' }).last().click();
-  await expect(page.getByRole('button', { name: "I'm OK right now" })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Waters are calm right now/ })).toBeVisible();
 });

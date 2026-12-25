@@ -5,7 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { ApiError } from '../../core/http/api-error';
 
-/** Home: the greeting, the two ways in, and the "how did it go?" card for an unfinished wave. */
+/** Home: the greeting, the three ways in, and the "how did it go?" card for an unfinished wave. */
 @Injectable()
 export class HomeStore {
   private readonly api = inject(ApiClient);
@@ -34,6 +34,15 @@ export class HomeStore {
     await this.run(async () => {
       const s = await firstValueFrom(this.api.startSession({ entry: 'craving' }));
       await this.router.navigate(['/s', s.id]);
+    });
+  }
+
+  /** "I'm about to capsize": one tap to a running break, nothing asked first. */
+  async capsize(): Promise<void> {
+    await this.run(async () => {
+      const s = await firstValueFrom(this.api.capsize());
+      const run = s.active_break;
+      await this.router.navigate(run ? ['/s', s.id, 'b', run.break_id] : ['/s', s.id]);
     });
   }
 
