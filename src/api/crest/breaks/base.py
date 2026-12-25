@@ -30,6 +30,7 @@ class BreakStart:
 class BreakStrategy(Protocol):
     type: ClassVar[BreakType]
     available: ClassVar[bool]
+    authorable: ClassVar[bool]  # can an admin make one in Shape or pick its type
     default_start_label: ClassVar[str]
     default_done_label: ClassVar[str]
 

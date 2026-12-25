@@ -23,8 +23,10 @@ from crest.models import (
     push_subscription,  # noqa: F401
     session_event,  # noqa: F401
     slip,  # noqa: F401
+    support_settings,  # noqa: F401
     swell,  # noqa: F401
     swell_break,  # noqa: F401
+    trusted_contact,  # noqa: F401
     urge_session,  # noqa: F401
     user,  # noqa: F401
     user_identity,  # noqa: F401

@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     env: Literal["dev", "test", "prod"] = "dev"
     log_level: str = "info"
 
+    # `container` or `native`; unset, it is detected. The app uses it to describe the device.
+    deployment_type: Literal["container", "native"] | None = None
+
     # SQLite file. The parent dir must be writable (the /data volume in the container).
     database_path: Path = Path("data/crest.db")
 

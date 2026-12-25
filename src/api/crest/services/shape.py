@@ -37,6 +37,7 @@ from crest.config.sync import sync_config
 from crest.config.validator import ConfigBundle, ConfigIssue, LoadedConfig, Severity, joined
 from crest.models.base import utcnow
 from crest.models.config_item import ConfigItem
+from crest.models.enums.break_type import BreakType
 from crest.models.enums.config_source import ConfigSource
 from crest.schemas.break_type_out import BreakTypeOut
 from crest.schemas.shape import (
@@ -224,7 +225,7 @@ class ShapeService:
                     type=t, start_label=b.default_start_label, done_label=b.default_done_label
                 )
                 for t, b in REGISTRY.items()
-                if b.available
+                if b.available and b.authorable
             ],
         )
 
@@ -233,6 +234,13 @@ class ShapeService:
     def _writable(self) -> None:
         if not self.ctx.writes_enabled:
             raise ReadOnly("saving is turned off on this server")
+
+    @staticmethod
+    def _refuse_unauthorable(kind: str, data: dict[str, Any]) -> None:
+        if kind != "break" or "type" not in data:
+            return
+        if not REGISTRY[BreakType(data["type"])].authorable:
+            raise Invalid(f"a {data['type']!r} break cannot be made in the app")
 
     @staticmethod
     def _refuse_shipped(placed: Placed) -> None:
@@ -290,6 +298,7 @@ class ShapeService:
         if kind not in ITEM_KINDS:
             raise Invalid(f"cannot create a {kind}")
         self._check_data(kind, data)
+        self._refuse_unauthorable(kind, data)
         item_id = data["id"]
         if (found := self._find(kind, item_id)) is not None:
             built_in = "built-in " if found.origin == "builtin" else ""
@@ -324,6 +333,7 @@ class ShapeService:
         if data.get("id") != item_id:
             raise Invalid("the id cannot be changed; make a new one instead")
         self._check_data(kind, data)
+        self._refuse_unauthorable(kind, data)
         placed = self._find(kind, item_id)
         if placed is None:
             raise NotFound(f"no {kind} {item_id!r}")

@@ -200,7 +200,10 @@ export class AddLinkSheetComponent {
       : '';
   });
   protected readonly groups = computed<ChooserGroup[]>(() => {
-    const all = this.store.items(this.target()).filter((i) => i.status !== 'set_aside');
+    // A contact break is offered per person, so linking it to a swell would do nothing.
+    const all = this.store
+      .items(this.target())
+      .filter((i) => i.status !== 'set_aside' && i.data['type'] !== 'trusted-contact');
     return GROUPS.map((g) => ({
       label: g.label,
       items: all.filter((i) => i.origin === g.origin).map(chooserItem),

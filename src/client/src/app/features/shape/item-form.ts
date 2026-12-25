@@ -109,6 +109,8 @@ export function parseSteps(text: string): { text: string; seconds?: number }[] {
 
 /** A saved type back into the form; anything unknown reads as the default. */
 function breakTypeOf(v: unknown): BreakType {
+  // Not a choice in the forms (the Support page offers it), but a saved one keeps its type.
+  if (v === 'trusted-contact') return v;
   return BREAK_TYPES.find((t) => t.id === v)?.id ?? 'guided-instructions';
 }
 

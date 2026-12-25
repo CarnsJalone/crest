@@ -324,15 +324,19 @@ const ICONS = Object.keys(CHOICE_ICONS).sort();
                 heading="How it runs"
                 description="What happens when someone picks this break."
               >
-                <crest-row label="How it's done" [field]="true">
-                  <select crestRowControl (change)="setType($any($event.target).value)">
-                    @for (t of breakTypes; track t.id) {
-                      <option [value]="t.id" [selected]="t.id === draft().type">
-                        {{ t.label }}
-                      </option>
-                    }
-                  </select>
-                </crest-row>
+                @if (draft().type === 'trusted-contact') {
+                  <crest-row label="How it's done">Text a trusted contact</crest-row>
+                } @else {
+                  <crest-row label="How it's done" [field]="true">
+                    <select crestRowControl (change)="setType($any($event.target).value)">
+                      @for (t of breakTypes; track t.id) {
+                        <option [value]="t.id" [selected]="t.id === draft().type">
+                          {{ t.label }}
+                        </option>
+                      }
+                    </select>
+                  </crest-row>
+                }
                 @if (draft().type === 'game') {
                   <div class="divide-y divide-line" role="group" aria-label="Which games">
                     @for (g of games; track g.id) {
@@ -726,6 +730,8 @@ export class ItemFormPage {
   /** The break type's own button texts (from the API), shown as hints. */
   protected readonly defaults = computed(() => {
     const info = this.store.overview.value()?.break_types.find((t) => t.type === this.draft().type);
+    // Not in `break_types` (no form offers it), so its two texts are spelled out here.
+    if (this.draft().type === 'trusted-contact') return { start: 'Text', done: 'I reached out' };
     return { start: info?.start_label ?? 'Start', done: info?.done_label ?? 'Done' };
   });
   protected readonly globalMinutes = computed(
@@ -755,7 +761,8 @@ export class ItemFormPage {
   });
   protected readonly join = computed(() => {
     const k = this.which();
-    if (k === 'break') return JOIN_LABELS.break;
+    // Swells cannot offer a contact break, so there is nothing to join it to.
+    if (k === 'break') return this.draft().type === 'trusted-contact' ? null : JOIN_LABELS.break;
     return k === 'principle' && this.draft().scope === 'break' ? JOIN_LABELS.principle : null;
   });
   protected readonly joinKey = computed(() => {
@@ -765,7 +772,9 @@ export class ItemFormPage {
   protected readonly joinGroups = computed<ChooserGroup[]>(() => {
     const j = this.join();
     if (!j) return [];
-    const all = this.store.items(j.target).filter((i) => i.id !== this.id());
+    const all = this.store
+      .items(j.target)
+      .filter((i) => i.id !== this.id() && i.data['type'] !== 'trusted-contact');
     return GROUPS.map((g) => ({
       label: g.label,
       items: all

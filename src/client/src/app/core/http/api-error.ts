@@ -20,6 +20,7 @@ export type ApiErrorCode =
   | 'last_admin'
   | 'username_taken'
   | 'cross_site'
+  | 'contact_limit'
   | 'error'
   | 'network';
 
@@ -45,6 +46,7 @@ const WARM: Record<ApiErrorCode, string> = {
   username_taken: 'That username is taken. Pick another.',
   cross_site:
     'That request came from somewhere else, so it was stopped. Reload the page and try again.',
+  contact_limit: 'Three is the most. Remove one first.',
   error: 'Something went wrong on our side. Please try again.',
   network: "We couldn't reach the app. Check your connection and try again.",
 };

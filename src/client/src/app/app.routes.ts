@@ -48,6 +48,11 @@ export const routes: Routes = [
           import('./features/reports/reports.routes').then((m) => m.REPORTS_ROUTES),
       },
       {
+        path: 'support',
+        loadChildren: () =>
+          import('./features/support/support.routes').then((m) => m.SUPPORT_ROUTES),
+      },
+      {
         path: 'integrations',
         loadChildren: () =>
           import('./features/integrations/integrations.routes').then((m) => m.INTEGRATIONS_ROUTES),

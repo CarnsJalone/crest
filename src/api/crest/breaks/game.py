@@ -10,6 +10,7 @@ class Game:
 
     type: ClassVar[BreakType] = BreakType.GAME
     available: ClassVar[bool] = True
+    authorable: ClassVar[bool] = True
     default_start_label: ClassVar[str] = "Play"
     default_done_label: ClassVar[str] = "I'm done"
 

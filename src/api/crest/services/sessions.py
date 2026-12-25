@@ -64,7 +64,7 @@ class SessionService:
     ):
         self.s, self.now, self.user_id = session, now, user_id
         self.repo, self.config_repo = TrackingRepo(session, user_id), ConfigRepo(session)
-        self.config = ConfigService(session, now)
+        self.config = ConfigService(session, now, user_id=user_id)
         self.breaks = BreakService(session, now, rng, user_id=user_id)
         self.check_backs = self.breaks.check_backs
 

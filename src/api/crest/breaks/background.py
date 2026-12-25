@@ -9,6 +9,7 @@ class BackgroundTask:
 
     type: ClassVar[BreakType] = BreakType.BACKGROUND_TASK
     available: ClassVar[bool] = True
+    authorable: ClassVar[bool] = True
     default_start_label: ClassVar[str] = "Start"
     default_done_label: ClassVar[str] = "I'm back"
 

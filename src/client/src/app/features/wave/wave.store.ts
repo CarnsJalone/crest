@@ -63,7 +63,8 @@ export class WaveStore {
     try {
       const session = await firstValueFrom(this.api.session(this.sid));
       this.session.set(session);
-      if (session.swell_id && this.swell()?.swell.id !== session.swell_id) {
+      // Every time: what a swell offers can change mid-wave (Support turned on or off).
+      if (session.swell_id) {
         this.swell.set(await firstValueFrom(this.api.swell(session.swell_id)));
       }
       return session;

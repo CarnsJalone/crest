@@ -25,6 +25,16 @@ export function visibleGroups(
   return groups.map((g) => visibleNav(g, isAdmin)).filter((g) => g.length > 0);
 }
 
+export const SUPPORT_ITEMS: readonly NavItem[] = [
+  // Its icon is the menu's; the hub row reuses it.
+  {
+    path: '/support/trusted-contacts',
+    label: 'Trusted Contacts',
+    icon: 'nav-support',
+    exact: false,
+  },
+];
+
 export const INTEGRATION_ITEMS: readonly NavItem[] = [
   {
     path: '/integrations/notifications',
@@ -62,6 +72,15 @@ export const NAV_GROUPS: readonly (readonly NavItem[])[] = [
   [
     { path: '/', label: 'Home', icon: 'nav-home', exact: true },
     { path: '/reports', label: 'Reports', icon: 'nav-reports', exact: false },
+  ],
+  [
+    {
+      path: '/support',
+      label: 'Support',
+      icon: 'nav-support',
+      exact: false,
+      children: SUPPORT_ITEMS,
+    },
   ],
   [
     {

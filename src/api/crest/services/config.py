@@ -13,9 +13,11 @@ from crest.config.model import KINDS, json_schema
 from crest.config.validator import Severity, validate_payload
 from crest.models.base import utcnow
 from crest.models.break_ import Break
+from crest.models.enums.break_type import BreakType
 from crest.models.enums.principle_scope import PrincipleScope
 from crest.models.swell import Swell
 from crest.repositories.config import ConfigRepo
+from crest.repositories.support import SupportRepo
 from crest.schemas.config import (
     BreakDetail,
     BreakOut,
@@ -39,7 +41,18 @@ def swell_out(s: Swell) -> SwellOut:
     )
 
 
-def break_out(b: Break, default_minutes: int) -> BreakOut:
+# Stands down while a person's contact break is offered: the two do the same job.
+REPLACED_BY_CONTACT = "call-a-friend"
+
+
+def reach_out_summary(names: Sequence[str]) -> str:
+    """ "Sam, one tap away.", "Sam or Kit, ...", "Sam, Kit or Ola, ..."."""
+    *rest, last = names
+    who = f"{', '.join(rest)} or {last}" if rest else last
+    return f"{who}, one tap away."
+
+
+def break_out(b: Break, default_minutes: int, summary: str | None = None) -> BreakOut:
     """A break as the app sees it: the timer and both button texts are always resolved."""
     strategy = REGISTRY[b.type]
     return BreakOut(
@@ -53,6 +66,7 @@ def break_out(b: Break, default_minutes: int) -> BreakOut:
         minutes=b.minutes or default_minutes,
         start_label=b.start_label or strategy.default_start_label,
         done_label=b.done_label or strategy.default_done_label,
+        summary=summary,
     )
 
 
@@ -62,9 +76,12 @@ class ConfigService:
         session: Session,
         now: Callable[[], datetime] = utcnow,
         rng: random.Random | None = None,
+        *,
+        user_id: str | None = None,
     ):
         self.repo = ConfigRepo(session)
         self.rng = rng or random.Random()
+        self.support = SupportRepo(session, user_id) if user_id is not None else None
 
     def _version(self, version_id: int | None = None) -> int:
         return (
@@ -73,19 +90,44 @@ class ConfigService:
             else require(self.repo.current_version_id(), "config")
         )
 
+    # ---- reaching out ------------------------------------------------------------------------
+
+    def _contact_names(self) -> list[str]:
+        """Who a contact break can reach: empty unless switched on and there is someone."""
+        if self.support is None:
+            return []
+        settings = self.support.settings()
+        if settings is None or not settings.reach_out_enabled:
+            return []
+        return [c.name for c in self.support.contacts()]
+
+    def _ready(self) -> bool:
+        return bool(self._contact_names()) and bool(self._contact_breaks())
+
+    def _contact_breaks(self) -> list[Break]:
+        return self.repo.breaks_of_type(BreakType.TRUSTED_CONTACT)
+
     # ---- membership (used by the session service to validate references) ---------------------
 
     def has_swell(self, swell_id: str, version_id: int | None = None) -> bool:
         return swell_id in self.repo.swell_ids(self._version(version_id))
 
     def offers_break(self, swell_id: str, break_id: str, version_id: int | None = None) -> bool:
+        row = self.repo.break_(break_id)
+        if row is not None and row.type is BreakType.TRUSTED_CONTACT:
+            return row.archived_at is None and bool(self._contact_names())
+        if break_id == REPLACED_BY_CONTACT and self._ready():
+            return False
         return break_id in self.repo.swell_break_ids(swell_id, self._version(version_id))
 
     def break_minutes(self) -> int:
         return require(self.repo.profile(), "profile").break_minutes
 
     def break_out(self, b: Break) -> BreakOut:
-        return break_out(b, self.break_minutes())
+        summary = None
+        if b.type is BreakType.TRUSTED_CONTACT and (names := self._contact_names()):
+            summary = reach_out_summary(names)
+        return break_out(b, self.break_minutes(), summary)
 
     def swell_intensity(self, swell_id: str) -> bool:
         s = self.repo.swell(swell_id)
@@ -97,7 +139,15 @@ class ConfigService:
         """Every break in the current library that can be started, whatever its swell. Sorted,
         so a seeded rng picks the same one every time."""
         ids = list(self.repo.break_ids(self._version()))
-        return sorted(b.id for b in self.repo.breaks(ids) if REGISTRY[b.type].available)
+        pool = [
+            b.id
+            for b in self.repo.breaks(ids)
+            if REGISTRY[b.type].available and b.type is not BreakType.TRUSTED_CONTACT
+        ]
+        if self._ready():
+            pool = [i for i in pool if i != REPLACED_BY_CONTACT]
+            pool += [b.id for b in self._contact_breaks()]
+        return sorted(pool)
 
     def random_break_id(self, *, avoid: Sequence[str] = ()) -> str:
         """A break not in `avoid` (in the order they ran); once all have been, just not the
@@ -124,13 +174,22 @@ class ConfigService:
         row = self.repo.swell(swell_id)
         if row is None or swell_id not in self.repo.swell_ids(vid):
             raise NotFound(f"swell {swell_id!r} is not in the current config")
-        breaks = self.repo.breaks(self.repo.swell_break_ids(swell_id, vid))
+        breaks = [
+            b
+            for b in self.repo.breaks(self.repo.swell_break_ids(swell_id, vid))
+            if b.type is not BreakType.TRUSTED_CONTACT
+        ]
+        if self._ready():
+            breaks = [b for b in breaks if b.id != REPLACED_BY_CONTACT] + self._contact_breaks()
         return SwellDetail(swell=swell_out(row), breaks=[self.break_out(b) for b in breaks])
 
     def break_(self, break_id: str) -> BreakDetail:
         vid = self._version()
         row = self.repo.break_(break_id)
-        if row is None or break_id not in self.repo.break_ids(vid):
+        # A contact break is linked to no swell, and one already running must still open.
+        if row is None or (
+            row.type is not BreakType.TRUSTED_CONTACT and break_id not in self.repo.break_ids(vid)
+        ):
             raise NotFound(f"break {break_id!r} is not in the current config")
         principles = self.repo.principles(self.repo.break_principle_ids(break_id, vid))
         return BreakDetail(
@@ -140,6 +199,8 @@ class ConfigService:
 
     def random_break(self, swell_id: str) -> RandomPick:
         detail = self.swell(swell_id)
+        if not detail.breaks:
+            raise Invalid("this swell has no breaks to pick from")
         return RandomPick(chosen=self.rng.choice(detail.breaks), candidates=len(detail.breaks))
 
     def principles(self, scope: PrincipleScope | None = None) -> list[PrincipleOut]:

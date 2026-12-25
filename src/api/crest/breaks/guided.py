@@ -9,6 +9,7 @@ class GuidedInstructions:
 
     type: ClassVar[BreakType] = BreakType.GUIDED_INSTRUCTIONS
     available: ClassVar[bool] = True
+    authorable: ClassVar[bool] = True
     default_start_label: ClassVar[str] = "Start"
     default_done_label: ClassVar[str] = "Done"
 

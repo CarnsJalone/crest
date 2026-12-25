@@ -35,6 +35,10 @@ describe('errorInterceptor', () => {
     expect(e.message).not.toContain('secret');
   });
 
+  it('keeps the contact limit code, which its page words itself', async () => {
+    expect((await failure(409, { code: 'contact_limit' })).code).toBe('contact_limit');
+  });
+
   it('falls back to a generic code for unknown or missing codes', async () => {
     expect((await failure(500, { detail: 'boom', code: 'weird' })).code).toBe('error');
     expect((await failure(502, '<html>bad gateway</html>')).code).toBe('error');

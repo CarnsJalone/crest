@@ -27,6 +27,7 @@ const KNOWN: readonly ApiErrorCode[] = [
   'last_admin',
   'username_taken',
   'cross_site',
+  'contact_limit',
 ];
 
 function toApiError(e: HttpErrorResponse): ApiError {

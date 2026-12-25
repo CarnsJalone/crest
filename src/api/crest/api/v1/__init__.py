@@ -5,7 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from crest.api.v1 import auth, config, integrations, push, sessions, shape, stats, users
+from crest.api.v1 import auth, config, integrations, push, sessions, shape, stats, support, users
 from crest.api.v1.deps import current_user, require_admin
 from crest.services.errors import ServiceError
 
@@ -14,7 +14,7 @@ from crest.services.errors import ServiceError
 router = APIRouter(prefix="/api/v1")
 router.include_router(auth.public)  # anyone
 members = APIRouter(dependencies=[Depends(current_user)])  # anyone signed in
-for module in (auth, config, integrations, push, sessions, stats):
+for module in (auth, config, integrations, push, sessions, stats, support):
     members.include_router(module.router)
 router.include_router(members)
 admins = APIRouter(dependencies=[Depends(require_admin)])  # admins only

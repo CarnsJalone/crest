@@ -196,4 +196,10 @@ describe('item form: break types', () => {
       'guided-instructions',
     );
   });
+
+  it('keeps the contact break type, which no form offers', () => {
+    const d = fromData('break', { id: 'a', name: 'A', type: 'trusted-contact' });
+    expect(d.type).toBe('trusted-contact');
+    expect(toData('break', d)['type']).toBe('trusted-contact');
+  });
 });

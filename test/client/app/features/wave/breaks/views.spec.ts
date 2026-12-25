@@ -29,6 +29,8 @@ function setup() {
   const host: BreakHost = {
     primary,
     immersive: signal(false),
+    intro: signal(''),
+    start: () => Promise.resolve(),
     run: signal(null),
     phase: signal('before'),
     finish: () => Promise.resolve(),

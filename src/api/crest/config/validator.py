@@ -13,6 +13,7 @@ from pydantic import BaseModel, ValidationError
 from crest.config.loader import FOLDERS, load_dir
 from crest.config.loader import KINDS as ITEM_KINDS
 from crest.config.model import KINDS, Break, CrestFile, Principle, Ref, Swell
+from crest.models.enums.break_type import BreakType
 
 
 class Severity(StrEnum):
@@ -257,7 +258,8 @@ def warnings_for(authored: ConfigBundle, locate: Locate) -> list[ConfigIssue]:
     own_principles = {b.id: {r.id for r in b.principles} for b in authored.breaks}
     scope = {p.id: p.scope for p in bundle.principles}
     for i, b in enumerate(authored.breaks):
-        if b.id not in used_breaks:
+        # A contact break is offered to each person by the Support page, not by swells.
+        if b.id not in used_breaks and b.type is not BreakType.TRUSTED_CONTACT:
             out.append(ConfigIssue(locate("break", i), "never used by any swell", Severity.WARNING))
         for j, r in enumerate(b.swells):
             if b.id in own_breaks.get(r.id, set()):

@@ -87,7 +87,7 @@ shows everywhere).
 id: short-walk
 name: Take a short walk
 description: Step outside for a few minutes. Leave your phone behind if you can.
-type: background-task       # optional. guided-instructions (default) | background-task | game
+type: background-task       # optional. guided-instructions (default) | background-task | game | trusted-contact
 minutes: 3                  # optional, any type: this break's timer (default: break_minutes)
 start_label: Head out       # optional: the start button text (default: the type's own)
 done_label: I'm back        # optional: the done button text, e.g. "I sent the text"
@@ -111,6 +111,9 @@ A break's `type` decides how it is done:
 - `game`: a short game that fills the screen until the timer runs out, then a wave washes it away.
   The game is picked at random each time; `games: [current]` (a list of game ids) narrows the pool, or
   pins one. Only for this type. See [Games](games.md).
+- `trusted-contact`: text someone from your [Trusted Contacts](support.md). Offered to each person who
+  has turned it on, under every swell, so no swell needs to list it. The built-in
+  `reach-out-to-a-contact` is one; Shape does not make new ones.
 
 ```yaml
 # breaks/60.box-breathing.break.yaml (a guided break with steps)

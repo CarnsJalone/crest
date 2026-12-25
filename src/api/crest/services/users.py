@@ -19,6 +19,8 @@ from crest.models.enums.user_role import UserRole
 from crest.models.integration import Integration
 from crest.models.profile import Profile
 from crest.models.push_subscription import PushSubscription
+from crest.models.support_settings import SupportSettings
+from crest.models.trusted_contact import TrustedContact
 from crest.models.urge_session import UrgeSession
 from crest.models.user import User
 from crest.models.user_identity import UserIdentity
@@ -246,7 +248,14 @@ class UserService:
         self._guard_last_admin(user)
         # Explicit, so a missing ON DELETE CASCADE can never leave someone's journal behind.
         # Events, break runs, check-backs and slips go with their wave through the database.
-        for model in (UrgeSession, PushSubscription, AuthSession, UserIdentity):
+        for model in (
+            UrgeSession,
+            PushSubscription,
+            AuthSession,
+            UserIdentity,
+            TrustedContact,
+            SupportSettings,
+        ):
             self.s.execute(delete(model).where(model.user_id == user.id))
         self.s.execute(delete(AuthFlow).where(AuthFlow.link_user_id == user.id))
         self.s.execute(delete(Integration).where(Integration.user_id == user.id))

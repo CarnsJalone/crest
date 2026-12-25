@@ -58,7 +58,9 @@ def test_the_built_in_folder_is_items_only_and_stems_match_ids() -> None:
 def test_every_built_in_break_is_offered() -> None:
     shipped = load_builtin()
     offered = {r.id for s in shipped.swells for r in s.breaks}
-    assert {b.id for b in shipped.breaks} <= offered
+    # A contact break is offered per person (the Support page), so no swell lists it.
+    listed = {b.id for b in shipped.breaks if b.type is not BreakType.TRUSTED_CONTACT}
+    assert listed <= offered
 
 
 def test_every_built_in_icon_can_be_drawn() -> None:

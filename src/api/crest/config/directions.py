@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from crest.config.effective import Mode
+from crest.containers import in_container
 
 
 @dataclass(frozen=True)
@@ -34,7 +35,7 @@ def _git(*args: str) -> subprocess.CompletedProcess[str] | None:
 
 def probe(mode: Mode, config_dir: Path, using_examples: bool) -> Probe:
     absolute = config_dir.resolve()
-    in_container = Path("/.dockerenv").exists() or Path("/run/.containerenv").exists()
+    inside = in_container()
     root: str | None = None
     ignored = False
     anchor = absolute if absolute.exists() else absolute.parent
@@ -49,8 +50,8 @@ def probe(mode: Mode, config_dir: Path, using_examples: bool) -> Probe:
         config_dir=str(absolute),
         config_dir_exists=absolute.exists(),
         using_examples=using_examples,
-        in_container=in_container,
-        container_name=os.environ.get("HOSTNAME") if in_container else None,
+        in_container=inside,
+        container_name=os.environ.get("HOSTNAME") if inside else None,
         git_root=root,
         git_ignored=ignored,
         crest_cmd="crest" if shutil.which("crest") else "uv run crest",

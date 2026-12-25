@@ -56,6 +56,7 @@ function setup(d: BreakDetail, active: BreakRun | null, extra: Provider[] = []) 
     busy: signal(false),
     principles: { value: signal([]) },
     startBreak: vi.fn().mockResolvedValue(null),
+    error: signal(null),
     extendBreak: vi.fn().mockResolvedValue(undefined),
     finishBreak: vi.fn().mockResolvedValue(undefined),
     log: vi.fn().mockResolvedValue(undefined),
@@ -98,6 +99,28 @@ describe('break page', () => {
       expect(store.startBreak).toHaveBeenCalledWith('walk');
     },
   );
+
+  it('a contact break has no Start button, even before its view has loaded', async () => {
+    const { f } = setup(detail('trusted-contact'), null);
+    await settle();
+    // Not `whenStable`: the view's chunk may still be on its way.
+    expect(byLabel(f, 'Head out')).toBeUndefined();
+    expect(text(f)).not.toContain('Head out');
+    await f.whenStable();
+    expect(byLabel(f, 'Head out')).toBeUndefined();
+  });
+
+  it('a contact break that could not start says so, and another error does not', async () => {
+    const { f, store } = setup(detail('trusted-contact'), null);
+    await settle();
+    await f.whenStable();
+    store.error.set(new Error('left over') as never);
+    await f.whenStable();
+    expect(f.nativeElement.querySelector('[role=alert]')).toBeNull();
+    await f.componentInstance.start(); // the store answers null: it did not start
+    await f.whenStable();
+    expect(f.nativeElement.querySelector('[role=alert]')).not.toBeNull();
+  });
 
   it('while it runs: a countdown, extend chips, Done, and no "Try another"', async () => {
     const { f, store } = setup(detail('background-task'), run(120_000));

@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../../schema/break.schema.json
+id: reach-out-to-a-contact
+name: Reach out to a trusted contact
+description: You don't have to explain.
+icon: support-buoy
+type: trusted-contact
+minutes: 4
+principles:
+  - id: not-alone
