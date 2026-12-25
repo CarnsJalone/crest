@@ -81,7 +81,12 @@ export default defineConfig({
     video: 'off',
     serviceWorkers: 'block',
     launchOptions: {
-      args: (process.env['CREST_E2E_CHROME_ARGS'] ?? '').split(' ').filter(Boolean),
+      args: [
+        // CI's headless Chromium hints glyphs on Linux and sets text a few px wider than Chrome, so
+        // lines wrap differently and the measured layouts fail. No hinting: same widths in both.
+        '--font-render-hinting=none',
+        ...(process.env['CREST_E2E_CHROME_ARGS'] ?? '').split(' ').filter(Boolean),
+      ],
     },
     ...(process.env['CREST_E2E_CHROMIUM'] === '1' ? {} : { channel: 'chrome' }),
   },
