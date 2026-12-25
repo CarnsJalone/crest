@@ -14,25 +14,27 @@ export const RAIL = {
   icon: { x: 24, size: 24, top: 10 },
   /** Under the profile. */
   profileDivider: 76,
-  /** y of each row, by href, and of the two group dividers. */
+  /** y of each row, by href, and of the group dividers. */
   collapsedY: {
-    rows: { '/': 85, '/reports': 133, '/integrations': 186, '/settings': 239 },
-    dividers: [181, 234],
+    rows: { '/': 85, '/reports': 133, '/support': 186, '/integrations': 239, '/settings': 292 },
+    dividers: [181, 234, 287],
   },
   openY: {
     rows: {
       '/': 85,
       '/reports': 133,
-      '/integrations': 186,
-      '/integrations/notifications': 234,
-      '/integrations/authentication': 282,
-      '/settings': 335,
-      '/settings/account': 383,
-      '/settings/general': 431,
-      '/settings/users': 479,
-      '/settings/shape': 527,
+      '/support': 186,
+      '/support/trusted-contacts': 234,
+      '/integrations': 287,
+      '/integrations/notifications': 335,
+      '/integrations/authentication': 383,
+      '/settings': 436,
+      '/settings/account': 484,
+      '/settings/general': 532,
+      '/settings/users': 580,
+      '/settings/shape': 628,
     },
-    dividers: [181, 330],
+    dividers: [181, 282, 431],
   },
   toggleY: 944,
 } as const;
@@ -47,10 +49,10 @@ export const PHONE = {
   bar: { height: 64, columns: 3 },
   /** An admin's More sheet: its height, the padding inside its 1 px line, the handle and the rows. */
   sheet: {
-    height: 423,
+    height: 524,
     rowX: 17,
     rowHeight: 44,
-    rows: 8,
+    rows: 10,
     handle: { width: 40, height: 4, top: 13 },
   },
 } as const;

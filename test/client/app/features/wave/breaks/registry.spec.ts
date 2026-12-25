@@ -3,7 +3,7 @@ import { clock } from '../../../../../../src/client/src/app/features/wave/breaks
 import { BREAK_VIEWS } from '../../../../../../src/client/src/app/features/wave/breaks/registry';
 
 describe('break views', () => {
-  const types: BreakType[] = ['guided-instructions', 'game', 'background-task'];
+  const types: BreakType[] = ['guided-instructions', 'game', 'background-task', 'trusted-contact'];
 
   it.each(types)('has a view for %s', async (type) => {
     expect(typeof (await BREAK_VIEWS[type]())).toBe('function');

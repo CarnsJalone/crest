@@ -9,4 +9,6 @@ export const BREAK_VIEWS: Record<BreakType, () => Promise<Type<unknown>>> = {
   'guided-instructions': () => import('./guided-break.view').then((m) => m.GuidedBreakView),
   'background-task': () => import('./background-break.view').then((m) => m.BackgroundBreakView),
   game: () => import('./game-break.view').then((m) => m.GameBreakView),
+  'trusted-contact': () =>
+    import('./trusted-contact-break.view').then((m) => m.TrustedContactBreakView),
 };

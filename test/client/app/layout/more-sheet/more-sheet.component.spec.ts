@@ -20,6 +20,8 @@ describe('MoreSheetComponent', () => {
   it('lists the rest of the menu with one line between the groups', async () => {
     const el = await setup();
     expect(rows(el)).toEqual([
+      'Support',
+      'Trusted Contacts',
       'Integrations',
       'Notifications',
       'Sign-in',
@@ -29,13 +31,20 @@ describe('MoreSheetComponent', () => {
       'Users',
       'Shape',
     ]);
-    expect(el.querySelectorAll('[data-divider]').length).toBe(1);
+    expect(el.querySelectorAll('[data-divider]').length).toBe(2);
     expect(el.querySelector('dialog')!.getAttribute('aria-label')).toBe('More');
   });
 
   it('shows a member only their own rows', async () => {
     const el = await setup('/', false);
-    expect(rows(el)).toEqual(['Integrations', 'Notifications', 'Settings', 'Account']);
+    expect(rows(el)).toEqual([
+      'Support',
+      'Trusted Contacts',
+      'Integrations',
+      'Notifications',
+      'Settings',
+      'Account',
+    ]);
   });
 
   it('marks one row: the sub-page, or the hub on the hub', async () => {

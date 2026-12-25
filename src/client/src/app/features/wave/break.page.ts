@@ -25,6 +25,7 @@ import { BottomBarComponent } from '../../shared/ui/bottom-bar/bottom-bar.compon
 import { ButtonComponent } from '../../shared/ui/button/button.component';
 import { ExtendChipsComponent } from '../../shared/ui/extend-chips/extend-chips.component';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
+import { NoticeComponent } from '../../shared/ui/notice/notice.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
 import { PAGE } from '../../shared/page';
 import { BreakApi } from './breaks/break-api';
@@ -55,6 +56,7 @@ import { WaveStore } from './wave.store';
     ButtonComponent,
     ExtendChipsComponent,
     NgComponentOutlet,
+    NoticeComponent,
     PageTitleComponent,
     RememberWhyComponent,
     SafetyFooterComponent,
@@ -74,7 +76,11 @@ import { WaveStore } from './wave.store';
       }
       <crest-page-title>{{ d.chosen.name }}</crest-page-title>
     </div>
-    @if (d.chosen.description && !immersive()) {
+    @if (selfStarting()) {
+      @if (host.intro()) {
+        <p class="text-lg">{{ host.intro() }}</p>
+      }
+    } @else if (d.chosen.description && !immersive()) {
       <p class="text-lg">{{ d.chosen.description }}</p>
     }
     @if (immersive()) {
@@ -114,6 +120,12 @@ import { WaveStore } from './wave.store';
         Try a different one
       </button>
     }
+    @if (startFailed() && phase() === 'before') {
+      <!-- There is no Start button to retry: say why the tap on Text did not start it. -->
+      <crest-notice tone="problem"
+        >That didn't work. Try again, or go back and pick another break.</crest-notice
+      >
+    }
     @if (view.value(); as v) {
       <!-- A new run gets a new view: two breaks of one type must not share its state. -->
       @for (key of [run()?.id ?? 'before']; track key) {
@@ -125,7 +137,7 @@ import { WaveStore } from './wave.store';
     @if (phase() !== 'before' && !immersive()) {
       <crest-extend-chips [disabled]="store.busy()" (picked)="store.extendBreak($event)" />
     }
-    @if (d.principles.length && !immersive()) {
+    @if (d.principles.length && !immersive() && !(selfStarting() && phase() !== 'before')) {
       <section class="flex flex-col gap-3" aria-labelledby="keep-in-mind">
         <h2 id="keep-in-mind" class="text-xl">Keep in mind</h2>
         @for (p of d.principles; track p.id) {
@@ -196,6 +208,10 @@ export class BreakPage implements BreakHost {
     source: () => this.run()?.id,
     computation: () => false,
   });
+  readonly intro = linkedSignal<string | undefined, string>({
+    source: () => this.run()?.id,
+    computation: () => '',
+  });
   private readonly api = inject(ApiClient);
   private readonly breakApi = inject(BreakApi);
 
@@ -205,6 +221,13 @@ export class BreakPage implements BreakHost {
     params: () => this.breakId(),
     stream: ({ params }) => this.api.break(params),
   });
+  /**
+   * The break starts from the view's own tap. Read from the type, not the view, which loads
+   * later: a Start button must never flash up, since it would start without opening a text.
+   */
+  protected readonly selfStarting = computed(
+    () => this.detail.value()?.chosen.type === 'trusted-contact',
+  );
   /** The view for this break's type, loaded when the break is known. */
   protected readonly view = resource({
     params: () => this.detail.value()?.chosen.type,
@@ -242,6 +265,17 @@ export class BreakPage implements BreakHost {
     () => (this.run()?.can_swap ?? false) && this.phase() === 'running',
   );
 
+  /** The last Text tap did not start the break; forgotten on leaving for another. */
+  protected readonly startFailed = linkedSignal<string, boolean>({
+    source: () => this.breakId(),
+    computation: () => false,
+  });
+
+  async start(): Promise<void> {
+    this.startFailed.set(false);
+    this.startFailed.set(!(await this.store.startBreak(this.breakId())));
+  }
+
   async finish(): Promise<void> {
     await this.store.finishBreak();
   }
@@ -252,6 +286,7 @@ export class BreakPage implements BreakHost {
     if (!d) return null;
     const busy = this.store.busy();
     if (this.phase() === 'before') {
+      if (this.selfStarting()) return null;
       const id = d.chosen.id;
       return {
         label: d.chosen.start_label,

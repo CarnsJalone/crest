@@ -40,6 +40,10 @@ class Invalid(ServiceError):
     code = "invalid"
 
 
+class ContactLimit(Conflict):
+    code = "contact_limit"
+
+
 class ReadOnly(Conflict):
     """The item comes from the config files, or saving is switched off on this server."""
 

@@ -2,6 +2,9 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type { IntegrationTest, PushConfig, PushSubscriptionInfo } from '../../core/api/models';
+import { isAppleMobile } from '../../core/platform/device';
+
+export { isAppleMobile };
 
 const V1 = '/api/v1/push';
 /** The id this browser was given, so "this browser" can be told apart in the list. */
@@ -32,14 +35,6 @@ export function pushState(e: Environment): PushState {
   if (!e.serverAvailable) return 'unavailable';
   if (e.permission === 'denied') return 'blocked';
   return e.subscribed && e.permission === 'granted' ? 'on' : 'off';
-}
-
-/** iPhone or iPad. iPadOS Safari says it is a Mac, so a touch screen gives it away. */
-export function isAppleMobile(
-  ua: string = navigator.userAgent,
-  touchPoints: number = navigator.maxTouchPoints,
-): boolean {
-  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1);
 }
 
 /** The server's public key (base64url) as the bytes the browser wants. */

@@ -4,6 +4,12 @@ import type { components } from './schema';
 type S = components['schemas'];
 
 export type Profile = S['ProfileOut'];
+export type Support = S['SupportOut'];
+export type SupportUpdate = S['SupportUpdate'];
+export type Contact = S['ContactOut'];
+export type ContactIn = S['ContactIn'];
+export type ContactUpdate = S['ContactUpdate'];
+export type Deployment = S['DeploymentOut'];
 export type Greeting = S['GreetingOut'];
 export type Swell = S['SwellOut'];
 export type SwellList = S['SwellsOut'];

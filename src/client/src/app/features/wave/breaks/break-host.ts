@@ -20,6 +20,10 @@ export interface BreakHost {
   readonly primary: WritableSignal<PrimaryAction | null>;
   /** The view fills the page while the break runs: the page hides its timer, Extend and the rest. */
   readonly immersive: WritableSignal<boolean>;
+  /** A line a view writes in place of the description (only for a self-starting break). */
+  readonly intro: WritableSignal<string>;
+  /** Start the break. A self-starting view calls this from its own tap (no Start button). */
+  start(): Promise<void>;
   /** This break's run on the wave, if it is the one running (the server's record). */
   readonly run: Signal<BreakRun | null>;
   readonly phase: Signal<BreakPhase>;

@@ -58,7 +58,7 @@ const SETTLE_MS = 700;
           crest-option-card
           [routerLink]="['/s', store.sid, 'b', b.id]"
           [heading]="b.name"
-          [detail]="b.description ?? ''"
+          [detail]="b.summary ?? b.description ?? ''"
           [icon]="b.icon ?? 'circle'"
           [tag]="tried().has(b.id) ? 'Tried this wave' : ''"
           [compact]="true"

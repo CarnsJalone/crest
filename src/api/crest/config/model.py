@@ -102,8 +102,8 @@ class Break(_Strict):
     """Something solid for a rising wave to break on: one thing that helps.
 
     `type` decides how it is done: `guided-instructions` (the default; optional `steps`),
-    `background-task` (go do it away from the screen) or `game` (a short game; `games` narrows
-    which). Every break
+    `background-task` (go do it away from the screen), `game` (a short game; `games` narrows
+    which) or `trusted-contact` (text someone; offered per person, not through swells). Every break
     is started, timed (`minutes`) and ended with a Done button; the labels are configurable.
     """
 

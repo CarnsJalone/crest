@@ -20,6 +20,7 @@ from crest.services.oidc_login import OidcLoginService
 from crest.services.push import PushService, contact_for
 from crest.services.sessions import SessionService
 from crest.services.stats import StatsService
+from crest.services.support import SupportService
 from crest.services.users import UserService
 from crest.web.cookies import COOKIE
 
@@ -97,8 +98,12 @@ CurrentSession = Annotated[tuple[User, AuthSession], Depends(current_session)]
 Admin = Annotated[User, Depends(require_admin)]
 
 
-def config_service(db: Db, request: Request) -> ConfigService:
-    return ConfigService(db, request.app.state.clock, request.app.state.rng)
+def config_service(db: Db, request: Request, user: CurrentUser) -> ConfigService:
+    return ConfigService(db, request.app.state.clock, request.app.state.rng, user_id=user.id)
+
+
+def support_service(db: Db, request: Request, user: CurrentUser) -> SupportService:
+    return SupportService(db, request.app.state.clock, user_id=user.id)
 
 
 def session_service(db: Db, request: Request, user: CurrentUser) -> SessionService:
@@ -133,6 +138,7 @@ def push_service(db: Db, request: Request, user: CurrentUser) -> PushService:
 
 
 Config = Annotated[ConfigService, Depends(config_service)]
+Support = Annotated[SupportService, Depends(support_service)]
 Sessions = Annotated[SessionService, Depends(session_service)]
 Breaks = Annotated[BreakService, Depends(break_service)]
 CheckBacks = Annotated[CheckBackService, Depends(check_back_service)]

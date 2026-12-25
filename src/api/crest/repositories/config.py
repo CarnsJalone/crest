@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from crest.models.break_ import Break
 from crest.models.break_principle import BreakPrinciple
 from crest.models.config_version import ConfigVersion
+from crest.models.enums.break_type import BreakType
 from crest.models.enums.principle_scope import PrincipleScope
 from crest.models.greeting import Greeting
 from crest.models.principle import Principle
@@ -68,6 +69,16 @@ class ConfigRepo:
 
     def break_(self, break_id: str) -> Break | None:
         return self.s.get(Break, break_id)
+
+    def breaks_of_type(self, type_: BreakType) -> list[Break]:
+        """The unarchived breaks of a type, linked to a swell or not."""
+        return list(
+            self.s.scalars(
+                select(Break)
+                .where(Break.type == type_, Break.archived_at.is_(None))
+                .order_by(Break.position, Break.id)
+            )
+        )
 
     def break_ids(self, version_id: int) -> set[str]:
         return set(

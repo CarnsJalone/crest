@@ -171,7 +171,7 @@ test.describe('the side menu', () => {
     await ready(page);
     const icons = () =>
       Promise.all(
-        ['/', '/reports', '/integrations', '/settings'].map(
+        ['/', '/reports', '/support', '/integrations', '/settings'].map(
           async (href) => (await box(row(page, href).locator('crest-icon'))).x,
         ),
       );
@@ -251,6 +251,8 @@ test.describe('the side menu', () => {
         '/settings/account',
         '/',
         '/reports',
+        '/support',
+        '/support/trusted-contacts',
         '/integrations',
         '/integrations/notifications',
         '/integrations/authentication',

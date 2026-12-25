@@ -5,7 +5,7 @@ import { NAV_ICONS } from '../../../../../../src/client/src/app/shared/ui/icon/n
 describe('menu icons', () => {
   const names = Object.keys(NAV_ICONS);
 
-  it('draws all twelve', () => {
+  it('draws all thirteen', () => {
     expect(names.sort()).toEqual(
       [
         'account',
@@ -18,6 +18,7 @@ describe('menu icons', () => {
         'reports',
         'settings',
         'shape',
+        'support',
         'theme',
         'users',
       ].map((n) => `nav-${n}`),

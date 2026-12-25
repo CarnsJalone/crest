@@ -51,6 +51,7 @@ class BreakOut(BaseModel):
     minutes: int  # the timer: this break's own, else the global default (always set)
     start_label: str  # always set: the break's own, else its type's default
     done_label: str  # always set: the break's own, else its type's default
+    summary: str | None = None  # a per-person line for the pick list (contact breaks)
 
 
 class SwellsOut(BaseModel):

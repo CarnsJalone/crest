@@ -44,6 +44,9 @@ Home has two more buttons:
   is now and what stirred it are asked afterwards, and every question can be skipped.
 - **Waters are calm right now** logs a check-in.
 
+Save a few trusted contacts under **Support** and reaching out to one becomes a break: one tap
+opens a text on your phone. Only you press Send ([docs/support.md](docs/support.md)).
+
 A **swell** is what makes a wave rise. A **break** is what a wave breaks on, like a reef or a
 jetty: one thing that helps. A **principle** is an idea to keep in mind along the way. They ship
 with crest, and you can make your own in the app or as files ([docs/config.md](docs/config.md)).
@@ -98,6 +101,7 @@ Yes, the quality of source code is much higher because of LLMs than otherwise ac
 - [docs/auth.md](docs/auth.md): accounts and sign-in providers
 - [docs/notifications.md](docs/notifications.md): check-backs, push and other channels
 - [docs/games.md](docs/games.md): the games
+- [docs/support.md](docs/support.md): texting a trusted contact as a break
 - [docs/psychology/](docs/psychology/game-depth-and-craving-science.md): the research behind them
 
 MIT licensed ([LICENSE](LICENSE)).

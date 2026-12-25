@@ -1028,6 +1028,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/support": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Support
+         * @description The signed-in person's Support settings and trusted contacts.
+         */
+        get: operations["support_api_v1_support_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Support */
+        patch: operations["update_support_api_v1_support_patch"];
+        trace?: never;
+    };
+    "/api/v1/support/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Contact */
+        post: operations["add_contact_api_v1_support_contacts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/support/contacts/{contact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Contact */
+        delete: operations["remove_contact_api_v1_support_contacts__contact_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Contact */
+        patch: operations["change_contact_api_v1_support_contacts__contact_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/deployment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deployment */
+        get: operations["deployment_api_v1_deployment_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config/schema/{kind}": {
         parameters: {
             query?: never;
@@ -1461,6 +1534,8 @@ export interface components {
             start_label: string;
             /** Done Label */
             done_label: string;
+            /** Summary */
+            summary?: string | null;
         };
         /**
          * BreakPick
@@ -1525,7 +1600,7 @@ export interface components {
          * @description How a break is done. Each type has one strategy on the API and one view in the app.
          * @enum {string}
          */
-        BreakType: "guided-instructions" | "game" | "background-task";
+        BreakType: "guided-instructions" | "game" | "background-task" | "trusted-contact";
         /**
          * BreakTypeOut
          * @description What a break type brings by default, so editors can show it as a placeholder.
@@ -1563,6 +1638,29 @@ export interface components {
          * @enum {string}
          */
         CheckBackReason: "break_timer" | "wave_open";
+        /** ContactIn */
+        ContactIn: {
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string;
+        };
+        /** ContactOut */
+        ContactOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string;
+        };
+        /** ContactUpdate */
+        ContactUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Phone */
+            phone?: string | null;
+        };
         /** CrestOut */
         CrestOut: {
             /** N */
@@ -1604,6 +1702,14 @@ export interface components {
             cravings: number;
             /** Ridden */
             ridden: number;
+        };
+        /** DeploymentOut */
+        DeploymentOut: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "container" | "native";
         };
         /** DeviceOut */
         DeviceOut: {
@@ -2403,6 +2509,28 @@ export interface components {
             /** Days Since Last Slip */
             days_since_last_slip: number | null;
             range: components["schemas"]["RangeCounts"];
+        };
+        /** SupportOut */
+        SupportOut: {
+            /** Reach Out Enabled */
+            reach_out_enabled: boolean;
+            /** Prepopulate */
+            prepopulate: boolean;
+            /** Message */
+            message: string;
+            /** Contacts */
+            contacts: components["schemas"]["ContactOut"][];
+            /** Max Contacts */
+            max_contacts: number;
+        };
+        /** SupportUpdate */
+        SupportUpdate: {
+            /** Reach Out Enabled */
+            reach_out_enabled?: boolean | null;
+            /** Prepopulate */
+            prepopulate?: boolean | null;
+            /** Message */
+            message?: string | null;
         };
         /** SwellDetail */
         SwellDetail: {
@@ -4328,6 +4456,176 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    support_api_v1_support_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportOut"];
+                };
+            };
+        };
+    };
+    update_support_api_v1_support_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_contact_api_v1_support_contacts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_contact_api_v1_support_contacts__contact_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_contact_api_v1_support_contacts__contact_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deployment_api_v1_deployment_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentOut"];
                 };
             };
         };

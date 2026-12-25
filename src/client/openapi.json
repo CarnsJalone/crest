@@ -2720,6 +2720,214 @@
         }
       }
     },
+    "/api/v1/support": {
+      "get": {
+        "tags": [
+          "support"
+        ],
+        "summary": "Support",
+        "description": "The signed-in person's Support settings and trusted contacts.",
+        "operationId": "support_api_v1_support_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "support"
+        ],
+        "summary": "Update Support",
+        "operationId": "update_support_api_v1_support_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/support/contacts": {
+      "post": {
+        "tags": [
+          "support"
+        ],
+        "summary": "Add Contact",
+        "operationId": "add_contact_api_v1_support_contacts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/support/contacts/{contact_id}": {
+      "patch": {
+        "tags": [
+          "support"
+        ],
+        "summary": "Change Contact",
+        "operationId": "change_contact_api_v1_support_contacts__contact_id__patch",
+        "parameters": [
+          {
+            "name": "contact_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Contact Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "support"
+        ],
+        "summary": "Remove Contact",
+        "operationId": "remove_contact_api_v1_support_contacts__contact_id__delete",
+        "parameters": [
+          {
+            "name": "contact_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Contact Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deployment": {
+      "get": {
+        "tags": [
+          "support"
+        ],
+        "summary": "Deployment",
+        "operationId": "deployment_api_v1_deployment_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/config/schema/{kind}": {
       "get": {
         "tags": [
@@ -4054,6 +4262,17 @@
           "done_label": {
             "type": "string",
             "title": "Done Label"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
           }
         },
         "type": "object",
@@ -4225,7 +4444,8 @@
         "enum": [
           "guided-instructions",
           "game",
-          "background-task"
+          "background-task",
+          "trusted-contact"
         ],
         "title": "BreakType",
         "description": "How a break is done. Each type has one strategy on the API and one view in the app."
@@ -4315,6 +4535,75 @@
           "wave_open"
         ],
         "title": "CheckBackReason"
+      },
+      "ContactIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "phone"
+        ],
+        "title": "ContactIn"
+      },
+      "ContactOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "phone"
+        ],
+        "title": "ContactOut"
+      },
+      "ContactUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "type": "object",
+        "title": "ContactUpdate"
       },
       "CrestOut": {
         "properties": {
@@ -4437,6 +4726,23 @@
           "ridden"
         ],
         "title": "DayCount"
+      },
+      "DeploymentOut": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "container",
+              "native"
+            ],
+            "title": "Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "DeploymentOut"
       },
       "DeviceOut": {
         "properties": {
@@ -6713,6 +7019,81 @@
           "range"
         ],
         "title": "SummaryOut"
+      },
+      "SupportOut": {
+        "properties": {
+          "reach_out_enabled": {
+            "type": "boolean",
+            "title": "Reach Out Enabled"
+          },
+          "prepopulate": {
+            "type": "boolean",
+            "title": "Prepopulate"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/ContactOut"
+            },
+            "type": "array",
+            "title": "Contacts"
+          },
+          "max_contacts": {
+            "type": "integer",
+            "title": "Max Contacts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reach_out_enabled",
+          "prepopulate",
+          "message",
+          "contacts",
+          "max_contacts"
+        ],
+        "title": "SupportOut"
+      },
+      "SupportUpdate": {
+        "properties": {
+          "reach_out_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reach Out Enabled"
+          },
+          "prepopulate": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prepopulate"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "title": "SupportUpdate"
       },
       "SwellDetail": {
         "properties": {

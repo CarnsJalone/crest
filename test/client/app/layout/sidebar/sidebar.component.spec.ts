@@ -26,6 +26,8 @@ describe('SidebarComponent', () => {
       '/settings/account',
       '/',
       '/reports',
+      '/support',
+      '/support/trusted-contacts',
       '/integrations',
       '/integrations/notifications',
       '/integrations/authentication',

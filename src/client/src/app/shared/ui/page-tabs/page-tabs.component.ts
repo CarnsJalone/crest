@@ -6,13 +6,13 @@ export interface PageTab {
   readonly label: string;
 }
 
-/** Links to sibling pages, on wide windows only; nothing when there is only one to show. */
+/** Links to sibling pages, on wide windows only; nothing when there is only one to show, unless `always`. */
 @Component({
   selector: 'crest-page-tabs',
   imports: [RouterLink, RouterLinkActive],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'hidden empty:hidden lg:block' },
-  template: `@if (items().length > 1) {
+  template: `@if (items().length > (always() ? 0 : 1)) {
     <nav class="flex gap-8 border-b border-line" [attr.aria-label]="label()">
       @for (item of items(); track item.path) {
         <a
@@ -33,4 +33,5 @@ export interface PageTab {
 export class PageTabsComponent {
   readonly items = input.required<readonly PageTab[]>();
   readonly label = input.required<string>();
+  readonly always = input(false);
 }

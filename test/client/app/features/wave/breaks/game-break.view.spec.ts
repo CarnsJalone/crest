@@ -69,6 +69,8 @@ function setup(over: Partial<{ run: BreakRun | null; phase: BreakPhase }> = {}) 
     immersive: signal(false),
     run: signal<BreakRun | null>(over.run ?? null),
     phase: signal<BreakPhase>(over.phase ?? 'before'),
+    intro: signal(''),
+    start: vi.fn(() => Promise.resolve()),
     finish: vi.fn(() => Promise.resolve()),
   } satisfies BreakHost;
   const factory: GameFactory = fakeGame;

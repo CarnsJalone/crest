@@ -15,6 +15,8 @@ describe('visibleGroups', () => {
     expect(all(false)).toEqual([
       'Home',
       'Reports',
+      'Support',
+      'Trusted Contacts',
       'Integrations',
       'Notifications',
       'Settings',
@@ -26,6 +28,8 @@ describe('visibleGroups', () => {
     expect(all(true)).toEqual([
       'Home',
       'Reports',
+      'Support',
+      'Trusted Contacts',
       'Integrations',
       'Notifications',
       'Sign-in',
@@ -45,6 +49,6 @@ describe('visibleGroups', () => {
   it('never changes the source lists', () => {
     visibleGroups(NAV_GROUPS, false);
     expect(SETTINGS_ITEMS.map((i) => i.label)).toContain('Shape');
-    expect(NAV_GROUPS[1]![0]!.children!.map((i) => i.label)).toContain('Sign-in');
+    expect(NAV_GROUPS[2]![0]!.children!.map((i) => i.label)).toContain('Sign-in');
   });
 });

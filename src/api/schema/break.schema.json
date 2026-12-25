@@ -6,7 +6,8 @@
       "enum": [
         "guided-instructions",
         "game",
-        "background-task"
+        "background-task",
+        "trusted-contact"
       ],
       "title": "BreakType",
       "type": "string"
@@ -74,7 +75,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "Something solid for a rising wave to break on: one thing that helps.\n\n`type` decides how it is done: `guided-instructions` (the default; optional `steps`),\n`background-task` (go do it away from the screen) or `game` (a short game; `games` narrows\nwhich). Every break\nis started, timed (`minutes`) and ended with a Done button; the labels are configurable.",
+  "description": "Something solid for a rising wave to break on: one thing that helps.\n\n`type` decides how it is done: `guided-instructions` (the default; optional `steps`),\n`background-task` (go do it away from the screen), `game` (a short game; `games` narrows\nwhich) or `trusted-contact` (text someone; offered per person, not through swells). Every break\nis started, timed (`minutes`) and ended with a Done button; the labels are configurable.",
   "properties": {
     "id": {
       "description": "Stable id (lowercase-kebab). It is the analytics key: renaming = a new item.",

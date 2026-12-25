@@ -51,7 +51,7 @@ class BreakService:
         self.rng = rng or random.Random()
         self.repo, self.runs = TrackingRepo(session, user_id), BreakRunRepo(session, user_id)
         self.config_repo = ConfigRepo(session)
-        self.config = ConfigService(session, now, self.rng)
+        self.config = ConfigService(session, now, self.rng, user_id=user_id)
         self.check_backs = CheckBackService(session, now, user_id=user_id, extend=self.extend)
 
     # ---- reading ------------------------------------------------------------------------------
