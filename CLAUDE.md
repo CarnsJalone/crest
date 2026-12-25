@@ -88,6 +88,8 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   a private server for anything that changes the shared library). e2e never sleeps or waits for network idle
   (lint-enforced), runs with reduced motion unless a test is about motion, and fails on any console error. Keep each
   run fast: a slow test is a bug, and so is a flaky one (no retries).
+  CI uses Playwright's headless Chromium, not Chrome: reproduce CI with `CREST_E2E_CHROMIUM=1`. The config
+  turns font hinting off so both set text to the same widths; measured-layout tests depend on it.
 - **Support** (`.rnd/22`, `docs/support.md`): per-user trusted contacts, texted through `sms:` links (the server
   sends nothing). A `trusted-contact` break is offered per user by `ConfigService(user_id=...)`, not by swell
   links, and replaces `call-a-friend` while ready; contact data never goes into events, logs, stats or exports.
