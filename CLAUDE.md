@@ -55,8 +55,8 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   in a config dir; without it the settings are the app's (`items.crest.origin` decides the lock, not `mode`).
   One "Add a break/principle" sheet (`.rnd/12`) picks an existing item or makes one; a link between two locked
   items is a `config_item` row of kind `link` (`ShapeService.link`), and export folds it into an owner file.
-- SQLite + SQLAlchemy 2 + Alembic (history starts at a `baseline` revision from the pre-launch flatten on
-  2026-12-22, then normal linear revisions; a DB stamped by an older revision is refused, move it aside). Migrations run at startup, with foreign keys off
+- SQLite + SQLAlchemy 2 + Alembic (history starts at one `baseline`, last flattened 2026-12-27, then normal
+  linear revisions; a DB stamped by an older revision is refused. A flatten keeps the head's revision id, so up-to-date DBs carry on). Migrations run at startup, with foreign keys off
   (`migrations/env.py`; batch mode drops tables, which would otherwise cascade-delete child rows). One instance only.
 - Layers: `repositories/` (SQL, return None) → `services/` (logic; each write method is one
   commit; raise `services.errors`) → `api/v1` (thin routes; errors map to 404/409/422). Services
