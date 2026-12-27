@@ -1,4 +1,5 @@
 import type { Routes } from '@angular/router';
+import type { RiddenPage } from './ridden.page';
 import { wave } from './wave.guards';
 import { WaveStore } from './wave.store';
 
@@ -54,6 +55,8 @@ export const WAVE_ROUTES: Routes = [
         path: 'ridden',
         title: 'crest',
         canActivate: [wave('ridden')],
+        // Leaving saves the note; there is no button for it.
+        canDeactivate: [(page: RiddenPage) => page.leave()],
         loadComponent: () => import('./ridden.page').then((m) => m.RiddenPage),
       },
     ],

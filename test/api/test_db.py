@@ -208,6 +208,86 @@ def test_upgrading_to_capsize_keeps_every_break_run(engine: Engine) -> None:
         conn.execute(text("UPDATE break_run SET swell_id = NULL WHERE id = 'r0'"))
 
 
+def test_slip_notes_move_to_their_own_table_and_back(engine: Engine) -> None:
+    from alembic import command
+
+    from crest.migrate import alembic_config
+
+    cfg = alembic_config()
+
+    def migrate(step: str, to: str) -> None:
+        with engine.begin() as conn:
+            cfg.attributes["connection"] = conn
+            getattr(command, step)(cfg, to)
+
+    migrate("upgrade", "e5a1b9c3d027")
+    now = "2026-01-01 10:00:00.000000"
+    with engine.begin() as conn:
+        for statement in (
+            "INSERT INTO config_version (id, sha256, source, loaded_at, activated_at) "
+            "VALUES (1, 'x', 'file', :now, :now)",
+            "INSERT INTO swell (id, name, intensity_enabled, position) VALUES ('s', 'S', 1, 1)",
+            "INSERT INTO swell (id, name, intensity_enabled, position) VALUES ('t', 'T', 1, 2)",
+            "INSERT INTO user_account (id, username, display_name, role, timezone, disabled, "
+            "created_at, updated_at) VALUES ('u', 'u', 'U', 'member', 'UTC', 0, :now, :now)",
+        ):
+            conn.execute(text(statement), {"now": now})
+        waves = (
+            # id, owner, the wave's swell, the slip's swell, the note
+            ("a", "u", "s", "t", "  pick the slip's swell  "),
+            ("b", "u", "s", None, "fall back to the wave's"),
+            ("c", None, None, None, "x" * 2100),
+            ("d", "u", "s", None, "   "),
+            ("e", "u", "s", None, None),
+        )
+        for sid, owner, swell, slip_swell, note in waves:
+            values = dict(sid=sid, owner=owner, swell=swell, slip=slip_swell, note=note, now=now)
+            conn.execute(
+                text(
+                    "INSERT INTO session (id, started_at, entry, config_version_id, is_test, "
+                    "user_id, swell_id) VALUES (:sid, :now, 'craving', 1, 0, :owner, :swell)"
+                ),
+                values,
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO slip (session_id, ts, swell_id, next_time_note) "
+                    "VALUES (:sid, :now, :slip, :note)"
+                ),
+                values,
+            )
+
+    migrate("upgrade", "head")
+
+    assert "next_time_note" not in {c["name"] for c in inspect(engine).get_columns("slip")}
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT session_id, user_id, swell_id, text, source, hidden, created_at "
+                "FROM next_time_note ORDER BY session_id"
+            )
+        ).all()
+        assert [tuple(r) for r in rows] == [
+            ("a", "u", "t", "pick the slip's swell", "slip", 0, now),
+            ("b", "u", "s", "fall back to the wave's", "slip", 0, now),
+            ("c", None, None, "x" * 2000, "slip", 0, now),
+        ]
+        assert conn.execute(text("SELECT count(*) FROM slip")).scalar_one() == 5
+
+    migrate("downgrade", "e5a1b9c3d027")
+
+    assert "next_time_note" not in inspect(engine).get_table_names()
+    with engine.connect() as conn:
+        notes = conn.execute(text("SELECT next_time_note FROM slip ORDER BY session_id"))
+        assert notes.scalars().all() == [
+            "pick the slip's swell",
+            "fall back to the wave's",
+            "x" * 2000,
+            None,
+            None,
+        ]
+
+
 def test_config_source_accepts_builtin(factory: sessionmaker[Session], engine: Engine) -> None:
     upgrade_to_head(engine)
     with factory() as session:

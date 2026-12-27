@@ -1,6 +1,7 @@
 """Sessions: check-ins, craving sessions and everything recorded inside them.
 
-Each write method is one unit of work and commits. Free text (the slip note) is never logged.
+Each write method is one unit of work and commits. Free text (the slip note, kept by
+`services.notes`) is never logged.
 Breaks live in `services.breaks`, check-backs in `services.check_backs`.
 """
 
@@ -18,6 +19,7 @@ from crest.models.enums.break_result import BreakResult
 from crest.models.enums.check_back_reason import CheckBackReason
 from crest.models.enums.check_back_status import CheckBackStatus
 from crest.models.enums.event_type_code import EventTypeCode
+from crest.models.enums.note_source import NoteSource
 from crest.models.enums.session_entry import SessionEntry
 from crest.models.enums.session_outcome import SessionOutcome
 from crest.models.session_event import SessionEvent
@@ -37,6 +39,7 @@ from crest.schemas.sessions.still_riding_in import StillRidingIn
 from crest.services.breaks import BreakService
 from crest.services.config import ConfigService
 from crest.services.errors import Invalid, require
+from crest.services.notes import NoteService
 from crest.services.session_access import get_session, open_session
 
 
@@ -67,6 +70,7 @@ class SessionService:
         self.config = ConfigService(session, now, user_id=user_id)
         self.breaks = BreakService(session, now, rng, user_id=user_id)
         self.check_backs = self.breaks.check_backs
+        self.notes = NoteService(session, now, user_id=user_id)
 
     def _out(self, sess: UrgeSession) -> SessionOut:
         out = SessionOut.model_validate(sess)
@@ -337,7 +341,11 @@ class SessionService:
             sess.swell_id = data.swell_id
         if sess.swell_id is not None:
             self.breaks.fill_swell(sess, sess.swell_id)
-        self.repo.add(Slip(session_id=sess.id, ts=now, **data.model_dump()))
+        self.repo.add(Slip(session_id=sess.id, ts=now, swell_id=data.swell_id))
+        note = (data.next_time_note or "").strip()
+        if note:
+            swell_id = data.swell_id or sess.swell_id
+            self.notes.add(sess.id, note, swell_id, NoteSource.SLIP)
         self.repo.add_event(sess.id, EventTypeCode.SLIP_LOGGED, now, swell_id=data.swell_id)
         self.breaks.close_run(sess, BreakResult.STOPPED, now)
         self._close(sess, SessionOutcome.SLIPPED, now)

@@ -15,6 +15,7 @@ registerIcons(NAV_ICONS);
 /** One line per page; kept here, in the lazy chunk, so the first load stays small. */
 const DESCRIPTIONS: Record<string, string> = {
   '/support/trusted-contacts': 'People you can text when a wave is big.',
+  '/support/notes': 'What you told yourself to try.',
 };
 
 /** `/support`: the hub. A touch screen with only the icon rail gets to the sub-pages here. */

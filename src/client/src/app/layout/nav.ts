@@ -33,6 +33,7 @@ export const SUPPORT_ITEMS: readonly NavItem[] = [
     icon: 'nav-support',
     exact: false,
   },
+  { path: '/support/notes', label: 'Returning Notes', icon: 'nav-support', exact: false },
 ];
 
 export const INTEGRATION_ITEMS: readonly NavItem[] = [

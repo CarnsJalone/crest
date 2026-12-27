@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 import { ApiClient } from '../../../../../src/client/src/app/core/api/api-client';
 import type {
   BreakRun,
+  Note,
   Session,
   SwellDetail,
 } from '../../../../../src/client/src/app/core/api/models';
@@ -36,9 +37,16 @@ const ran = (breakId: string, position: number): BreakRun => ({
   check_back_id: null,
 });
 
-async function render(runs: BreakRun[], extra: Provider[] = []): Promise<HTMLElement> {
+async function render(
+  runs: BreakRun[],
+  extra: Provider[] = [],
+  notes: Note[] = [],
+  hideNote: (id: string) => Promise<boolean> = () => Promise.resolve(true),
+): Promise<HTMLElement> {
   const store = {
     sid: 'sid1',
+    notes: signal(notes),
+    hideNote,
     swell: signal(detail),
     session: signal({ id: 'sid1', break_runs: runs } as unknown as Session),
     principles: { value: signal([]) },
@@ -91,5 +99,44 @@ describe('swell page', () => {
     expect(el.querySelectorAll('li').length).toBe(0);
     const rows = Array.from(el.querySelectorAll('a[crest-option-card]'));
     expect(rows.map((r) => r.hasAttribute('data-lit'))).toEqual([false, true]);
+  });
+
+  const note: Note = {
+    id: 'n1',
+    swell_id: 'bored',
+    swell_name: 'Bored',
+    text: 'Water the plants first.',
+    source: 'slip',
+    hidden: false,
+    created_at: '2020-12-14T12:00:00Z',
+  };
+
+  it('shows no notes panel when there is nothing from last time', async () => {
+    const el = await render([]);
+    expect(el.querySelector('crest-returning-notes')).toBeNull();
+  });
+
+  it('puts the notes above the breaks, with a way to all of them', async () => {
+    const el = await render([], [], [note]);
+    const panel = el.querySelector('crest-returning-notes')!;
+    expect(panel.textContent).toContain('From last time');
+    expect(panel.textContent).toContain('Water the plants first.');
+    expect(panel.textContent).toContain('Dec 14, 2020 · after a slip');
+    expect(panel.querySelector('a')!.getAttribute('href')).toBe('/support/notes');
+    const rows = el.querySelector('.tide-list')!;
+    expect(panel.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('hides a note and says where it went', async () => {
+    const hide = vi.fn(() => Promise.resolve(true));
+    const el = await render([], [], [note], hide);
+    const button = el.querySelector<HTMLButtonElement>('crest-returning-notes button')!;
+    expect(button.getAttribute('aria-label')).toBe('Hide: Water the plants first.');
+    button.click();
+    await new Promise((r) => setTimeout(r));
+    expect(hide).toHaveBeenCalledWith('n1');
+    expect(el.querySelector('[aria-live=polite]')!.textContent).toBe(
+      'Hidden. You can bring it back on your notes page.',
+    );
   });
 });

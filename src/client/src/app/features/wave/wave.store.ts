@@ -3,8 +3,9 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
+import { NotesApi } from '../support/notes-api';
 import { BreakApi } from './breaks/break-api';
-import type { BreakRun, NewEvent, Session, SwellDetail } from '../../core/api/models';
+import type { BreakRun, NewEvent, Note, Session, SwellDetail } from '../../core/api/models';
 import type { ExtendMinutes } from '../../shared/ui/extend-chips/extend-chips.component';
 import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
@@ -29,6 +30,7 @@ type Intent = 'close' | 'other';
 export class WaveStore {
   private readonly api = inject(ApiClient);
   private readonly breakApi = inject(BreakApi);
+  private readonly notesApi = inject(NotesApi);
   private readonly router = inject(Router);
 
   constructor() {
@@ -39,6 +41,8 @@ export class WaveStore {
   sid = '';
   readonly session = signal<Session | null>(null);
   readonly swell = signal<SwellDetail | null>(null);
+  /** What they told themselves last time about this swell (the newest few). */
+  readonly notes = signal<readonly Note[]>([]);
   readonly error = signal<ApiError | null>(null);
   readonly busy = signal(false);
 
@@ -49,29 +53,77 @@ export class WaveStore {
   /** Principles shown behind "Remember why". */
   readonly principles = rxResource({ stream: () => this.api.principles('global') });
 
+  /** Moves on when the wave or its swell is changed, so a late answer for the old one is dropped. */
+  private generation = 0;
+  /** Ids hidden so far; an answer asked for before a hide may still carry one. */
+  private readonly hidden: string[] = [];
+
   /** Point the store at a session; a different one starts from a clean slate. */
   open(sid: string): void {
     if (sid === this.sid) return;
     this.sid = sid;
+    this.generation++;
     this.session.set(null);
     this.swell.set(null);
+    this.notes.set([]);
     this.error.set(null);
   }
 
   /** Fetch the session (and its swell, once chosen). `null` if it does not exist. */
   async refresh(): Promise<Session | null> {
+    const generation = this.generation;
     try {
       const session = await firstValueFrom(this.api.session(this.sid));
+      if (generation !== this.generation) return session;
       this.session.set(session);
       // Every time: what a swell offers can change mid-wave (Support turned on or off).
+      // The notes come with the swell, so they never arrive late and push the breaks down.
       if (session.swell_id) {
-        this.swell.set(await firstValueFrom(this.api.swell(session.swell_id)));
+        const [swell, notes] = await Promise.all([
+          firstValueFrom(this.api.swell(session.swell_id)),
+          this.fetchNotes(session.swell_id),
+        ]);
+        if (generation !== this.generation) return session;
+        this.notes.set(notes ?? []);
+        this.swell.set(swell);
       }
       return session;
     } catch (e) {
       if (e instanceof ApiError && e.is('not_found', 'invalid')) return null;
       throw e;
     }
+  }
+
+  /** Notes are a kindness, never a blocker: `null` if they could not be loaded. */
+  private async fetchNotes(swellId: string): Promise<readonly Note[] | null> {
+    const before = this.hidden.length;
+    try {
+      const { notes } = await firstValueFrom(this.notesApi.forSwell(swellId));
+      const since = this.hidden.slice(before);
+      return notes.filter((n) => !since.includes(n.id));
+    } catch {
+      return null;
+    }
+  }
+
+  /** Take a note out of waves; an older one may move up. `false` if it did not save. */
+  async hideNote(id: string): Promise<boolean> {
+    const generation = this.generation;
+    const swellId = this.swell()?.swell.id;
+    try {
+      await firstValueFrom(this.notesApi.update(id, { hidden: true }));
+    } catch {
+      return false;
+    }
+    this.hidden.push(id);
+    this.notes.update((notes) => notes.filter((n) => n.id !== id));
+    if (!swellId) return true;
+    const fresh = await this.fetchNotes(swellId);
+    // If that failed, or they are on another swell by now, what is shown stays.
+    if (fresh && generation === this.generation && this.swell()?.swell.id === swellId) {
+      this.notes.set(fresh);
+    }
+    return true;
   }
 
   /**
@@ -85,12 +137,18 @@ export class WaveStore {
   }
 
   async chooseSwell(swellId: string): Promise<void> {
+    const generation = ++this.generation;
     const done = await this.act('other', async () => {
       const session = await firstValueFrom(this.api.updateSession(this.sid, { swell_id: swellId }));
-      return { session, swell: await firstValueFrom(this.api.swell(swellId)) };
+      const [swell, notes] = await Promise.all([
+        firstValueFrom(this.api.swell(swellId)),
+        this.fetchNotes(swellId),
+      ]);
+      return { session, swell, notes };
     });
-    if (!done) return;
+    if (!done || generation !== this.generation) return;
     this.session.set(done.session);
+    this.notes.set(done.notes ?? []);
     this.swell.set(done.swell);
     // Changing the swell mid-wave does not ask for the opening rating again.
     const fresh = !done.session.break_runs?.length;

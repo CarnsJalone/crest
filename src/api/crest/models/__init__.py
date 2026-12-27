@@ -17,6 +17,7 @@ from crest.models import (
     event_type,  # noqa: F401
     greeting,  # noqa: F401
     integration,  # noqa: F401
+    next_time_note,  # noqa: F401
     notification_delivery,  # noqa: F401
     principle,  # noqa: F401
     profile,  # noqa: F401

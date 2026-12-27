@@ -46,6 +46,7 @@ Home has two more buttons:
 
 Save a few trusted contacts under **Support** and reaching out to one becomes a break: one tap
 opens a text on your phone. Only you press Send ([docs/support.md](docs/support.md)).
+After a wave you can leave yourself a note, and it comes back the next time the same swell does.
 
 A **swell** is what makes a wave rise. A **break** is what a wave breaks on, like a reef or a
 jetty: one thing that helps. A **principle** is an idea to keep in mind along the way. They ship
@@ -101,7 +102,7 @@ Yes, the quality of source code is much higher because of LLMs than otherwise ac
 - [docs/auth.md](docs/auth.md): accounts and sign-in providers
 - [docs/notifications.md](docs/notifications.md): check-backs, push and other channels
 - [docs/games.md](docs/games.md): the games
-- [docs/support.md](docs/support.md): texting a trusted contact as a break
+- [docs/support.md](docs/support.md): trusted contacts and returning notes
 - [docs/psychology/](docs/psychology/game-depth-and-craving-science.md): the research behind them
 
 MIT licensed ([LICENSE](LICENSE)).

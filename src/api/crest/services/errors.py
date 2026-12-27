@@ -35,6 +35,12 @@ class NoActiveBreak(Conflict):
     code = "no_active_break"
 
 
+class NotRidden(Conflict):
+    """A note is saved from the ridden page, so the wave must have been ridden out."""
+
+    code = "not_ridden"
+
+
 class Invalid(ServiceError):
     status_code = 422
     code = "invalid"

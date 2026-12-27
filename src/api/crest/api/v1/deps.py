@@ -16,6 +16,7 @@ from crest.services.check_backs import CheckBackService
 from crest.services.config import ConfigService
 from crest.services.errors import Forbidden, Unauthenticated
 from crest.services.integrations import IntegrationService
+from crest.services.notes import NoteService
 from crest.services.oidc_login import OidcLoginService
 from crest.services.push import PushService, contact_for
 from crest.services.sessions import SessionService
@@ -106,6 +107,10 @@ def support_service(db: Db, request: Request, user: CurrentUser) -> SupportServi
     return SupportService(db, request.app.state.clock, user_id=user.id)
 
 
+def note_service(db: Db, request: Request, user: CurrentUser) -> NoteService:
+    return NoteService(db, request.app.state.clock, user_id=user.id)
+
+
 def session_service(db: Db, request: Request, user: CurrentUser) -> SessionService:
     return SessionService(db, request.app.state.clock, request.app.state.rng, user_id=user.id)
 
@@ -139,6 +144,7 @@ def push_service(db: Db, request: Request, user: CurrentUser) -> PushService:
 
 Config = Annotated[ConfigService, Depends(config_service)]
 Support = Annotated[SupportService, Depends(support_service)]
+Notes = Annotated[NoteService, Depends(note_service)]
 Sessions = Annotated[SessionService, Depends(session_service)]
 Breaks = Annotated[BreakService, Depends(break_service)]
 CheckBacks = Annotated[CheckBackService, Depends(check_back_service)]

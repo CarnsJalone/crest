@@ -2,11 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import type { Session, SwellDetail } from '../../../../../src/client/src/app/core/api/models';
+import type { Note, Session, SwellDetail } from '../../../../../src/client/src/app/core/api/models';
 import { errorInterceptor } from '../../../../../src/client/src/app/core/http/error.interceptor';
 import { settle } from '../../../testing';
 import { WaveStore } from '../../../../../src/client/src/app/features/wave/wave.store';
 import { withInterceptors } from '@angular/common/http';
+import { Subject, of, throwError } from 'rxjs';
+import { NotesApi } from '../../../../../src/client/src/app/features/support/notes-api';
 
 const SID = '11111111-2222-3333-4444-555555555555';
 const session = (over: Partial<Session> = {}): Session => ({
@@ -38,9 +40,12 @@ const detail = (intensity: boolean): SwellDetail => ({
   ],
 });
 
-async function setup() {
+const noNotes = () => of({ notes: [] });
+
+async function setup(notes: Partial<NotesApi> = { forSwell: noNotes }) {
   TestBed.configureTestingModule({
     providers: [
+      { provide: NotesApi, useValue: notes },
       provideHttpClient(withInterceptors([errorInterceptor])),
       provideHttpClientTesting(),
       provideRouter([]),
@@ -416,5 +421,141 @@ describe('WaveStore', () => {
     http.expectOne('/api/v1/swells/bored').flush(detail(true));
     await done;
     expect(nav).toHaveBeenCalledWith(['/s', SID, 'w']);
+  });
+
+  describe('notes from last time', () => {
+    const note = (id: string) => ({ id, text: `idea ${id}` }) as Note;
+
+    async function loaded(api: Partial<NotesApi>) {
+      const all = await setup(api);
+      const done = all.store.refresh();
+      all.http.expectOne(`/api/v1/sessions/${SID}`).flush(session({ swell_id: 'bored' }));
+      await tick();
+      all.http.expectOne('/api/v1/swells/bored').flush(detail(true));
+      await done;
+      return all;
+    }
+
+    it('come with the swell, and a new wave starts without them', async () => {
+      const { store } = await loaded({ forSwell: () => of({ notes: [note('a')] }) });
+      expect(store.notes()).toEqual([note('a')]);
+      store.open('another');
+      expect(store.notes()).toEqual([]);
+    });
+
+    it('never break the page when they cannot be loaded', async () => {
+      const { store } = await loaded({ forSwell: () => throwError(() => new Error('down')) });
+      expect(store.swell()?.swell.name).toBe('Bored');
+      expect(store.notes()).toEqual([]);
+    });
+
+    it('drop a hidden one and let an older one move up', async () => {
+      let shown = [note('a'), note('b')];
+      const update = vi.fn(() => {
+        shown = [note('b'), note('c')];
+        return of(note('a'));
+      });
+      const { store } = await loaded({ forSwell: () => of({ notes: shown }), update });
+      expect(await store.hideNote('a')).toBe(true);
+      expect(update).toHaveBeenCalledWith('a', { hidden: true });
+      expect(store.notes().map((n) => n.id)).toEqual(['b', 'c']);
+    });
+
+    it('keep one that could not be hidden', async () => {
+      const { store } = await loaded({
+        forSwell: () => of({ notes: [note('a')] }),
+        update: () => throwError(() => new Error('down')),
+      });
+      expect(await store.hideNote('a')).toBe(false);
+      expect(store.notes()).toEqual([note('a')]);
+    });
+
+    it('keeps the others when the list cannot be read again after a hide', async () => {
+      let asked = 0;
+      const { store } = await loaded({
+        forSwell: () =>
+          asked++ ? throwError(() => new Error('down')) : of({ notes: [note('a'), note('b')] }),
+        update: () => of(note('a')),
+      });
+      await store.hideNote('a');
+      expect(store.notes()).toEqual([note('b')]);
+    });
+
+    const other = { ...detail(true), swell: { id: 'other', name: 'Other', intensity: true } };
+    const notesOf = (id: string) => of({ notes: [note(`${id}-note`)] });
+
+    it('does not put a hidden note’s swell back after the swell has changed', async () => {
+      const patched = new Subject<Note>();
+      const { store, http } = await loaded({ forSwell: notesOf, update: () => patched });
+      const hiding = store.hideNote('bored-note');
+      const choosing = store.chooseSwell('other');
+      http.expectOne(`/api/v1/sessions/${SID}`).flush(session({ swell_id: 'other' }));
+      await tick();
+      http.expectOne('/api/v1/swells/other').flush(other);
+      await choosing;
+      patched.next(note('bored-note'));
+      patched.complete();
+      await hiding;
+      expect(store.notes()).toEqual([note('other-note')]);
+    });
+
+    it('drops a late refresh of the swell they have left', async () => {
+      const slow = new Subject<{ notes: Note[] }>();
+      const { store, http } = await setup({
+        forSwell: (id: string) => (id === 'bored' ? slow : notesOf(id)),
+      });
+      const refreshing = store.refresh();
+      http.expectOne(`/api/v1/sessions/${SID}`).flush(session({ swell_id: 'bored' }));
+      await tick();
+      const late = http.expectOne('/api/v1/swells/bored');
+      const choosing = store.chooseSwell('other');
+      http.expectOne(`/api/v1/sessions/${SID}`).flush(session({ swell_id: 'other' }));
+      await tick();
+      http.expectOne('/api/v1/swells/other').flush(other);
+      await choosing;
+      late.flush(detail(true));
+      slow.next({ notes: [note('bored-note')] });
+      slow.complete();
+      await refreshing;
+      expect(store.swell()?.swell.id).toBe('other');
+      expect(store.notes()).toEqual([note('other-note')]);
+    });
+
+    it('lets only the latest swell choice land', async () => {
+      const { store, http, nav } = await loaded({ forSwell: notesOf });
+      const first = store.chooseSwell('bored');
+      const slow = http.expectOne(`/api/v1/sessions/${SID}`);
+      const second = store.chooseSwell('other');
+      http.expectOne(`/api/v1/sessions/${SID}`).flush(session({ swell_id: 'other' }));
+      await tick();
+      http.expectOne('/api/v1/swells/other').flush(other);
+      await second;
+      slow.flush(session({ swell_id: 'bored' }));
+      await tick();
+      http.expectOne('/api/v1/swells/bored').flush(detail(true));
+      await first;
+      expect(store.swell()?.swell.id).toBe('other');
+      expect(store.notes()).toEqual([note('other-note')]);
+      expect(nav).toHaveBeenCalledTimes(1);
+    });
+
+    it('never brings a hidden note back with an answer asked for before the hide', async () => {
+      const slow = new Subject<{ notes: Note[] }>();
+      let asked = 0;
+      const { store, http } = await loaded({
+        forSwell: () => (asked++ === 1 ? slow : of({ notes: [note('a'), note('b')] })),
+        update: () => of(note('a')),
+      });
+      const refreshing = store.refresh();
+      http.expectOne(`/api/v1/sessions/${SID}`).flush(session({ swell_id: 'bored' }));
+      await tick();
+      const swell = http.expectOne('/api/v1/swells/bored');
+      await store.hideNote('a');
+      swell.flush(detail(true));
+      slow.next({ notes: [note('a'), note('b')] });
+      slow.complete();
+      await refreshing;
+      expect(store.notes()).toEqual([note('b')]);
+    });
   });
 });

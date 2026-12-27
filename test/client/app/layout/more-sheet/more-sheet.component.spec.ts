@@ -22,6 +22,7 @@ describe('MoreSheetComponent', () => {
     expect(rows(el)).toEqual([
       'Support',
       'Trusted Contacts',
+      'Returning Notes',
       'Integrations',
       'Notifications',
       'Sign-in',
@@ -40,6 +41,7 @@ describe('MoreSheetComponent', () => {
     expect(rows(el)).toEqual([
       'Support',
       'Trusted Contacts',
+      'Returning Notes',
       'Integrations',
       'Notifications',
       'Settings',
