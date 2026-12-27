@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, Text
+from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
 
 from crest.models.base import Base, UTCDateTime, utcnow
@@ -16,4 +16,3 @@ class Slip(Base):
     )
     ts: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     swell_id: Mapped[str | None] = mapped_column(ForeignKey("swell.id"))
-    next_time_note: Mapped[str | None] = mapped_column(Text)

@@ -253,6 +253,7 @@ test.describe('the side menu', () => {
         '/reports',
         '/support',
         '/support/trusted-contacts',
+        '/support/notes',
         '/integrations',
         '/integrations/notifications',
         '/integrations/authentication',

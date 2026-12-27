@@ -1,3 +1,4 @@
+import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from crest import migrate
 from crest.main import create_app
 from crest.migrate import downgrade_to_base, upgrade_to_head
 from crest.models.base import Base
@@ -127,35 +129,22 @@ def test_one_linear_history() -> None:
     assert len(script.get_heads()) == 1
 
 
-def test_a_baseline_database_upgrades_and_gains_the_game_column(engine: Engine) -> None:
-    from alembic import command
-
-    from crest.migrate import alembic_config
-
-    cfg = alembic_config()
-    with engine.begin() as conn:
-        cfg.attributes["connection"] = conn
-        command.upgrade(cfg, "9c2d46c674a5")
-    assert "game" not in {c["name"] for c in inspect(engine).get_columns("break_run")}
+def test_a_new_database_starts_with_local_sign_in_on(engine: Engine) -> None:
     upgrade_to_head(engine)
-    assert "game" in {c["name"] for c in inspect(engine).get_columns("break_run")}
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT id, local_login FROM auth_settings")).all() == [(1, 1)]
 
 
-def test_upgrading_to_capsize_keeps_every_break_run(engine: Engine) -> None:
-    from alembic import command
-
-    from crest.migrate import alembic_config
-
-    cfg = alembic_config()
-    with engine.begin() as conn:
-        cfg.attributes["connection"] = conn
-        command.upgrade(cfg, "c7e3a91b5d24")
+def test_break_run_constraints(engine: Engine) -> None:
+    upgrade_to_head(engine)
     now, later = "2026-01-01 10:00:00", "2026-01-01 10:05:00"
     run = (
         "INSERT INTO break_run (id, session_id, break_id, position, swell_id, started_at, "
         "ends_at, extended_minutes, finished_at, result) "
         "VALUES (:id, 'w', 'b', :pos, 's', :now, :later, 0, :done, :result)"
     )
+    finished = dict(id="r0", pos=1, now=now, later=later, done=later, result="done")
+    unfinished = dict(id="r1", pos=2, now=now, later=later, done=None, result=None)
     with engine.begin() as conn:
         for statement in (
             "INSERT INTO config_version (id, sha256, source, loaded_at, activated_at) "
@@ -164,48 +153,67 @@ def test_upgrading_to_capsize_keeps_every_break_run(engine: Engine) -> None:
             "INSERT INTO brk (id, name, position) VALUES ('b', 'B', 1)",
             "INSERT INTO session (id, started_at, entry, config_version_id, is_test) "
             "VALUES ('w', :now, 'craving', 1, 0)",
-            "INSERT INTO event_type (id, code) VALUES (1, 'break_viewed')",
-            "INSERT INTO session_event (session_id, event_type_id, ts, break_id) "
-            "VALUES ('w', 1, :now, 'b')",
         ):
             conn.execute(text(statement), {"now": now})
-        for i, (done, result) in enumerate(((later, "done"), (later, "stopped"), (None, None))):
-            conn.execute(
-                text(run),
-                dict(id=f"r{i}", pos=i + 1, now=now, later=later, done=done, result=result),
-            )
-        conn.execute(
-            text(
-                "INSERT INTO check_back (id, session_id, break_run_id, reason, due_at, "
-                "created_at, status, snoozes) "
-                "VALUES ('c', 'w', 'r2', 'break_timer', :now, :now, 'pending', 0)"
-            ),
-            {"now": now},
-        )
-
-    upgrade_to_head(engine)
-
-    with engine.connect() as conn:
-        rows = conn.execute(text("SELECT id, pick, intensity_before FROM break_run ORDER BY id"))
-        assert rows.all() == [
-            ("r0", "chosen", None),
-            ("r1", "chosen", None),
-            ("r2", "chosen", None),
-        ]
-        assert conn.execute(text("SELECT count(*) FROM session_event")).scalar_one() == 1
-        assert conn.execute(text("SELECT break_run_id FROM check_back")).scalar_one() == "r2"
+        conn.execute(text(run), finished)
+        conn.execute(text(run), unfinished)
+        assert conn.execute(text("SELECT DISTINCT pick FROM break_run")).scalar_one() == "chosen"
 
     def refused(statement: str, **params: object) -> None:
         with engine.begin() as conn, pytest.raises(IntegrityError):
             conn.execute(text(statement), params)
 
-    unfinished = dict(id="r3", pos=4, now=now, later=later, done=None, result=None)
-    refused(run, **unfinished)  # still one unfinished run per wave
-    refused(run, **unfinished | dict(pos=0, done=later, result="done"))
+    refused(run, **unfinished | dict(id="r2", pos=3))  # one unfinished run per wave
+    refused(run, **finished | dict(id="r2", pos=0))
     refused("UPDATE break_run SET intensity_before = 11 WHERE id = 'r0'")
     refused("UPDATE break_run SET pick = 'other' WHERE id = 'r0'")
-    with engine.begin() as conn:
+    with engine.begin() as conn:  # a capsize run may have no swell yet
         conn.execute(text("UPDATE break_run SET swell_id = NULL WHERE id = 'r0'"))
+
+
+REBUILD_SESSION = """
+from alembic import op
+
+revision = "rebuild_session"
+down_revision = {head!r}
+
+
+def upgrade() -> None:
+    with op.batch_alter_table("session", recreate="always"):
+        pass
+"""
+
+
+def test_rebuilding_a_table_keeps_its_child_rows(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Batch mode drops the old table: with foreign keys on, that would cascade to its children."""
+    upgrade_to_head(engine)
+    with engine.begin() as conn:
+        head = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+        for statement in (
+            "INSERT INTO config_version (id, sha256, source, loaded_at, activated_at) "
+            "VALUES (1, 'x', 'file', :now, :now)",
+            "INSERT INTO session (id, started_at, entry, config_version_id, is_test) "
+            "VALUES ('w', :now, 'craving', 1, 0)",
+            "INSERT INTO event_type (id, code) VALUES (1, 'break_viewed')",
+            "INSERT INTO session_event (session_id, event_type_id, ts) VALUES ('w', 1, :now)",
+            "INSERT INTO check_back (id, session_id, reason, due_at, created_at, status, snoozes) "
+            "VALUES ('c', 'w', 'wave_open', :now, :now, 'pending', 0)",
+        ):
+            conn.execute(text(statement), {"now": "2026-01-01 10:00:00"})
+
+    migrations = tmp_path / "migrations"
+    shutil.copytree(migrate.MIGRATIONS_DIR, migrations)
+    (migrations / "versions" / "rebuild_session.py").write_text(REBUILD_SESSION.format(head=head))
+    monkeypatch.setattr(migrate, "MIGRATIONS_DIR", migrations)
+    upgrade_to_head(engine)
+
+    with engine.connect() as conn:
+        stamp = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+        assert stamp == "rebuild_session"
+        for table in ("session", "session_event", "check_back"):
+            assert conn.execute(text(f"SELECT count(*) FROM {table}")).scalar_one() == 1, table
 
 
 def test_config_source_accepts_builtin(factory: sessionmaker[Session], engine: Engine) -> None:
@@ -223,11 +231,11 @@ def test_config_source_accepts_builtin(factory: sessionmaker[Session], engine: E
 
 
 def test_unknown_revision_is_refused(engine: Engine) -> None:
-    """A DB stamped by the old, pre-reset chain cannot be upgraded: say so instead of guessing."""
+    """A DB stamped by a revision older than the baseline is refused, untouched."""
     with engine.begin() as conn:
         conn.execute(text("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)"))
         conn.execute(text("INSERT INTO alembic_version VALUES ('a7c9e1b3d5f6')"))
-    with pytest.raises(RuntimeError, match="Move"):
+    with pytest.raises(RuntimeError, match="cannot upgrade it"):
         upgrade_to_head(engine)
     with engine.connect() as conn:
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (

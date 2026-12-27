@@ -55,8 +55,8 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   in a config dir; without it the settings are the app's (`items.crest.origin` decides the lock, not `mode`).
   One "Add a break/principle" sheet (`.rnd/12`) picks an existing item or makes one; a link between two locked
   items is a `config_item` row of kind `link` (`ShapeService.link`), and export folds it into an owner file.
-- SQLite + SQLAlchemy 2 + Alembic (history starts at a `baseline` revision from the pre-launch flatten on
-  2026-12-22, then normal linear revisions; a DB stamped by an older revision is refused, move it aside). Migrations run at startup, with foreign keys off
+- SQLite + SQLAlchemy 2 + Alembic (history starts at one `baseline`, last flattened 2026-12-27, then normal
+  linear revisions; a DB stamped by an older revision is refused. A flatten keeps the head's revision id, so up-to-date DBs carry on). Migrations run at startup, with foreign keys off
   (`migrations/env.py`; batch mode drops tables, which would otherwise cascade-delete child rows). One instance only.
 - Layers: `repositories/` (SQL, return None) → `services/` (logic; each write method is one
   commit; raise `services.errors`) → `api/v1` (thin routes; errors map to 404/409/422). Services
@@ -93,6 +93,8 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
 - **Support** (`.rnd/22`, `docs/support.md`): per-user trusted contacts, texted through `sms:` links (the server
   sends nothing). A `trusted-contact` break is offered per user by `ConfigService(user_id=...)`, not by swell
   links, and replaces `call-a-friend` while ready; contact data never goes into events, logs, stats or exports.
+  Returning notes (`.rnd/23`) are per-user rows (`next_time_note`, one per wave), returned by swell and kept
+  out of events, logs, stats and exports; the ridden page saves them on leave (`canDeactivate`).
   Device (OS, browser) and deployment detection live in `src/client/src/app/core/platform/`.
 - Break types are a strategy: `crest/breaks/` on the API, `features/wave/breaks/` in the app (one
   view per `BreakType`). Check-backs ("how did it go?") are server-owned rows; every channel that
@@ -132,6 +134,8 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   milestone; everyday `npm run e2e` runs the default projects (CI too).
 
 ## Repo facts
+- A dev server started with `--reload` applies a new migration to the local database as soon as the file
+  appears, even half-written work. Check for a running one before adding a migration, and say so.
 - Standalone repo since 2026-12-20. It was moved out of a monorepo whose Kubernetes deploy
   plan was dropped before anything was deployed. Hosting and production config storage are
   open (PLAN.md §10); sign-in is built.

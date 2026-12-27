@@ -61,7 +61,7 @@ def client(settings: Settings, clock: FakeClock) -> Iterator[TestClient]:
 def test_openapi_covers_the_whole_api(client: TestClient) -> None:
     paths = set(client.get("/api/openapi.json").json()["paths"])
     assert {V1 + p for p in EXPECTED_PATHS} <= paths
-    assert not [p for p in paths if any(w in p for w in ("halt", "notes", "rules", "counters"))]
+    assert not [p for p in paths if any(w in p for w in ("halt", "rules", "counters"))]
 
 
 def test_craving_journey(client: TestClient, clock: FakeClock) -> None:

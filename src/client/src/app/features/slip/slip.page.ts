@@ -12,8 +12,8 @@ import { BackLinkComponent } from '../../shared/ui/back-link/back-link.component
 import { BottomBarComponent } from '../../shared/ui/bottom-bar/bottom-bar.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
 import { ChoiceListComponent } from '../../shared/ui/choice-list/choice-list.component';
+import { NextTimeNoteComponent } from '../../shared/ui/next-time-note/next-time-note.component';
 import { PageTitleComponent } from '../../shared/ui/page-title/page-title.component';
-import { TextFieldComponent } from '../../shared/ui/text-field/text-field.component';
 import { PAGE } from '../../shared/page';
 import { SlipStore } from './slip.store';
 
@@ -26,8 +26,8 @@ import { SlipStore } from './slip.store';
     BottomBarComponent,
     ButtonComponent,
     ChoiceListComponent,
+    NextTimeNoteComponent,
     PageTitleComponent,
-    TextFieldComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: PAGE },
@@ -45,10 +45,10 @@ import { SlipStore } from './slip.store';
         [options]="choices()"
         [(value)]="swell"
       />
-      <crest-text-field
-        label="What might help next time?"
+      <crest-next-time-note
         hint="One small change is plenty."
-        [(value)]="note"
+        [swellKnown]="swellKnown()"
+        [(text)]="note"
       />
       <p class="text-muted">If you can, reach out to someone instead of being alone with this.</p>
       <crest-bottom-bar>
@@ -64,6 +64,11 @@ export class SlipPage {
   protected readonly note = signal('');
   protected readonly choices = computed(
     () => this.store.swells.value()?.swells.map((s) => ({ id: s.id, label: s.name })) ?? [],
+  );
+
+  /** A wave that already has a swell gives the note one, whatever is picked here. */
+  protected readonly swellKnown = computed(
+    () => !!(this.swell() ?? this.store.current.value()?.swell_id),
   );
 
   constructor() {

@@ -3,6 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ActivatedRouteSnapshot } from '@angular/router';
+import { of } from 'rxjs';
+import { NotesApi } from '../../../../../src/client/src/app/features/support/notes-api';
 import { Router, UrlTree, convertToParamMap, provideRouter } from '@angular/router';
 import type { Session, SwellDetail } from '../../../../../src/client/src/app/core/api/models';
 import { settle } from '../../../testing';
@@ -42,7 +44,13 @@ const swell = (intensity: boolean): SwellDetail => ({
 async function run(need: Need, s: Partial<Session>, sw: SwellDetail | null, breakId = 'walk') {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
-    providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), WaveStore],
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter([]),
+      { provide: NotesApi, useValue: { forSwell: () => of({ notes: [] }) } },
+      WaveStore,
+    ],
   });
   const http = TestBed.inject(HttpTestingController);
   const result = runInInjectionContext(TestBed.inject(EnvironmentInjector), () =>

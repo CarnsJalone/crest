@@ -66,7 +66,7 @@ const DEVICE_WORDS = {
   providers: [TrustedContactsStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: PAGE_SETTINGS },
-  template: `<crest-page-tabs [items]="tabs()" label="Support" [always]="true" />
+  template: `<crest-page-tabs [items]="tabs()" label="Support" />
     <crest-page-header
       heading="Trusted Contacts"
       sentence="People you can text when a wave is big."

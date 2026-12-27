@@ -3,9 +3,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from api.conftest import FakeClock, owner_of
+from crest.models.enums.note_source import NoteSource
 from crest.models.enums.session_entry import SessionEntry
 from crest.models.enums.session_outcome import SessionOutcome
 from crest.models.event_type import EventType
+from crest.models.next_time_note import NextTimeNote
 from crest.models.session_event import SessionEvent
 from crest.models.slip import Slip
 from crest.models.urge_session import UrgeSession
@@ -159,8 +161,13 @@ def test_slip_on_the_open_session(sessions: SessionService, db: Session) -> None
     out = sessions.slip(None, SlipIn(swell_id="stressed", next_time_note="call earlier"))
     assert out.id == sid and out.outcome is SessionOutcome.SLIPPED and out.swell_id == "bored"
     slip = db.get(Slip, sid)
-    assert (
-        slip is not None and slip.swell_id == "stressed" and slip.next_time_note == "call earlier"
+    assert slip is not None and slip.swell_id == "stressed"
+    note = db.scalars(select(NextTimeNote)).one()
+    assert (note.session_id, note.swell_id, note.text, note.source) == (
+        sid,
+        "stressed",
+        "call earlier",
+        NoteSource.SLIP,
     )
     assert events(db, sid)[-1] == "slip_logged"
 
@@ -169,6 +176,31 @@ def test_standalone_slip_makes_its_own_session(sessions: SessionService, db: Ses
     out = sessions.slip(None, SlipIn(swell_id="late-night"))
     assert out.entry is SessionEntry.CRAVING and out.swell_id == "late-night"
     assert events(db, out.id) == ["slip_logged"]
+
+
+@pytest.mark.parametrize(
+    ("swell", "expected"), [(None, "bored"), ("stressed", "stressed")], ids=["waves", "named"]
+)
+def test_a_slip_note_takes_the_slips_swell_else_the_waves(
+    sessions: SessionService, db: Session, swell: str | None, expected: str
+) -> None:
+    ride(sessions)
+    sessions.slip(None, SlipIn(swell_id=swell, next_time_note="  step outside  "))
+    note = db.scalars(select(NextTimeNote)).one()
+    assert (note.swell_id, note.text) == (expected, "step outside")
+
+
+def test_a_slip_on_a_new_wave_with_no_swell_keeps_its_note(
+    sessions: SessionService, db: Session
+) -> None:
+    out = sessions.slip(None, SlipIn(next_time_note="drink some water"))
+    note = db.scalars(select(NextTimeNote)).one()
+    assert (note.session_id, note.swell_id) == (out.id, None)
+
+
+def test_a_blank_slip_note_writes_nothing(sessions: SessionService, db: Session) -> None:
+    sessions.slip(None, SlipIn(swell_id="bored", next_time_note="   "))
+    assert db.scalars(select(NextTimeNote)).all() == []
 
 
 def test_bad_slip_writes_nothing(sessions: SessionService, db: Session) -> None:

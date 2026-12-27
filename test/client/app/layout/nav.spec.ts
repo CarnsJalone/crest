@@ -24,7 +24,7 @@ describe('nav', () => {
   });
 
   it('lists the sub-pages, each under its parent path', () => {
-    expect(labels(SUPPORT_ITEMS)).toEqual(['Trusted Contacts']);
+    expect(labels(SUPPORT_ITEMS)).toEqual(['Trusted Contacts', 'Returning Notes']);
     expect(labels(INTEGRATION_ITEMS)).toEqual(['Notifications', 'Sign-in']);
     expect(labels(SETTINGS_ITEMS)).toEqual(['Account', 'General', 'Users', 'Shape']);
     for (const item of NAV_GROUPS.flat())

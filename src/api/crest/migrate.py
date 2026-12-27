@@ -20,7 +20,7 @@ def alembic_config() -> Config:
 
 
 def _refuse_unknown_revision(engine: Engine, cfg: Config) -> None:
-    """A DB stamped by a revision this build doesn't have predates the pre-launch reset."""
+    """A DB stamped by a revision this build doesn't have predates the flattened baseline."""
     if "alembic_version" not in inspect(engine).get_table_names():
         return
     with engine.connect() as conn:
@@ -28,8 +28,10 @@ def _refuse_unknown_revision(engine: Engine, cfg: Config) -> None:
     known = {r.revision for r in ScriptDirectory.from_config(cfg).walk_revisions()}
     if stamped - known:
         raise RuntimeError(
-            "this database was made before crest's migrations were reset (pre-launch). "
-            f"Move {engine.url.database} aside and start again; nothing in it can be upgraded."
+            "this database was made by a different version of crest, "
+            "and this one cannot upgrade it. "
+            "Nothing in it was changed: go back to the version that made it, or move "
+            f"{engine.url.database} aside to start with an empty one."
         )
 
 

@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { Principle } from '../../core/api/models';
+import type { Note, Principle } from '../../core/api/models';
+import { NextTimeNoteComponent } from '../../shared/ui/next-time-note/next-time-note.component';
+import { NoteRowComponent } from '../../shared/ui/note-row/note-row.component';
+import { ReturningNotesComponent } from '../../shared/ui/returning-notes/returning-notes.component';
 import { AvatarComponent } from '../../shared/ui/avatar/avatar.component';
 import { NAV_ICONS } from '../../shared/ui/icon/nav-icons';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
@@ -66,6 +69,27 @@ const PRINCIPLES: Principle[] = [
   { id: 'kind', name: 'Be kind to yourself', description: null, scope: 'global' },
 ];
 
+const NOTES: Note[] = [
+  {
+    id: 'n1',
+    swell_id: 'bored',
+    swell_name: 'Bored and restless',
+    text: 'Water the plants first.',
+    source: 'ridden',
+    hidden: false,
+    created_at: '2026-03-02T12:00:00Z',
+  },
+  {
+    id: 'n2',
+    swell_id: 'bored',
+    swell_name: 'Bored and restless',
+    text: 'Put the kettle on and wait for it.',
+    source: 'slip',
+    hidden: true,
+    created_at: '2026-02-20T12:00:00Z',
+  },
+];
+
 /**
  * Dev-only gallery of every shared/ui component. gallery.component.spec.ts fails if a component
  * under shared/ui is missing from this template.
@@ -92,6 +116,9 @@ const PRINCIPLES: Principle[] = [
     StepRowComponent,
     ToggleComponent,
     PasswordFieldComponent,
+    NextTimeNoteComponent,
+    NoteRowComponent,
+    ReturningNotesComponent,
     CodeBlockComponent,
     IconPickerComponent,
     LockBadgeComponent,
@@ -347,17 +374,29 @@ const PRINCIPLES: Principle[] = [
         [options]="choices"
         [(value)]="choice"
       />
-      <crest-text-field
-        label="What might help next time?"
-        hint="Only you see this."
-        [(value)]="note"
-      />
+      <crest-text-field label="Name" hint="What you call them." [(value)]="note" />
       <crest-password-field
         label="Password"
         hint="At least 8 characters."
         autocomplete="new-password"
         [(value)]="secret"
       />
+    </section>
+
+    <section class="flex flex-col gap-4">
+      <h2 class="text-xl">Next-time notes</h2>
+      <crest-next-time-note hint="Optional. What helped, or what to try." [swellKnown]="true" />
+      <crest-next-time-note
+        hint="Optional. What helped, or what to try."
+        [askSwell]="true"
+        [options]="choices"
+      />
+      <crest-returning-notes [notes]="notes" />
+      <div class="divide-y divide-line rounded-2xl border border-line bg-surface">
+        @for (n of notes; track n.id) {
+          <crest-note-row [note]="n" />
+        }
+      </div>
     </section>
 
     <section class="flex flex-col gap-3">
@@ -448,6 +487,7 @@ export class GalleryComponent {
     { id: 'late', label: 'Late and cannot switch off' },
   ];
   protected readonly principles = PRINCIPLES;
+  protected readonly notes = NOTES;
   protected readonly items = [
     { id: 'walk', title: 'Take a short walk' },
     { id: 'water', title: 'Drink cold water' },

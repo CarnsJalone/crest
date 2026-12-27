@@ -17,6 +17,7 @@ from crest.models.auth_session import AuthSession
 from crest.models.base import utcnow
 from crest.models.enums.user_role import UserRole
 from crest.models.integration import Integration
+from crest.models.next_time_note import NextTimeNote
 from crest.models.profile import Profile
 from crest.models.push_subscription import PushSubscription
 from crest.models.support_settings import SupportSettings
@@ -68,6 +69,7 @@ def clean_timezone(raw: str) -> str:
 def claim_orphans(db: Session, user_id: str) -> None:
     """Rows made before accounts existed (no owner) become this user's. Does not commit."""
     db.execute(update(UrgeSession).where(UrgeSession.user_id.is_(None)).values(user_id=user_id))
+    db.execute(update(NextTimeNote).where(NextTimeNote.user_id.is_(None)).values(user_id=user_id))
     db.execute(
         update(Integration)
         .where(Integration.user_id.is_(None), Integration.category == "notifications")
@@ -249,6 +251,7 @@ class UserService:
         # Explicit, so a missing ON DELETE CASCADE can never leave someone's journal behind.
         # Events, break runs, check-backs and slips go with their wave through the database.
         for model in (
+            NextTimeNote,
             UrgeSession,
             PushSubscription,
             AuthSession,

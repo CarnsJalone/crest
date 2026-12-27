@@ -1,11 +1,8 @@
-"""The accounts migration keeps old data, and deleting a user takes only their rows."""
+"""Deleting a user takes only their rows."""
 
 import pytest
-from alembic import command
-from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from crest.migrate import alembic_config, upgrade_to_head
 from crest.models.auth_session import AuthSession
 from crest.models.base import utcnow
 from crest.models.config_version import ConfigVersion
@@ -20,46 +17,6 @@ from crest.models.user import User
 from crest.models.user_identity import UserIdentity
 
 pytestmark = pytest.mark.empty_db
-
-
-def test_upgrade_keeps_existing_rows_unowned(engine: Engine) -> None:
-    cfg = alembic_config()
-    with engine.begin() as conn:
-        cfg.attributes["connection"] = conn
-        command.upgrade(cfg, "b41f7d2a9c03")
-    with engine.begin() as conn:
-        conn.execute(
-            text(
-                "INSERT INTO config_version (sha256, source, loaded_at, activated_at) "
-                "VALUES ('x', 'file', '2026-01-01', '2026-01-01')"
-            )
-        )
-        conn.execute(
-            text(
-                "INSERT INTO session (id, started_at, entry, config_version_id, is_test) "
-                "VALUES ('s1', '2026-01-01', 'craving', 1, 0)"
-            )
-        )
-        conn.execute(
-            text(
-                "INSERT INTO integration (id, category, kind, name, enabled, config, created_at, "
-                "updated_at) VALUES ('i1', 'notifications', 'apprise', 'n', 1, '{}', "
-                "'2026-01-01', '2026-01-01')"
-            )
-        )
-        conn.execute(
-            text(
-                "INSERT INTO push_subscription (id, endpoint, p256dh, auth, label, created_at, "
-                "failures) VALUES ('p1', 'https://e', 'k', 'a', 'l', '2026-01-01', 0)"
-            )
-        )
-    upgrade_to_head(engine)
-    with engine.connect() as conn:
-        for table, row in (("session", "s1"), ("integration", "i1"), ("push_subscription", "p1")):
-            owner = conn.execute(text(f"SELECT user_id FROM {table} WHERE id = :i"), {"i": row})
-            assert owner.scalar_one() is None
-        assert conn.execute(text("SELECT origin FROM integration")).scalar_one() == "app"
-        assert conn.execute(text("SELECT local_login FROM auth_settings")).scalar_one() == 1
 
 
 def _user(name: str) -> User:
