@@ -20,11 +20,13 @@ from crest.models.integration import Integration
 from crest.models.next_time_note import NextTimeNote
 from crest.models.profile import Profile
 from crest.models.push_subscription import PushSubscription
+from crest.models.report_settings import ReportSettings
 from crest.models.support_settings import SupportSettings
 from crest.models.trusted_contact import TrustedContact
 from crest.models.urge_session import UrgeSession
 from crest.models.user import User
 from crest.models.user_identity import UserIdentity
+from crest.models.wave_plan import WavePlan
 from crest.repositories.auth_sessions import AuthSessionRepo
 from crest.repositories.users import UserRepo
 from crest.services.errors import (
@@ -258,6 +260,8 @@ class UserService:
             UserIdentity,
             TrustedContact,
             SupportSettings,
+            ReportSettings,
+            WavePlan,
         ):
             self.s.execute(delete(model).where(model.user_id == user.id))
         self.s.execute(delete(AuthFlow).where(AuthFlow.link_user_id == user.id))

@@ -1,8 +1,8 @@
 # How notifications work
 
-crest sends notifications for one thing: a check-back, the gentle "how did it go?" that follows a
-wave. Below is where a check-back comes from, how it reaches you, and what to set up for each way
-it can arrive.
+crest sends notifications for two things: a check-back, the gentle "how did it go?" that follows a
+wave, and a planned check-in that you asked for. Below is where each comes from, how it reaches you,
+and what to set up for each way it can arrive.
 
 ## Check-backs
 
@@ -33,6 +33,23 @@ A break started by **I'm about to capsize** has the same timer check-back. **Try
 resolves it and starts the new break's.
 
 A break-timer notification opens the break page (where Done and more time live), not the close page.
+
+## Planned check-ins
+
+In **Reports › Patterns**, once one part of the day stands out, you can ask crest to check on you at
+its hour ("Plan for tonight"), with a break ready or with none. Each account has one plan at a time;
+setting another replaces it, and **Change › Cancel this plan** removes it.
+
+A plan is not a check-back: it exists before any wave does. The hour is read in your own time zone.
+When it comes, the card shows on any page, home included, with **Start it now** (or **There's a wave
+swelling** when no break was picked) and **Waters are calm**. A due check-back is asked first, and a
+plan waits while a wave is open. Four hours after its time, an unanswered plan is gone.
+
+It is sent like a check-back: an open app shows it first, then every destination gets the same neutral
+line. Tapping it opens home. Nothing is sent while you have a wave open (test waves aside): that wave's
+own check-backs do the asking. The plan stays pending, so it is still sent if the wave ends within 30
+minutes of its time, and the app shows it afterwards either way. A plan that could not be sent within 30 minutes is not sent late; the app
+still shows it until it expires. Plans are left out of events, stats, history and logs.
 
 ## The open app always goes first
 
@@ -171,6 +188,8 @@ and says what to fix for each one.
 
 For anyone scripting against crest, all under `/api/v1`:
 
+- Planned check-ins: `GET`, `PUT` and `DELETE /plans/next`, `POST /plans/{id}/seen`,
+  `POST /plans/{id}/calm`, `POST /plans/{id}/start`
 - Check-backs: `GET /check-backs/pending`, `POST /check-backs/{id}/seen`,
   `POST /check-backs/{id}/snooze`
 - Browser push: `GET /push/config`, `GET` and `POST /push/subscriptions`,

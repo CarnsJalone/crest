@@ -97,12 +97,12 @@ class SessionService:
             cb.status, cb.resolved_at = CheckBackStatus.RESOLVED, now
 
     def _takes_rating(self, sess: UrgeSession, swell_id: str | None) -> bool:
-        """Whether a rating is welcome on this wave with `swell_id`. After a capsize break it
-        always is: it was asked before the swell was named."""
+        """Whether a rating is welcome on this wave with `swell_id`. After a capsize or planned
+        break it always is: it was asked before the swell was named."""
         if swell_id is None or self.config.swell_intensity(swell_id):
             return True
         run = self.breaks.runs.active_run(sess.id) or self.breaks.runs.latest_finished(sess.id)
-        return run is not None and run.pick is BreakPick.CAPSIZE
+        return run is not None and run.pick.asks_after
 
     def _rate_before(self, sess: UrgeSession, value: int, now: datetime) -> None:
         """The rating before the latest break. It is also the wave's first one if none was
@@ -180,6 +180,15 @@ class SessionService:
         self.breaks.begin_random(sess, now)
         self.s.commit()
         return self._out(sess)
+
+    def begin_planned(self, break_id: str | None, now: datetime) -> UrgeSession:
+        """A planned check-in answered with "start": the open wave, else a new one, and the
+        planned break unless one is already running (no commit: the plan owns the unit of
+        work)."""
+        sess = self._open_craving() or self._new(SessionStart(entry=SessionEntry.CRAVING), now)
+        if break_id is not None and self.breaks.runs.active_run(sess.id) is None:
+            self.breaks.begin_planned(sess, break_id, now)
+        return sess
 
     def get(self, session_id: str) -> SessionOut:
         return self._out(self._get(session_id))

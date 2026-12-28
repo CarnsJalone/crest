@@ -3,24 +3,22 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import type { HistoryItem } from '../../core/api/models';
-import { ReportsStore } from './reports.store';
 
 export type Kind = 'craving' | 'ok_checkin' | undefined;
 const PAGE = 20;
 
-/** Paged session list: the first page follows the range and filter, "Load more" appends. */
+/** Paged session list: the first page follows the filter, "Load more" appends. */
 @Injectable()
 export class HistoryStore {
   private readonly api = inject(ApiClient);
-  private readonly reports = inject(ReportsStore);
 
   readonly kind = signal<Kind>(undefined);
   readonly loadingMore = signal(false);
   readonly failed = signal(false);
 
   private readonly first = rxResource({
-    params: () => ({ query: this.reports.query(), kind: this.kind() }),
-    stream: ({ params }) => this.api.history({ ...params.query, kind: params.kind, limit: PAGE }),
+    params: () => ({ kind: this.kind() }),
+    stream: ({ params }) => this.api.history({ kind: params.kind, limit: PAGE }),
   });
   readonly loading = this.first.isLoading;
   readonly error = this.first.error;
@@ -37,9 +35,9 @@ export class HistoryStore {
     this.failed.set(false);
     try {
       const page = await firstValueFrom(
-        this.api.history({ ...this.reports.query(), kind: this.kind(), cursor, limit: PAGE }),
+        this.api.history({ kind: this.kind(), cursor, limit: PAGE }),
       );
-      if (this.first.value() !== first) return; // range or filter changed meanwhile: drop the stale page
+      if (this.first.value() !== first) return; // filter changed meanwhile: drop the stale page
       this.items.update((all) => [...all, ...page.items]);
       this.cursor.set(page.next_cursor);
     } catch {

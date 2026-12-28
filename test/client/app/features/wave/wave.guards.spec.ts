@@ -151,6 +151,22 @@ describe('wave guards', () => {
       expect(await run('live', running, null)).toBe(`/s/${SID}/b/walk`);
     });
   });
+  it('a planned break asks its questions at `after` too, with or without a swell', async () => {
+    const planned = {
+      id: 'r1',
+      break_id: 'walk',
+      swell_id: null,
+      position: 1,
+      started_at: '2026-03-02T12:00:00Z',
+      ends_at: '2026-03-02T12:03:00Z',
+      extended_minutes: 0,
+      pick: 'planned' as const,
+      result: 'done' as const,
+      check_back_id: null,
+    };
+    expect(await run('close', { break_runs: [planned] }, null)).toBe(`/s/${SID}/after`);
+    expect(await run('after', { break_runs: [planned] }, null)).toBe(true);
+  });
   it('shows the ridden page only after riding it out', async () => {
     expect(await run('ridden', { outcome: 'rode_it_out' }, null)).toBe(true);
     expect(await run('ridden', { outcome: 'slipped' }, null)).toBe('/');

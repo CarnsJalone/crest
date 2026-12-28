@@ -42,18 +42,20 @@ export type Slip = S['SlipIn'];
 
 export type Summary = S['SummaryOut'];
 export type RangeCounts = S['RangeCounts'];
-export type Trend = S['TrendOut'];
-export type TrendBucket = S['TrendBucket'];
-export type Outcomes = S['OutcomesOut'];
-export type Heatmap = S['HeatmapOut'];
-export type Hourly = S['HourlyOut'];
-export type Crest = S['CrestOut'];
-export type Rates = S['RatesOut'];
-export type ItemRate = S['ItemRate'];
 export type History = S['HistoryOut'];
 export type HistoryItem = S['HistoryItem'];
 
-export type Bucket = Trend['bucket'];
+export type ReportOverview = S['OverviewOut'];
+export type Comparison = S['ComparisonOut'];
+export type ReportDays = S['DaysOut'];
+export type DayCount = S['DayCount'];
+export type Helps = S['HelpsOut'];
+export type EasedBreak = S['EasedBreak'];
+export type Patterns = S['PatternsOut'];
+export type ReportSettings = S['ReportSettingsOut'];
+export type ReportSettingsUpdate = S['ReportSettingsUpdate'];
+export type Plan = S['PlanOut'];
+export type PlanIn = S['PlanIn'];
 
 /** Common stats query: inclusive ISO dates (`yyyy-mm-dd`); omitted = last 90 days. */
 export interface DateRangeQuery {

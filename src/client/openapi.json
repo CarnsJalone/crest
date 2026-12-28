@@ -1358,6 +1358,203 @@
         }
       }
     },
+    "/api/v1/plans/next": {
+      "get": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Next Plan",
+        "description": "The pending plan, or null.",
+        "operationId": "next_plan_api_v1_plans_next_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PlanOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Next Plan Api V1 Plans Next Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Plan Next",
+        "description": "Ask for a check-in the next time it is `hour` o'clock. Replaces any pending plan.",
+        "operationId": "plan_next_api_v1_plans_next_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Cancel Plan",
+        "operationId": "cancel_plan_api_v1_plans_next_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/v1/plans/{plan_id}/seen": {
+      "post": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Plan Seen",
+        "description": "The app showed it; nothing else needs to send it. Safe to call twice.",
+        "operationId": "plan_seen_api_v1_plans__plan_id__seen_post",
+        "parameters": [
+          {
+            "name": "plan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Plan Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plans/{plan_id}/calm": {
+      "post": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Plan Calm",
+        "description": "Waters are calm: answer the plan and record nothing.",
+        "operationId": "plan_calm_api_v1_plans__plan_id__calm_post",
+        "parameters": [
+          {
+            "name": "plan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Plan Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plans/{plan_id}/start": {
+      "post": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Plan Start",
+        "description": "Ride it: the open wave or a new one, with the planned break running. 409 `conflict` if the\nplan was already answered.",
+        "operationId": "plan_start_api_v1_plans__plan_id__start_post",
+        "parameters": [
+          {
+            "name": "plan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Plan Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/push/config": {
       "get": {
         "tags": [
@@ -1506,6 +1703,151 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TestOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/overview": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Overview",
+        "operationId": "overview_api_v1_reports_overview_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/days": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Days",
+        "description": "Day by day: up to 53 weeks of waves ridden and slips.",
+        "operationId": "days_api_v1_reports_days_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaysOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/helps": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Helps",
+        "operationId": "helps_api_v1_reports_helps_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HelpsOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/patterns": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Patterns",
+        "operationId": "patterns_api_v1_reports_patterns_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatternsOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/settings": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Report Settings",
+        "operationId": "report_settings_api_v1_reports_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSettingsOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Update Report Settings",
+        "operationId": "update_report_settings_api_v1_reports_settings_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSettingsOut"
                 }
               }
             }
@@ -4535,7 +4877,8 @@
         "type": "string",
         "enum": [
           "chosen",
-          "capsize"
+          "capsize",
+          "planned"
         ],
         "title": "BreakPick",
         "description": "How a break came to be started."
@@ -4779,6 +5122,60 @@
         ],
         "title": "CheckBackReason"
       },
+      "ClearDays": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "clear": {
+            "type": "integer",
+            "title": "Clear"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "clear"
+        ],
+        "title": "ClearDays"
+      },
+      "ComparisonOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "smaller",
+              "rougher",
+              "steady"
+            ],
+            "title": "Kind"
+          },
+          "baseline": {
+            "type": "string",
+            "enum": [
+              "first",
+              "before"
+            ],
+            "title": "Baseline"
+          },
+          "from": {
+            "$ref": "#/components/schemas/WindowAvg"
+          },
+          "to": {
+            "$ref": "#/components/schemas/WindowAvg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "baseline",
+          "from",
+          "to"
+        ],
+        "title": "ComparisonOut",
+        "description": "The last four weeks beside an earlier four (`baseline`)."
+      },
       "ContactIn": {
         "properties": {
           "name": {
@@ -4960,15 +5357,36 @@
           "ridden": {
             "type": "integer",
             "title": "Ridden"
+          },
+          "slipped": {
+            "type": "integer",
+            "title": "Slipped"
           }
         },
         "type": "object",
         "required": [
           "date",
           "cravings",
-          "ridden"
+          "ridden",
+          "slipped"
         ],
         "title": "DayCount"
+      },
+      "DaysOut": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayCount"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days"
+        ],
+        "title": "DaysOut"
       },
       "DeploymentOut": {
         "properties": {
@@ -5141,6 +5559,35 @@
         ],
         "title": "DiscoverOut",
         "description": "What a provider's setup document says. A failure is a result, not an error."
+      },
+      "EasedBreak": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "eases": {
+            "type": "number",
+            "title": "Eases"
+          },
+          "is_first": {
+            "type": "boolean",
+            "title": "Is First"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "eases",
+          "is_first"
+        ],
+        "title": "EasedBreak",
+        "description": "The break that has eased this person's waves most."
       },
       "EventIn": {
         "properties": {
@@ -5377,6 +5824,25 @@
         ],
         "title": "GreetingOut"
       },
+      "GrowthPoint": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "total"
+        ],
+        "title": "GrowthPoint"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -5418,6 +5884,58 @@
           "days"
         ],
         "title": "HeatmapOut"
+      },
+      "HelpsOut": {
+        "properties": {
+          "ranked": {
+            "items": {
+              "$ref": "#/components/schemas/RankedBreak"
+            },
+            "type": "array",
+            "title": "Ranked"
+          },
+          "learning": {
+            "items": {
+              "$ref": "#/components/schemas/LearningBreak"
+            },
+            "type": "array",
+            "title": "Learning"
+          },
+          "best": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EasedBreak"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_break_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Break Id"
+          },
+          "notes": {
+            "type": "integer",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ranked",
+          "learning",
+          "best",
+          "first_break_id",
+          "notes"
+        ],
+        "title": "HelpsOut"
       },
       "HistoryItem": {
         "properties": {
@@ -5853,6 +6371,30 @@
         ],
         "title": "KindOut"
       },
+      "LearningBreak": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "n"
+        ],
+        "title": "LearningBreak",
+        "description": "A break with too few rated runs to rank."
+      },
       "LinkIn": {
         "properties": {
           "from": {
@@ -5996,6 +6538,35 @@
         },
         "type": "object",
         "title": "MeUpdate"
+      },
+      "NextCheck": {
+        "properties": {
+          "hour": {
+            "type": "integer",
+            "title": "Hour"
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Due At"
+          },
+          "when": {
+            "type": "string",
+            "enum": [
+              "today",
+              "tomorrow"
+            ],
+            "title": "When"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hour",
+          "due_at",
+          "when"
+        ],
+        "title": "NextCheck",
+        "description": "When a check-in planned for the busiest part of the day would come."
       },
       "NoteOut": {
         "properties": {
@@ -6174,6 +6745,119 @@
         ],
         "title": "OutcomesOut"
       },
+      "OverviewOut": {
+        "properties": {
+          "ridden_total": {
+            "type": "integer",
+            "title": "Ridden Total"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "growth": {
+            "items": {
+              "$ref": "#/components/schemas/GrowthPoint"
+            },
+            "type": "array",
+            "title": "Growth"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparisonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_days": {
+            "type": "boolean",
+            "title": "First Days"
+          },
+          "recent": {
+            "$ref": "#/components/schemas/ClearDays"
+          },
+          "earlier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClearDays"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EasedBreak"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days_since_last_slip": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Since Last Slip"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ridden_total",
+          "since",
+          "growth",
+          "comparison",
+          "first_days",
+          "recent",
+          "earlier",
+          "suggestion",
+          "days_since_last_slip"
+        ],
+        "title": "OverviewOut"
+      },
+      "PartCount": {
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "morning",
+              "midday",
+              "afternoon",
+              "evening",
+              "night"
+            ],
+            "title": "Part"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "part",
+          "count"
+        ],
+        "title": "PartCount"
+      },
       "PasswordChange": {
         "properties": {
           "current": {
@@ -6213,6 +6897,194 @@
           "password"
         ],
         "title": "PasswordSet"
+      },
+      "PatternsOut": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PartCount"
+            },
+            "type": "array",
+            "title": "Parts"
+          },
+          "top_part": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "morning",
+                  "midday",
+                  "afternoon",
+                  "evening",
+                  "night"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Part"
+          },
+          "swells": {
+            "items": {
+              "$ref": "#/components/schemas/SwellCount"
+            },
+            "type": "array",
+            "title": "Swells"
+          },
+          "top_swell": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SwellCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hours": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Hours"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan_choices": {
+            "items": {
+              "$ref": "#/components/schemas/RankedBreak"
+            },
+            "type": "array",
+            "title": "Plan Choices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "parts",
+          "top_part",
+          "swells",
+          "top_swell",
+          "hours",
+          "plan",
+          "next_check",
+          "plan_choices"
+        ],
+        "title": "PatternsOut"
+      },
+      "PlanBreak": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PlanBreak"
+      },
+      "PlanIn": {
+        "properties": {
+          "hour": {
+            "type": "integer",
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Hour"
+          },
+          "break_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Break Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hour"
+        ],
+        "title": "PlanIn"
+      },
+      "PlanOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "break": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanBreak"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hour": {
+            "type": "integer",
+            "title": "Hour"
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Due At"
+          },
+          "when": {
+            "type": "string",
+            "enum": [
+              "today",
+              "tomorrow"
+            ],
+            "title": "When"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "break",
+          "hour",
+          "due_at",
+          "when"
+        ],
+        "title": "PlanOut"
       },
       "PreviewIn": {
         "properties": {
@@ -6691,6 +7563,34 @@
         ],
         "title": "RangeCounts"
       },
+      "RankedBreak": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "eases": {
+            "type": "number",
+            "title": "Eases"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "eases",
+          "n"
+        ],
+        "title": "RankedBreak"
+      },
       "RatesOut": {
         "properties": {
           "items": {
@@ -6706,6 +7606,59 @@
           "items"
         ],
         "title": "RatesOut"
+      },
+      "ReportSettingsOut": {
+        "properties": {
+          "show_days_since_slip": {
+            "type": "boolean",
+            "title": "Show Days Since Slip"
+          },
+          "first_break_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Break Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "show_days_since_slip",
+          "first_break_id"
+        ],
+        "title": "ReportSettingsOut"
+      },
+      "ReportSettingsUpdate": {
+        "properties": {
+          "show_days_since_slip": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show Days Since Slip"
+          },
+          "first_break_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Break Id"
+          }
+        },
+        "type": "object",
+        "title": "ReportSettingsUpdate"
       },
       "SessionEntry": {
         "type": "string",
@@ -7499,6 +8452,29 @@
         "type": "object",
         "title": "SupportUpdate"
       },
+      "SwellCount": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "count"
+        ],
+        "title": "SwellCount"
+      },
       "SwellDetail": {
         "properties": {
           "swell": {
@@ -7953,6 +8929,24 @@
           "warnings"
         ],
         "title": "ValidationOut"
+      },
+      "WindowAvg": {
+        "properties": {
+          "avg": {
+            "type": "number",
+            "title": "Avg"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          }
+        },
+        "type": "object",
+        "required": [
+          "avg",
+          "n"
+        ],
+        "title": "WindowAvg"
       }
     }
   }

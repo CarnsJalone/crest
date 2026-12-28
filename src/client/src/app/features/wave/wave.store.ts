@@ -10,7 +10,7 @@ import type { ExtendMinutes } from '../../shared/ui/extend-chips/extend-chips.co
 import { CHOICE_ICONS } from '../../shared/ui/icon/choice-icons';
 import { registerIcons } from '../../shared/ui/icon/icon-registry';
 import { ApiError } from '../../core/http/api-error';
-import { capsized, lastRun } from './wave-path';
+import { askedAfter, asksAfter, lastRun } from './wave-path';
 
 /** What the capsize close page asks; all of it optional. */
 export interface Answers {
@@ -128,11 +128,11 @@ export class WaveStore {
 
   /**
    * Whether this session takes a rating: its swell has intensity on (default: yes), or it is a
-   * capsize wave, which already asked.
+   * capsize or planned wave, which already asked.
    */
   get rates(): boolean {
     const session = this.session();
-    if (session && capsized(session)) return true;
+    if (session && askedAfter(session)) return true;
     return this.swell()?.swell.intensity ?? true;
   }
 
@@ -208,7 +208,7 @@ export class WaveStore {
     // The next page reads the finished run (`act` has already re-read a wave finished elsewhere).
     const session = done ? await this.refresh().catch(() => null) : this.session();
     const finished = pick ?? (session ? lastRun(session)?.pick : undefined);
-    await this.router.navigate(['/s', this.sid, finished === 'capsize' ? 'after' : 'close']);
+    await this.router.navigate(['/s', this.sid, asksAfter(finished) ? 'after' : 'close']);
   }
 
   /** "Try a different one": swap the running capsize break for another. */

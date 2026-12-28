@@ -1,55 +1,56 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { ApiClient } from '../../core/api/api-client';
+import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
-import { calendarHeat, hasHeat, hourlyHeat } from './chart-data';
+import { BrowserPush } from '../integrations/browser-push';
+import { ReportsApi } from './reports-api';
 import { ReportsStore } from './reports.store';
-import { HeatGridComponent } from './ui/heat-grid.component';
+import { PlanSheetComponent } from './ui/plan-sheet.component';
+import { SwellsCardComponent } from './ui/swells-card.component';
+import { TimesCardComponent } from './ui/times-card.component';
+import { WeekCardComponent } from './ui/week-card.component';
 
 @Component({
   selector: 'crest-patterns-page',
-  imports: [AlertComponent, EmptyStateComponent, HeatGridComponent],
+  imports: [
+    AlertComponent,
+    EmptyStateComponent,
+    PlanSheetComponent,
+    SwellsCardComponent,
+    TimesCardComponent,
+    WeekCardComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex flex-col gap-6' },
-  template: `@if (heatmap.error() || hourly.error()) {
+  host: { class: 'flex flex-col gap-4 lg:gap-6' },
+  template: `@if (patterns.error()) {
       <crest-alert message="We couldn't load your patterns. Try again in a moment." />
     }
-    @if (calendar(); as cal) {
-      @if (!seen()) {
-        <crest-empty-state />
-      } @else {
-        <section class="flex flex-col gap-3">
-          <h2 class="text-xl">Day by day</h2>
-          <p class="text-muted">Cravings per day, newest on the right.</p>
-          <crest-heat-grid label="Cravings per day" [data]="cal" />
-        </section>
-        @if (hours(); as h) {
-          <section class="flex flex-col gap-3">
-            <h2 class="text-xl">Time of day</h2>
-            <p class="text-muted">When waves tend to rise, by weekday and hour.</p>
-            <crest-heat-grid label="Cravings by weekday and hour" [data]="h" />
-          </section>
-        }
-      }
+    @if (store.noWaves()) {
+      <crest-empty-state />
+    } @else if (patterns.hasValue()) {
+      @let p = patterns.value();
+      <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-6">
+        <crest-times-card #times [p]="p" [unnotified]="unnotified()" (open)="sheet()?.open()" />
+        <crest-swells-card [p]="p" />
+      </div>
+      <crest-week-card [hours]="p.hours" />
+      <crest-plan-sheet [p]="p" (changed)="times.expect($event); patterns.reload()" />
     }`,
 })
 export class PatternsPage {
-  private readonly api = inject(ApiClient);
-  private readonly store = inject(ReportsStore);
+  private readonly api = inject(ReportsApi);
+  private readonly push = inject(BrowserPush);
+  protected readonly store = inject(ReportsStore);
+  protected readonly patterns = rxResource({ stream: () => this.api.patterns() });
+  protected readonly sheet = viewChild(PlanSheetComponent);
 
-  protected readonly heatmap = this.store.load((q) => this.api.heatmap(q));
-  protected readonly hourly = this.store.load((q) => this.api.hourly(q));
+  /** Notifications could be on here and are not. Reading that asks no permission. */
+  protected readonly unnotified = computed(() =>
+    ['off', 'blocked', 'needs-install'].includes(this.push.state()),
+  );
 
-  protected readonly calendar = computed(() => {
-    const h = this.heatmap.value();
-    return h ? calendarHeat(h) : null;
-  });
-  protected readonly hours = computed(() => {
-    const h = this.hourly.value();
-    return h ? hourlyHeat(h) : null;
-  });
-  protected readonly seen = computed(() => {
-    const c = this.calendar();
-    return c !== null && hasHeat(c);
-  });
+  constructor() {
+    // Offline or refused: simply say nothing about notifications.
+    void this.push.refresh().catch(() => undefined);
+  }
 }

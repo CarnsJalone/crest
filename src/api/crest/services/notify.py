@@ -1,8 +1,9 @@
-"""Send a check-back to everywhere that should hear about it.
+"""Send a check-back, or a planned check-in, to everywhere that should hear about it.
 
-The server owns the clock. A check-back that the app has already shown (`seen_at`) is not sent
-anywhere else; one the app has not shown within the grace period is sent to every enabled
-notification service. Each attempt is recorded (never the message text).
+The server owns the clock. One that the app has already shown (`seen_at`) is not sent anywhere
+else; one the app has not shown within the grace period is sent to every enabled notification
+service. Each attempt is recorded (never the message text). A check-back and a plan read the same
+to the outside world: nothing says a plan was one, or names its break.
 """
 
 import logging
@@ -19,22 +20,30 @@ from crest.integrations import REGISTRY, IntegrationError, Notification
 from crest.models.base import utcnow
 from crest.models.check_back import CheckBack
 from crest.models.enums.check_back_status import CheckBackStatus
+from crest.models.enums.session_entry import SessionEntry
 from crest.models.integration import Integration
 from crest.models.notification_delivery import NotificationDelivery
 from crest.models.urge_session import UrgeSession
 from crest.models.user import User
+from crest.models.wave_plan import WavePlan
+from crest.repositories.plans import PlanRepo
 from crest.repositories.tracking import TrackingRepo
 from crest.services.check_backs import check_back_path
 from crest.services.errors import Invalid
 from crest.services.integrations import IntegrationService, parse_config
+from crest.services.plans import expired
 from crest.services.push import PushService, contact_for
 
 log = logging.getLogger("crest.notify")
 
 TITLE = "crest"
 BODY = "How's the water?"
-# A check-back this far overdue (the server was down) is dropped rather than sent stale.
+# A check-back this far overdue (the server was down) is dropped rather than sent stale. A plan is
+# not sent either, but stays for the app until it expires.
 STALE = timedelta(minutes=30)
+
+# The two things that are sent: both have a due time, a `seen_at` and a `dispatched_at`.
+Sendable = CheckBack | WavePlan
 
 
 @dataclass(frozen=True)
@@ -66,7 +75,7 @@ class Dispatcher:
         self.public_url = public_url.rstrip("/") if public_url else None
         # The worker serves everyone, so it reads everyone's check-backs (user_id=None) and then
         # sends each one only to that wave's owner (`targets`).
-        self.repo = TrackingRepo(session, None)
+        self.repo, self.plans = TrackingRepo(session, None), PlanRepo(session, None)
         self.integrations = IntegrationService(session, now, user_id=None)
         self.push = PushService(
             session,
@@ -85,7 +94,9 @@ class Dispatcher:
     def targets(self, cb: CheckBack) -> list[Target]:
         """The wave owner's enabled notification services and subscribed browsers, and nobody
         else's."""
-        owner = self._owner(cb)
+        return self._targets(self._owner(cb), cb.id)
+
+    def _targets(self, owner: User | None, subject_id: str) -> list[Target]:
         if owner is None or owner.disabled:
             return []
         found: list[Target] = []
@@ -98,7 +109,7 @@ class Dispatcher:
                 return channel.send(parse_config(channel, row.config), note)
 
             found.append(Target(row.kind, row.id, send))
-        topic = cb.id.replace("-", "")  # a repeat replaces an undelivered one
+        topic = subject_id.replace("-", "")  # a repeat replaces an undelivered one
         for sub in self.push.rows_for(owner.id):
 
             def push(note: Notification, sid: str = sub.id) -> int | None:
@@ -107,8 +118,7 @@ class Dispatcher:
             found.append(Target("web-push", sub.id, push))
         return found
 
-    def _note(self, cb: CheckBack) -> Notification:
-        path = check_back_path(cb)
+    def _note(self, path: str) -> Notification:
         return Notification(
             title=TITLE,
             body=BODY,
@@ -119,50 +129,82 @@ class Dispatcher:
     # ---- the work ----------------------------------------------------------------------------
 
     def dispatch_due(self) -> int:
-        """Send what is due and unseen. Returns how many check-backs were sent."""
+        """Send what is due and unseen. Returns how many check-backs and plans were sent."""
         now = self.now()
+        return self._dispatch_check_backs(now) + self._dispatch_plans(now)
+
+    def _waiting(self, row: Sendable, now: datetime) -> bool:
+        """Due past the grace period, not shown by the app and not already taken."""
+        return row.seen_at is None and row.dispatched_at is None and row.due_at + self.grace <= now
+
+    def _drop(self, row: Sendable, now: datetime) -> None:
+        row.status, row.resolved_at = CheckBackStatus.CANCELLED, now
+        self.s.commit()
+
+    def _dispatch_check_backs(self, now: datetime) -> int:
         sent = 0
         for cb in self.repo.pending_check_backs():
-            if cb.seen_at is not None or cb.dispatched_at is not None:
-                continue
-            if cb.due_at + self.grace > now:
+            if not self._waiting(cb, now):
                 continue
             owner = self._owner(cb)
             if (owner is None or owner.disabled) or now - cb.due_at > STALE:
                 # Stale, or there is no one to ask (no owner yet, or the account is turned off).
-                cb.status, cb.resolved_at = CheckBackStatus.CANCELLED, now
-                self.s.commit()
+                self._drop(cb, now)
                 continue
             if self._claim(cb, now):
-                self._send(cb)
+                self._send(cb, self.targets(cb), check_back_path(cb))
                 sent += 1
         return sent
 
-    def _claim(self, cb: CheckBack, now: datetime) -> bool:
+    def _dispatch_plans(self, now: datetime) -> int:
+        sent = 0
+        for plan in self.plans.pending():
+            if expired(plan, now):
+                self._drop(plan, now)
+                continue
+            if not self._waiting(plan, now) or now - plan.due_at > STALE:
+                continue
+            owner = self.s.get(User, plan.user_id)
+            if owner is None or owner.disabled:
+                self._drop(plan, now)
+                continue
+            if self._riding(owner.id):
+                continue  # the wave's own check-backs ask; the plan waits, still pending
+            if self._claim(plan, now):
+                self._send(plan, self._targets(owner, plan.id), "/")
+                sent += 1
+        return sent
+
+    def _riding(self, user_id: str) -> bool:
+        """An open craving of theirs, test waves aside."""
+        found = TrackingRepo(self.s, user_id).open_sessions()
+        return any(s.entry is SessionEntry.CRAVING for s in found)
+
+    def _claim(self, row: Sendable, now: datetime) -> bool:
         """Mark it as ours before sending, so two workers (or a reload) never send it twice."""
+        model = type(row)
         claimed = cast(
             CursorResult,
             self.s.execute(
-                update(CheckBack)
-                .where(CheckBack.id == cb.id, CheckBack.dispatched_at.is_(None))
+                update(model)
+                .where(model.id == row.id, model.dispatched_at.is_(None))
                 .values(dispatched_at=now)
                 .execution_options(synchronize_session=False)
             ),
         )
         self.s.commit()
-        self.s.refresh(cb)
+        self.s.refresh(row)
         return claimed.rowcount == 1
 
-    def _send(self, cb: CheckBack) -> None:
-        note = self._note(cb)
-        for target in self.targets(cb):
+    def _send(self, row: Sendable, targets: list[Target], path: str) -> None:
+        note = self._note(path)
+        subject = "check_back_id" if isinstance(row, CheckBack) else "plan_id"
+        row_id = row.id
+        for target in targets:
             delivery = NotificationDelivery(
-                check_back_id=cb.id,
-                channel=target.kind,
-                target_id=target.id,
-                ts=self.now(),
-                ok=True,
+                channel=target.kind, target_id=target.id, ts=self.now(), ok=True
             )
+            setattr(delivery, subject, row_id)
             try:
                 delivery.status_code = target.send(note)
             except (IntegrationError, Invalid) as e:
@@ -173,7 +215,7 @@ class Dispatcher:
             self.s.add(delivery)
             self.s.commit()
             log.info(
-                "check-back sent via %s (%s): %s",
+                "notification sent via %s (%s): %s",
                 target.kind,
                 target.id,
                 "ok" if delivery.ok else "failed",

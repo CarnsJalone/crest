@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import Engine, inspect, text
@@ -214,6 +215,101 @@ def test_rebuilding_a_table_keeps_its_child_rows(
         assert stamp == "rebuild_session"
         for table in ("session", "session_event", "check_back"):
             assert conn.execute(text(f"SELECT count(*) FROM {table}")).scalar_one() == 1, table
+
+
+def _move(engine: Engine, revision: str, *, down: bool = False) -> None:
+    cfg = migrate.alembic_config()
+    with engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        (command.downgrade if down else command.upgrade)(cfg, revision)
+
+
+def _rows(engine: Engine, table: str, columns: str) -> list[tuple]:
+    with engine.connect() as conn:
+        return [tuple(r) for r in conn.execute(text(f"SELECT {columns} FROM {table} ORDER BY 1"))]
+
+
+BEFORE_REPORTS = "f6b2c8d4a139"
+RUN_COLUMNS = (
+    "id, session_id, break_id, position, swell_id, started_at, ends_at, extended_minutes, "
+    "finished_at, result, intensity_before, pick, intensity_after, game"
+)
+SENT_COLUMNS = "id, check_back_id, channel, target_id, ts, ok, status_code, error"
+
+
+def test_the_reports_revision_keeps_every_row_both_ways(engine: Engine) -> None:
+    _move(engine, BEFORE_REPORTS)
+    now, later = "2026-01-01 10:00:00.000000", "2026-01-01 10:05:00.000000"
+    with engine.begin() as conn:
+        for statement in (
+            "INSERT INTO config_version (id, sha256, source, loaded_at, activated_at) "
+            "VALUES (1, 'x', 'file', :now, :now)",
+            "INSERT INTO swell (id, name, intensity_enabled, position) VALUES ('s', 'S', 1, 1)",
+            "INSERT INTO brk (id, name, position) VALUES ('b', 'B', 1)",
+            "INSERT INTO user_account (id, username, display_name, role, timezone, disabled, "
+            "created_at, updated_at) VALUES ('u', 'jo', 'Jo', 'member', 'UTC', 0, :now, :now)",
+            "INSERT INTO session (id, started_at, entry, config_version_id, is_test, user_id) "
+            "VALUES ('w', :now, 'craving', 1, 0, 'u')",
+            "INSERT INTO break_run (id, session_id, break_id, position, swell_id, started_at, "
+            "ends_at, extended_minutes, finished_at, result, intensity_before, pick, "
+            "intensity_after) VALUES ('r1', 'w', 'b', 1, 's', :now, :later, 2, :later, 'done', "
+            "7, 'capsize', 3)",
+            "INSERT INTO break_run (id, session_id, break_id, position, started_at, ends_at, "
+            "extended_minutes, pick) VALUES ('r2', 'w', 'b', 2, :now, :later, 0, 'chosen')",
+            "INSERT INTO check_back (id, session_id, reason, break_run_id, due_at, created_at, "
+            "status, snoozes) VALUES ('c', 'w', 'wave_open', 'r1', :now, :now, 'pending', 0)",
+            "INSERT INTO notification_delivery (id, check_back_id, channel, target_id, ts, ok, "
+            "status_code) VALUES (1, 'c', 'apprise', 't', :now, 1, 200)",
+        ):
+            conn.execute(text(statement), {"now": now, "later": later})
+    runs = _rows(engine, "break_run", RUN_COLUMNS)
+    sent = _rows(engine, "notification_delivery", SENT_COLUMNS)
+
+    upgrade_to_head(engine)
+    assert _rows(engine, "break_run", RUN_COLUMNS) == runs
+    assert _rows(engine, "notification_delivery", SENT_COLUMNS) == sent
+    assert _rows(engine, "check_back", "id, break_run_id") == [("c", "r1")]
+    with engine.connect() as conn:
+        assert conn.execute(text("PRAGMA foreign_key_check")).all() == []
+        index = conn.execute(
+            text("SELECT sql FROM sqlite_master WHERE name = 'uq_break_run_active'")
+        ).scalar_one()
+        assert "WHERE finished_at IS NULL" in index  # a rebuild must not make it total
+
+    with engine.begin() as conn:  # the new rows a downgrade has to deal with
+        conn.execute(text("UPDATE break_run SET pick = 'planned' WHERE id = 'r2'"))
+        conn.execute(
+            text(
+                "INSERT INTO wave_plan (id, user_id, due_at, created_at, status) "
+                "VALUES ('p', 'u', :now, :now, 'pending')"
+            ),
+            {"now": now},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO notification_delivery (id, plan_id, channel, target_id, ts, ok) "
+                "VALUES (2, 'p', 'apprise', 't', :now, 1)"
+            ),
+            {"now": now},
+        )
+    for bad in (
+        "INSERT INTO notification_delivery (id, channel, target_id, ts, ok) "
+        "VALUES (3, 'apprise', 't', '2026-01-01', 1)",
+        "UPDATE notification_delivery SET plan_id = 'p' WHERE id = 1",
+        "INSERT INTO wave_plan (id, user_id, due_at, created_at, status) "
+        "VALUES ('q', 'u', '2026-01-01', '2026-01-01', 'pending')",  # one pending each
+    ):
+        with engine.begin() as conn, pytest.raises(IntegrityError):
+            conn.execute(text(bad))
+
+    _move(engine, BEFORE_REPORTS, down=True)
+    assert _rows(engine, "break_run", "id, pick") == [("r1", "capsize"), ("r2", "capsize")]
+    assert _rows(engine, "notification_delivery", SENT_COLUMNS) == sent
+    assert {"wave_plan", "report_settings"} & set(inspect(engine).get_table_names()) == set()
+    with engine.connect() as conn:
+        assert conn.execute(text("PRAGMA foreign_key_check")).all() == []
+    upgrade_to_head(engine)
+    assert len(_rows(engine, "break_run", "id")) == 2
 
 
 def test_config_source_accepts_builtin(factory: sessionmaker[Session], engine: Engine) -> None:

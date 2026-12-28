@@ -565,6 +565,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plans/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Next Plan
+         * @description The pending plan, or null.
+         */
+        get: operations["next_plan_api_v1_plans_next_get"];
+        /**
+         * Plan Next
+         * @description Ask for a check-in the next time it is `hour` o'clock. Replaces any pending plan.
+         */
+        put: operations["plan_next_api_v1_plans_next_put"];
+        post?: never;
+        /** Cancel Plan */
+        delete: operations["cancel_plan_api_v1_plans_next_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plans/{plan_id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan Seen
+         * @description The app showed it; nothing else needs to send it. Safe to call twice.
+         */
+        post: operations["plan_seen_api_v1_plans__plan_id__seen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plans/{plan_id}/calm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan Calm
+         * @description Waters are calm: answer the plan and record nothing.
+         */
+        post: operations["plan_calm_api_v1_plans__plan_id__calm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plans/{plan_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan Start
+         * @description Ride it: the open wave or a new one, with the planned break running. 409 `conflict` if the
+         *     plan was already answered.
+         */
+        post: operations["plan_start_api_v1_plans__plan_id__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/push/config": {
         parameters: {
             query?: never;
@@ -641,6 +727,95 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview */
+        get: operations["overview_api_v1_reports_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Days
+         * @description Day by day: up to 53 weeks of waves ridden and slips.
+         */
+        get: operations["days_api_v1_reports_days_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/helps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Helps */
+        get: operations["helps_api_v1_reports_helps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/patterns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Patterns */
+        get: operations["patterns_api_v1_reports_patterns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report Settings */
+        get: operations["report_settings_api_v1_reports_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Report Settings */
+        patch: operations["update_report_settings_api_v1_reports_settings_patch"];
         trace?: never;
     };
     "/api/v1/sessions": {
@@ -1621,7 +1796,7 @@ export interface components {
          * @description How a break came to be started.
          * @enum {string}
          */
-        BreakPick: "chosen" | "capsize";
+        BreakPick: "chosen" | "capsize" | "planned";
         /**
          * BreakResult
          * @enum {string}
@@ -1717,6 +1892,31 @@ export interface components {
          * @enum {string}
          */
         CheckBackReason: "break_timer" | "wave_open";
+        /** ClearDays */
+        ClearDays: {
+            /** Days */
+            days: number;
+            /** Clear */
+            clear: number;
+        };
+        /**
+         * ComparisonOut
+         * @description The last four weeks beside an earlier four (`baseline`).
+         */
+        ComparisonOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "smaller" | "rougher" | "steady";
+            /**
+             * Baseline
+             * @enum {string}
+             */
+            baseline: "first" | "before";
+            from: components["schemas"]["WindowAvg"];
+            to: components["schemas"]["WindowAvg"];
+        };
         /** ContactIn */
         ContactIn: {
             /** Name */
@@ -1781,6 +1981,13 @@ export interface components {
             cravings: number;
             /** Ridden */
             ridden: number;
+            /** Slipped */
+            slipped: number;
+        };
+        /** DaysOut */
+        DaysOut: {
+            /** Days */
+            days: components["schemas"]["DayCount"][];
         };
         /** DeploymentOut */
         DeploymentOut: {
@@ -1849,6 +2056,20 @@ export interface components {
              * @default []
              */
             claims_supported?: string[];
+        };
+        /**
+         * EasedBreak
+         * @description The break that has eased this person's waves most.
+         */
+        EasedBreak: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Eases */
+            eases: number;
+            /** Is First */
+            is_first: boolean;
         };
         /** EventIn */
         EventIn: {
@@ -1941,6 +2162,16 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** GrowthPoint */
+        GrowthPoint: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Total */
+            total: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1955,6 +2186,18 @@ export interface components {
         HeatmapOut: {
             /** Days */
             days: components["schemas"]["DayCount"][];
+        };
+        /** HelpsOut */
+        HelpsOut: {
+            /** Ranked */
+            ranked: components["schemas"]["RankedBreak"][];
+            /** Learning */
+            learning: components["schemas"]["LearningBreak"][];
+            best: components["schemas"]["EasedBreak"] | null;
+            /** First Break Id */
+            first_break_id: string | null;
+            /** Notes */
+            notes: number;
         };
         /** HistoryItem */
         HistoryItem: {
@@ -2101,6 +2344,18 @@ export interface components {
             secrets: string[];
         };
         /**
+         * LearningBreak
+         * @description A break with too few rated runs to rank.
+         */
+        LearningBreak: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** N */
+            n: number;
+        };
+        /**
          * LinkIn
          * @description Join two items: `from` (a swell or a break) takes `to` (a break or a principle).
          */
@@ -2152,6 +2407,24 @@ export interface components {
             display_name?: string | null;
             /** Timezone */
             timezone?: string | null;
+        };
+        /**
+         * NextCheck
+         * @description When a check-in planned for the busiest part of the day would come.
+         */
+        NextCheck: {
+            /** Hour */
+            hour: number;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /**
+             * When
+             * @enum {string}
+             */
+            when: "today" | "tomorrow";
         };
         /** NoteOut */
         NoteOut: {
@@ -2211,6 +2484,33 @@ export interface components {
             /** Open */
             open: number;
         };
+        /** OverviewOut */
+        OverviewOut: {
+            /** Ridden Total */
+            ridden_total: number;
+            /** Since */
+            since: string | null;
+            /** Growth */
+            growth: components["schemas"]["GrowthPoint"][];
+            comparison: components["schemas"]["ComparisonOut"] | null;
+            /** First Days */
+            first_days: boolean;
+            recent: components["schemas"]["ClearDays"];
+            earlier: components["schemas"]["ClearDays"] | null;
+            suggestion: components["schemas"]["EasedBreak"] | null;
+            /** Days Since Last Slip */
+            days_since_last_slip: number | null;
+        };
+        /** PartCount */
+        PartCount: {
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "morning" | "midday" | "afternoon" | "evening" | "night";
+            /** Count */
+            count: number;
+        };
         /** PasswordChange */
         PasswordChange: {
             /** Current */
@@ -2222,6 +2522,56 @@ export interface components {
         PasswordSet: {
             /** Password */
             password: string;
+        };
+        /** PatternsOut */
+        PatternsOut: {
+            /** Total */
+            total: number;
+            /** Parts */
+            parts: components["schemas"]["PartCount"][];
+            /** Top Part */
+            top_part: ("morning" | "midday" | "afternoon" | "evening" | "night") | null;
+            /** Swells */
+            swells: components["schemas"]["SwellCount"][];
+            top_swell: components["schemas"]["SwellCount"] | null;
+            /** Hours */
+            hours: number[][];
+            plan: components["schemas"]["PlanOut"] | null;
+            next_check: components["schemas"]["NextCheck"] | null;
+            /** Plan Choices */
+            plan_choices: components["schemas"]["RankedBreak"][];
+        };
+        /** PlanBreak */
+        PlanBreak: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** PlanIn */
+        PlanIn: {
+            /** Hour */
+            hour: number;
+            /** Break Id */
+            break_id?: string | null;
+        };
+        /** PlanOut */
+        PlanOut: {
+            /** Id */
+            id: string;
+            break: components["schemas"]["PlanBreak"] | null;
+            /** Hour */
+            hour: number;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /**
+             * When
+             * @enum {string}
+             */
+            when: "today" | "tomorrow";
         };
         /** PreviewIn */
         PreviewIn: {
@@ -2400,10 +2750,35 @@ export interface components {
             /** Checkins */
             checkins: number;
         };
+        /** RankedBreak */
+        RankedBreak: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Eases */
+            eases: number;
+            /** N */
+            n: number;
+        };
         /** RatesOut */
         RatesOut: {
             /** Items */
             items: components["schemas"]["ItemRate"][];
+        };
+        /** ReportSettingsOut */
+        ReportSettingsOut: {
+            /** Show Days Since Slip */
+            show_days_since_slip: boolean;
+            /** First Break Id */
+            first_break_id: string | null;
+        };
+        /** ReportSettingsUpdate */
+        ReportSettingsUpdate: {
+            /** Show Days Since Slip */
+            show_days_since_slip?: boolean | null;
+            /** First Break Id */
+            first_break_id?: string | null;
         };
         /**
          * SessionEntry
@@ -2658,6 +3033,15 @@ export interface components {
             /** Message */
             message?: string | null;
         };
+        /** SwellCount */
+        SwellCount: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
+        };
         /** SwellDetail */
         SwellDetail: {
             swell: components["schemas"]["SwellOut"];
@@ -2797,6 +3181,13 @@ export interface components {
             errors: components["schemas"]["IssueOut"][];
             /** Warnings */
             warnings: components["schemas"]["IssueOut"][];
+        };
+        /** WindowAvg */
+        WindowAvg: {
+            /** Avg */
+            avg: number;
+            /** N */
+            n: number;
         };
     };
     responses: never;
@@ -3809,6 +4200,166 @@ export interface operations {
             };
         };
     };
+    next_plan_api_v1_plans_next_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"] | null;
+                };
+            };
+        };
+    };
+    plan_next_api_v1_plans_next_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_plan_api_v1_plans_next_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    plan_seen_api_v1_plans__plan_id__seen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_calm_api_v1_plans__plan_id__calm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_start_api_v1_plans__plan_id__start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     push_config_api_v1_push_config_get: {
         parameters: {
             query?: never;
@@ -3929,6 +4480,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_v1_reports_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewOut"];
+                };
+            };
+        };
+    };
+    days_api_v1_reports_days_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaysOut"];
+                };
+            };
+        };
+    };
+    helps_api_v1_reports_helps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpsOut"];
+                };
+            };
+        };
+    };
+    patterns_api_v1_reports_patterns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatternsOut"];
+                };
+            };
+        };
+    };
+    report_settings_api_v1_reports_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSettingsOut"];
+                };
+            };
+        };
+    };
+    update_report_settings_api_v1_reports_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSettingsOut"];
                 };
             };
             /** @description Validation Error */

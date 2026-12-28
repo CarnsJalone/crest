@@ -23,6 +23,8 @@ import { PageTitleComponent } from '../../shared/ui/page-title/page-title.compon
 import { PrinciplesDeckComponent } from '../../shared/ui/principles-deck/principles-deck.component';
 import { RandomizerComponent } from '../../shared/ui/randomizer/randomizer.component';
 import { SheetComponent } from '../../shared/ui/sheet/sheet.component';
+import { ChoiceRowComponent } from '../../shared/ui/choice-row/choice-row.component';
+import { ReportBarComponent } from '../../shared/ui/report-bar/report-bar.component';
 import { StatComponent } from '../../shared/ui/stat/stat.component';
 import { TextFieldComponent } from '../../shared/ui/text-field/text-field.component';
 import { ThemeToggleComponent } from '../../shared/ui/theme-toggle/theme-toggle.component';
@@ -142,6 +144,8 @@ const NOTES: Note[] = [
     FlowHeaderComponent,
     ClearButtonComponent,
     SheetComponent,
+    ChoiceRowComponent,
+    ReportBarComponent,
     StatComponent,
     TextFieldComponent,
     ThemeToggleComponent,
@@ -351,6 +355,24 @@ const NOTES: Note[] = [
       <h2 class="text-xl">Flow header, stat, empty state, alert</h2>
       <crest-flow-header />
       <crest-alert message="That step already happened. Let's pick up from here." />
+      <crest-report-bar label="Last four weeks" value="5.2 out of 10" [fill]="0.52" />
+      <crest-report-bar
+        label="The four weeks before"
+        value="6.8 out of 10"
+        [fill]="0.68"
+        tone="quiet"
+      />
+      <fieldset class="rounded-2xl border border-line">
+        <legend class="sr-only">A choice</legend>
+        <crest-choice-row
+          name="gallery-choice"
+          value="a"
+          label="Take a short walk"
+          hint="Eases about 2 points"
+          [checked]="true"
+        />
+        <crest-choice-row name="gallery-choice" value="b" label="Decide when it comes" />
+      </fieldset>
       <crest-stat [value]="12" label="waves ridden" />
       <crest-stat [value]="3" label="this week" tone="plain" />
       <crest-empty-state />

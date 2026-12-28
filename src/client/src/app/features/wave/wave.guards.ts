@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import type { CanActivateFn } from '@angular/router';
 import { Router } from '@angular/router';
-import { capsized } from './wave-path';
+import { askedAfter } from './wave-path';
 import { WaveStore } from './wave.store';
 
 /** What a page needs before it can show. A failed need redirects to the step that fixes it. */
@@ -34,12 +34,12 @@ export const wave =
       return own || to(`${base}/b/${running.break_id}`);
     }
     if (need === 'live') return true;
-    // Notifications and old links say `close`; a capsize wave has its own questions.
-    if (need === 'close') return !capsized(session) || to(`${base}/after`);
-    if (need === 'after') return capsized(session) || to(`${base}/close`);
+    // Notifications and old links say `close`; a capsize or planned wave has its own questions.
+    if (need === 'close') return !askedAfter(session) || to(`${base}/after`);
+    if (need === 'after') return askedAfter(session) || to(`${base}/close`);
     if (!session.swell_id) {
-      // Back from "How's the wave now?" after a capsize break: there is nothing to start.
-      return to(need === 'break' && capsized(session) ? `${base}/after` : base);
+      // Back from "How's the wave now?" after such a break: there is nothing to start.
+      return to(need === 'break' && askedAfter(session) ? `${base}/after` : base);
     }
     if (need === 'swell') return true;
     if (need === 'rating') return store.rates || to(`${base}/w`);

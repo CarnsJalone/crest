@@ -16,13 +16,12 @@ describe('ApiClient', () => {
   });
   afterEach(() => ctl.verify());
 
-  it('sends the date range and bucket as query params and omits undefined ones', () => {
-    api.trend({ from: '2026-01-01', to: undefined }, 'week').subscribe();
-    const req = ctl.expectOne((r) => r.url === '/api/v1/stats/trend');
+  it('sends the history query as params and omits undefined ones', () => {
+    api.history({ from: '2026-01-01', to: undefined }).subscribe();
+    const req = ctl.expectOne((r) => r.url === '/api/v1/sessions');
     expect(req.request.params.get('from')).toBe('2026-01-01');
     expect(req.request.params.has('to')).toBe(false);
-    expect(req.request.params.get('bucket')).toBe('week');
-    req.flush({ bucket: 'week', buckets: [] });
+    req.flush({ items: [], next_cursor: null });
   });
 
   it('logs a slip on the open session, or on a new one when there is none', () => {

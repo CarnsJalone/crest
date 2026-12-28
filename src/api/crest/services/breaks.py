@@ -3,9 +3,10 @@
 A break is a `BreakRun`. While one is unfinished the wave is locked to it. The run's timer is the
 wave's one pending check-back (reason `break_timer`); finishing it hands back to a normal wave
 check-back so a wave left on the re-rate page still gets asked about. A break is started by
-choosing it, or at random by "I'm about to capsize" (`BreakPick`), which may be before the wave has
-a swell. Every write method is one commit, except `close_run` and `begin_random`, which the session
-service calls inside its own unit of work.
+choosing it, at random by "I'm about to capsize", or from a planned check-in (`BreakPick`). The last
+two may be before the wave has a swell, so their questions come afterwards (`asks_after`). Every
+write method is one commit, except `close_run`, `begin_random` and `begin_planned`, which the
+session and plan services call inside their own unit of work.
 """
 
 import random
@@ -145,8 +146,8 @@ class BreakService:
             position=self.runs.next_position(sess.id),
             swell_id=sess.swell_id,
             pick=pick,
-            # A capsize break asks afterwards.
-            intensity_before=self._last_rating(sess) if pick is BreakPick.CHOSEN else None,
+            # A capsize or planned break asks afterwards.
+            intensity_before=None if pick.asks_after else self._last_rating(sess),
             started_at=now,
             ends_at=now + timedelta(minutes=minutes),
             extended_minutes=0,
@@ -166,7 +167,7 @@ class BreakService:
                 "ends_at": run.ends_at.isoformat(),
                 "position": run.position,
                 **({"game": run.game} if run.game else {}),
-                **({"pick": pick.value} if pick is BreakPick.CAPSIZE else {}),
+                **({"pick": pick.value} if pick.asks_after else {}),
             },
         )
         self._new_timer(sess, run, now)
@@ -191,6 +192,12 @@ class BreakService:
         break_id = self.config.random_break_id(avoid=ran)
         brk = require(self.config_repo.break_(break_id), f"break {break_id!r}")
         return self._begin(sess, brk, now, pick=BreakPick.CAPSIZE)
+
+    def begin_planned(self, sess: UrgeSession, break_id: str, now: datetime) -> BreakRun:
+        """Start the break a person asked to have ready (no commit). The caller has made sure
+        they can start it and none is running."""
+        brk = require(self.config_repo.break_(break_id), f"break {break_id!r}")
+        return self._begin(sess, brk, now, pick=BreakPick.PLANNED)
 
     def swap(self, session_id: str) -> BreakRunOut:
         """ "Try a different one": drop the random break and start another (one commit)."""

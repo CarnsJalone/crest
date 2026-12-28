@@ -28,8 +28,10 @@ import { RowComponent } from '../../shared/ui/row/row.component';
 import { SaveRowComponent } from '../../shared/ui/save-row/save-row.component';
 import { SectionComponent } from '../../shared/ui/section/section.component';
 import { SheetComponent } from '../../shared/ui/sheet/sheet.component';
+import { SwitchComponent } from '../../shared/ui/switch/switch.component';
 import { TextFieldComponent } from '../../shared/ui/text-field/text-field.component';
 import { signInReason } from '../auth/auth-error';
+import { ReportsApi } from '../reports/reports-api';
 import { deviceTimezone, MIN_PASSWORD } from '../auth/setup.page';
 import { ACCOUNT_ICONS } from './account-icons';
 
@@ -50,6 +52,7 @@ const NEXT = '/settings/account';
     SaveRowComponent,
     SectionComponent,
     SheetComponent,
+    SwitchComponent,
     TextFieldComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -202,6 +205,18 @@ const NEXT = '/settings/account';
           </crest-row>
         }
       </crest-section>
+
+      <crest-section heading="Reports" description="What your reports show.">
+        <crest-row
+          label="Days since my last slip"
+          hint="Adds a count under Day by day. It starts over after a slip."
+        >
+          @if (countError()) {
+            <span under role="alert" class="text-sm text-on-coral-soft">{{ countError() }}</span>
+          }
+          <crest-switch bare [checked]="countsDays()" (asked)="setCountsDays($event)" />
+        </crest-row>
+      </crest-section>
     }
 
     <crest-sheet
@@ -255,6 +270,7 @@ const NEXT = '/settings/account';
 export class AccountPage {
   private readonly auth = inject(AuthStore);
   private readonly api = inject(AuthApi);
+  private readonly reports = inject(ReportsApi);
   private readonly sheet = viewChild.required<SheetComponent>('sheet');
 
   protected readonly me = this.auth.me;
@@ -263,6 +279,9 @@ export class AccountPage {
   protected readonly timezone = signal(this.auth.me()?.timezone ?? 'UTC');
   protected readonly devices = signal<Device[]>([]);
   protected readonly providers = signal<AuthStatus['providers']>([]);
+  protected readonly countsDays = signal(false);
+  /** Said beside the switch: the page's own notice is a long way up on a phone. */
+  protected readonly countError = signal('');
   protected readonly busy = signal('');
   protected readonly error = signal('');
   protected readonly sheetError = signal('');
@@ -308,6 +327,30 @@ export class AccountPage {
     if (reason) this.error.set(reason);
     if (query.get('connected')) this.notice.set('Connected. You can use it to sign in now.');
     void this.load();
+    void this.loadReports();
+  }
+
+  private async loadReports(): Promise<void> {
+    try {
+      const chosen = await firstValueFrom(this.reports.settings());
+      this.countsDays.set(chosen.show_days_since_slip);
+    } catch {
+      this.countError.set("Couldn't load this setting. Try again in a moment.");
+    }
+  }
+
+  /** The switch shows what is saved: it moves once the server says so. */
+  protected async setCountsDays(on: boolean): Promise<void> {
+    this.countError.set('');
+    try {
+      const chosen = await firstValueFrom(
+        this.reports.updateSettings({ show_days_since_slip: on }),
+      );
+      this.countsDays.set(chosen.show_days_since_slip);
+    } catch {
+      await this.loadReports();
+      this.countError.set("Couldn't save that. Try again in a moment.");
+    }
   }
 
   private async load(): Promise<void> {

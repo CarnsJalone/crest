@@ -7,14 +7,17 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from api.conftest import FakeClock, SignedInClient, make_user
+from api.report_helpers import ago, wave
 from api.test_integrations import CFG, Calls, net  # noqa: F401  (the `net` fixture)
 from api.test_push import Pushes, pushes  # noqa: F401  (the `pushes` fixture)
 from crest.auth.passwords import Hasher
 from crest.main import create_app
 from crest.models.enums.session_entry import SessionEntry
+from crest.models.user import User
 from crest.schemas.integrations import IntegrationCreate
 from crest.schemas.push import PushKeys, PushSubscribeIn
 from crest.schemas.sessions.session_start import SessionStart
@@ -231,3 +234,59 @@ def test_a_wave_with_no_owner_yet_is_not_sent_anywhere(
     clock.advance(minutes=1)
     assert Dispatcher(db, clock, grace_seconds=0).dispatch_due() == 0
     assert net.posts == []
+
+
+def test_plans_are_each_persons_own(pair) -> None:
+    sam, jo = pair
+    plan = sam.put(f"{V1}/plans/next", json={"hour": 21}).json()
+    assert jo.get(f"{V1}/plans/next").json() is None
+    for action in ("seen", "calm", "start"):
+        assert jo.post(f"{V1}/plans/{plan['id']}/{action}").status_code == 404
+    jo.delete(f"{V1}/plans/next")
+    jo.put(f"{V1}/plans/next", json={"hour": 7})  # Jo's plan must not cancel Sam's
+    assert sam.get(f"{V1}/plans/next").json()["id"] == plan["id"]
+
+
+def test_report_choices_over_http_are_each_persons_own(pair) -> None:
+    sam, jo = pair
+    r = sam.patch(f"{V1}/reports/settings", json={"first_break_id": "hunger-check"})
+    assert r.status_code == 200 and r.json()["first_break_id"] == "hunger-check"
+    assert jo.get(f"{V1}/reports/settings").json()["first_break_id"] is None
+    assert jo.get(f"{V1}/swells/bored").json()["breaks"][0]["id"] == "short-walk"
+    assert sam.get(f"{V1}/swells/bored").json()["breaks"][0]["id"] == "hunger-check"
+    sam.patch(f"{V1}/reports/settings", json={"show_days_since_slip": True})
+    assert sam.get(f"{V1}/reports/settings").json()["first_break_id"] == "hunger-check"
+    sam.patch(f"{V1}/reports/settings", json={"first_break_id": None})
+    assert sam.get(f"{V1}/reports/settings").json()["first_break_id"] is None
+    assert sam.patch(f"{V1}/reports/settings", json={"first_break_id": "x"}).status_code == 422
+    for tab in ("overview", "days", "helps", "patterns"):
+        assert sam.get(f"{V1}/reports/{tab}").status_code == 200
+
+
+def test_each_persons_comparison_is_made_of_their_own_waves(pair, settings: Settings) -> None:
+    sam, jo = pair
+    from crest.db import make_engine, make_session_factory
+
+    engine = make_engine(settings)
+    with make_session_factory(engine)() as db:
+        # Sam's waves start at 5 both months; Jo's go from 8 to 4.
+        for name, before, lately in (("sam", 5, 5), ("jo", 8, 4)):
+            who = db.scalars(select(User).where(User.username == name)).one()
+            for minute in range(8):
+                wave(db, who, ago(35, 8, minute), start=before)
+                wave(db, who, ago(5, 8, minute), start=lately)
+    engine.dispose()
+    said = [c.get(f"{V1}/reports/overview").json()["comparison"] for c in (sam, jo)]
+    assert [(c["kind"], c["from"], c["to"]) for c in said] == [
+        ("steady", {"avg": 5, "n": 8}, {"avg": 5, "n": 8}),
+        ("smaller", {"avg": 8, "n": 8}, {"avg": 4, "n": 8}),
+    ]
+
+
+def test_reports_count_only_your_own_waves(pair) -> None:
+    sam, jo = pair
+    sid = sam.post(f"{V1}/sessions", json={"entry": "craving"}).json()["id"]
+    sam.patch(f"{V1}/sessions/{sid}", json={"outcome": "rode_it_out"})
+    assert sam.get(f"{V1}/reports/overview").json()["ridden_total"] == 1
+    assert jo.get(f"{V1}/reports/overview").json()["ridden_total"] == 0
+    assert jo.get(f"{V1}/reports/patterns").json()["total"] == 0

@@ -218,14 +218,16 @@ class StatsService:
     def heatmap(self, window: DateRange) -> HeatmapOut:
         cravings: dict[date, int] = defaultdict(int)
         ridden: dict[date, int] = defaultdict(int)
+        slipped: dict[date, int] = defaultdict(int)
         for s in self._cravings(window):
             d = self._day(s.started_at)
             cravings[d] += 1
             ridden[d] += s.outcome is RODE
+            slipped[d] += s.outcome is SLIPPED
         days = (window.end - window.start).days + 1
         return HeatmapOut(
             days=[
-                DayCount(date=d, cravings=cravings[d], ridden=ridden[d])
+                DayCount(date=d, cravings=cravings[d], ridden=ridden[d], slipped=slipped[d])
                 for d in (window.start + timedelta(days=i) for i in range(days))
             ]
         )

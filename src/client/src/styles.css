@@ -52,6 +52,8 @@
     min-height: 100dvh;
     font-size: 1rem;
     line-height: 1.55;
+    /* Room to scroll clear of the check-in card (`check-back-host`); none while it is away. */
+    padding-bottom: var(--card-room, 0px);
   }
   h1,
   h2,
