@@ -1,10 +1,12 @@
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
-import { filter, firstValueFrom } from 'rxjs';
+import { filter, firstValueFrom, type Observable } from 'rxjs';
 import { ApiClient } from '../core/api/api-client';
-import type { CheckBack } from '../core/api/models';
+import type { CheckBack, Plan } from '../core/api/models';
 import { ApiError } from '../core/http/api-error';
+import { resumePath } from '../features/wave/wave-path';
 import { CheckBackApi } from './check-back-api';
+import { PlansApi } from './plans-api';
 
 /** setTimeout cannot wait longer than this (about 24.8 days). */
 const MAX_DELAY = 2 ** 31 - 1;
@@ -15,19 +17,26 @@ const MAX_DELAY = 2 ** 31 - 1;
  * The server owns the clock (`due_at`); this only reads it. A prompt stays quiet inside the
  * craving flow, the slip screens and home, which already ask the question themselves, and shows
  * up the moment they leave.
+ *
+ * Planned check-ins ("ask me at 9 PM") use the same card. They do show on home; a check-back wins
+ * when both are due, and a plan waits while a wave is open.
  */
 @Injectable()
 export class CheckBackStore {
   private readonly api = inject(CheckBackApi);
   private readonly main = inject(ApiClient);
+  private readonly plans = inject(PlansApi);
   private readonly router = inject(Router);
 
   private pending: readonly CheckBack[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private planned: Plan | null = null;
   private readonly told = new Set<string>();
 
   /** The prompt being shown, if any. */
   readonly active = signal<CheckBack | null>(null);
+  /** The planned check-in being shown, if any; never together with `active`. */
+  readonly plan = signal<Plan | null>(null);
   readonly busy = signal(false);
 
   constructor() {
@@ -43,49 +52,127 @@ export class CheckBackStore {
       nav.unsubscribe();
       clearTimeout(this.timer);
     });
+    // A plan set or cancelled on another page re-arms the timer here, with no page load.
+    let version = this.plans.changed();
+    effect(() => {
+      const now = this.plans.changed();
+      if (now === version) return;
+      version = now;
+      untracked(() => void this.refresh());
+    });
     void this.refresh();
   }
 
   async refresh(): Promise<void> {
-    try {
-      this.pending = await firstValueFrom(this.api.pending());
-    } catch {
-      return; // offline or the server is busy: try again on the next visit or page
-    }
-    this.evaluate();
+    const [pending, planned] = await Promise.allSettled([
+      firstValueFrom(this.api.pending()),
+      firstValueFrom(this.plans.next()),
+    ]);
+    // Offline or the server is busy: keep what is known, try again on the next visit or page.
+    if (pending.status === 'fulfilled') this.pending = pending.value;
+    if (planned.status === 'fulfilled') this.planned = planned.value;
+    await this.evaluate();
   }
 
-  /** Pages that already ask how the wave is going (or are no place for a pop-up). */
-  private quiet(): boolean {
-    const url = this.router.url.split(/[?#]/)[0] ?? '';
-    return url === '/' || ['/s/', '/slip', '/checked-in'].some((p) => url.startsWith(p));
+  private path(): string {
+    return this.router.url.split(/[?#]/)[0] ?? '';
   }
 
-  private evaluate(): void {
+  /** Inside the craving flow, the slip screens and after a check-in: no pop-up. */
+  private busyElsewhere(): boolean {
+    return ['/s/', '/slip', '/checked-in'].some((p) => this.path().startsWith(p));
+  }
+
+  private async evaluate(): Promise<void> {
     clearTimeout(this.timer);
-    if (this.quiet()) {
+    if (this.busyElsewhere()) {
       this.active.set(null);
+      this.plan.set(null);
       return;
     }
     const now = Date.now();
-    const due = this.pending.find((c) => Date.parse(c.due_at) <= now);
+    // Home already asks about an open wave, so check-backs stay quiet there.
+    const due =
+      this.path() === '/' ? undefined : this.pending.find((c) => Date.parse(c.due_at) <= now);
     if (due) {
+      this.plan.set(null);
       if (this.active()?.id !== due.id) {
         this.active.set(due);
-        if (!this.told.has(due.id)) {
-          this.told.add(due.id);
-          // Tell the server it was shown, so nothing else needs to send it.
-          void firstValueFrom(this.api.seen(due.id)).catch(() => undefined);
-        }
+        // Tell the server it was shown, so nothing else needs to send it.
+        this.tell(due.id, this.api.seen(due.id));
       }
       return;
     }
     this.active.set(null);
-    const next = this.pending[0];
-    if (next) {
-      const wait = Math.min(Math.max(Date.parse(next.due_at) - now, 0) + 250, MAX_DELAY);
-      this.timer = setTimeout(() => this.evaluate(), wait);
+    await this.showPlan(now);
+    this.arm(now);
+  }
+
+  private async showPlan(now: number): Promise<void> {
+    const planned = this.planned;
+    if (!planned || Date.parse(planned.due_at) > now || (await this.riding())) {
+      this.plan.set(null);
+      return;
     }
+    if (this.planned !== planned || this.busyElsewhere()) return; // changed while asking
+    if (this.plan()?.id !== planned.id) {
+      this.plan.set(planned);
+      this.tell(planned.id, this.plans.seen(planned.id));
+    }
+  }
+
+  private async riding(): Promise<boolean> {
+    try {
+      const open = await firstValueFrom(this.main.openSession());
+      return open.session?.entry === 'craving';
+    } catch {
+      return true; // unknown: better to say nothing than to talk over a wave
+    }
+  }
+
+  private tell(id: string, seen: Observable<unknown>): void {
+    if (this.told.has(id)) return;
+    this.told.add(id);
+    void firstValueFrom(seen).catch(() => undefined);
+  }
+
+  /** Wake up when the next check-back or plan comes due. */
+  private arm(now: number): void {
+    clearTimeout(this.timer);
+    const times = [this.pending[0]?.due_at, this.planned?.due_at]
+      .filter((t): t is string => !!t)
+      .map((t) => Date.parse(t))
+      .filter((t) => t > now);
+    if (!times.length) return;
+    const wait = Math.min(Math.min(...times) - now + 250, MAX_DELAY);
+    this.timer = setTimeout(() => void this.evaluate(), wait);
+  }
+
+  /** "Start it now", or "There's a wave swelling": answer the plan by riding. */
+  async startPlan(): Promise<void> {
+    const plan = this.plan();
+    if (!plan) return;
+    await this.run(async () => {
+      const s = await firstValueFrom(this.plans.start(plan.id));
+      this.forget();
+      const run = s.active_break;
+      await this.router.navigate(run ? ['/s', s.id, 'b', run.break_id] : resumePath(s));
+    });
+  }
+
+  /** "Waters are calm", and the X. */
+  async calm(): Promise<void> {
+    const plan = this.plan();
+    if (!plan) return;
+    await this.run(async () => {
+      await firstValueFrom(this.plans.calm(plan.id));
+      this.forget();
+    });
+  }
+
+  private forget(): void {
+    this.planned = null;
+    this.plan.set(null);
   }
 
   /** A break timer's card: go back to the break, where Done and more time live. */

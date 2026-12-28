@@ -68,8 +68,8 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   `models/__init__.py` only imports the model modules so `Base.metadata` is complete; code
   imports each class from its own module. Applies to every new or touched model.
 - UI: an Angular SPA in `src/client/` (M6, spec `.rnd/04`; the old JinjaX/htmx/Alpine UI is gone). It talks only to `/api/v1`, using types generated from OpenAPI (`crest openapi` → `src/client/openapi.json` → `npm run api:types`; both are drift-checked). Signals, standalone,
-  OnPush, zoneless; feature stores and presentational `shared/ui` components; Chart.js only in the lazy
-  reports chunk. The prod build is served by FastAPI from `src/api/crest/spa/`, so there is one image. Style only with
+  OnPush, zoneless; feature stores and presentational `shared/ui` components; no chart library (the few
+  drawings are our own SVG and CSS). The prod build is served by FastAPI from `src/api/crest/spa/`, so there is one image. Style only with
   the semantic token utilities (`bg-surface`, `text-ink`, ...); `test/api/test_design.py` enforces contrast.
   Menus: `NAV_GROUPS` (`layout/nav.ts`) is the one list behind the side menu, the phone bar (first group), its
   More sheet and the hubs. Menu icons are our own, prefixed `nav-` so none clashes with a pickable icon.
@@ -96,6 +96,11 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   Returning notes (`.rnd/23`) are per-user rows (`next_time_note`, one per wave), returned by swell and kept
   out of events, logs, stats and exports; the ridden page saves them on leave (`canDeactivate`).
   Device (OS, browser) and deployment detection live in `src/client/src/app/core/platform/`.
+- **Reports** (`.rnd/23.reports`): four tabs (Overview, What helps, Patterns, History) over
+  `/api/v1/reports/*` (`services/reports.py`), no date range; each card says one thing in a sentence, then
+  shows it. Two per-person tables: `report_settings` (days-since-slip count, the break suggested first)
+  and `wave_plan` (one planned check-in per account, `/api/v1/plans/*`; same card and channels as
+  check-backs, but not one: it exists before a wave, and stays out of events, logs, stats and exports).
 - Break types are a strategy: `crest/breaks/` on the API, `features/wave/breaks/` in the app (one
   view per `BreakType`). Check-backs ("how did it go?") are server-owned rows; every channel that
   asks reads them. Outbound channels are integrations: `crest/integrations/` (one strategy per kind,
@@ -107,8 +112,9 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   slipped). A wave holds many break runs, ordered by `position`, each keeping its swell and re-rate.
   The timer defaults to `break_minutes` in `crest.yaml` (Settings › General); a break's `minutes` overrides it.
   A run has a `pick`: `chosen`, or `capsize` (Home's "I'm about to capsize": random, started at once; may
-  have no swell yet; swapping one leaves a `skipped` run that counts nowhere). A capsize wave asks its
-  questions at `/s/:sid/after`, not `/close`. Intensity before and after are per run (spec `.rnd/21`).
+  have no swell yet; swapping one leaves a `skipped` run that counts nowhere), or `planned` (started from
+  a planned check-in). Any pick but `chosen` asks its questions afterwards, at `/s/:sid/after`, not
+  `/close` (`BreakPick.asks_after`). Intensity before and after are per run (spec `.rnd/21`).
   Where a wave resumes is decided in one place, `features/wave/wave-path.ts`.
 - **Games** (`.rnd/13`, details in `docs/games.md`): a game break (`type: game`) plays a TypeScript Canvas 2D
   game behind `src/client/src/app/games/contract.ts` (`mount, start, pause, resume, stop, destroy`). The API's
@@ -156,6 +162,7 @@ Status and commands: [README.md](README.md). Notifications (check-backs, push, A
   parts and icons are in the `layout/sidebar` section on Components.
   Every page outside the craving flow and Reports is built from the `layout/settings` section there: tabs, page header, then
   sections of one panel with one row per thing (label left, control right; never a box in a box). Its rules documents are the spec.
+  Reports (`Reports …` frames on Mobile and Desktop) is built from `layout/reports`; the rules beside it are its spec.
   **Every design is a pair: light on the left, its dark twin beside it** (never dark in a separate row), named
   `… / Light` and `… / Dark` for screens. Colour with `Theme` variables so the twin is just the frame's mode;
   logo art is the exception (on dark: foam lettering, white one-colour wave, per `logo/GUIDELINES.md`). Its

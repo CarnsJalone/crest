@@ -23,7 +23,8 @@ Andrade & May, 2015). crest has short games for that. They help the wave pass wh
 don't stop urges. More in [docs/psychology/](docs/psychology/game-depth-and-craving-science.md).
 
 **Noticing what stirs it.** What makes a wave rise (a *swell*) and what helps (a *break*) is how you
-learn your own patterns. Reports show them back to you.
+learn your own patterns. Reports show them back to you: waves ridden, day by day, what eases them,
+and when they rise, with a check-in you can plan for that hour.
 
 crest is a companion, not treatment. If you are in crisis, call or text 988 (US). The app keeps
 that line one tap away.

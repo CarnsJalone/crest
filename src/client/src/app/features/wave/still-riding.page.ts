@@ -8,7 +8,7 @@ import { PageTitleComponent } from '../../shared/ui/page-title/page-title.compon
 import { PAGE } from '../../shared/page';
 import { WaveStore } from './wave.store';
 
-/** "Still riding" after a capsize break: another at random, or choose one. Same wave. */
+/** "Still riding" after a capsize or planned break: another at random, or choose one. Same wave. */
 @Component({
   selector: 'crest-still-riding-page',
   imports: [

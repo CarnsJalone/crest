@@ -94,3 +94,25 @@ def test_example_and_builtin_icons_are_all_in_the_icon_set() -> None:
         for a, b, c in re.findall(r"""^  (?:"([\w-]+)"|'([\w-]+)'|(\w+)):""", ICON_SET, re.M)
     }
     assert used and used <= available, used - available
+
+
+def _mix(a: str, b: str, share: float) -> str:
+    """`color-mix(in srgb, a share, b)`."""
+    parts = (
+        round(int(a[i : i + 2], 16) * share + int(b[i : i + 2], 16) * (1 - share))
+        for i in (1, 3, 5)
+    )
+    return "#" + "".join(f"{p:02x}" for p in parts)
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_slip_dots_show_on_every_day_square(theme: str) -> None:
+    """A dot (WCAG non-text, 3:1) is `ink` on the light fills, `on-primary` from 3 up."""
+    component = (CLIENT / "app/features/reports/ui/day-map.component.ts").read_text()
+    for share in (25, 50, 75):  # the fills this checks are the ones the map draws
+        assert f"color-mix(in_srgb,var(--primary)_{share}%,var(--surface))" in component
+    assert "level(cell.ridden) >= 3 ? 'border-on-primary' : 'border-ink'" in component
+    t = _tokens(theme)
+    fills = [t["raised"], *(_mix(t["primary"], t["surface"], s) for s in (0.25, 0.5, 0.75, 1.0))]
+    ratios = [_ratio(t["on-primary" if i >= 3 else "ink"], fill) for i, fill in enumerate(fills)]
+    assert all(r >= 3 for r in ratios), [round(r, 2) for r in ratios]

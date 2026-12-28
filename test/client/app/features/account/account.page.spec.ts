@@ -206,4 +206,41 @@ describe('AccountPage', () => {
     const b = await setup(ME, '/settings/account?error=not_allowed');
     expect(b.el.querySelector('[role=alert]')!.textContent).toContain("isn't allowed");
   });
+
+  const SETTINGS = '/api/v1/reports/settings';
+  const counter = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('[role=switch]')!;
+
+  it('turns the days-since-a-slip count on, once the server says so', async () => {
+    const { f, http, el } = await setup();
+    http.expectOne(SETTINGS).flush({ show_days_since_slip: false, first_break_id: null });
+    await f.whenStable();
+    expect(el.textContent).toContain('Days since my last slip');
+    counter(el).click();
+    await f.whenStable();
+    expect(counter(el).getAttribute('aria-checked')).toBe('false');
+    const req = http.expectOne(SETTINGS);
+    expect(req.request.body).toEqual({ show_days_since_slip: true });
+    req.flush({ show_days_since_slip: true, first_break_id: null });
+    await settle();
+    await f.whenStable();
+    expect(counter(el).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('keeps the switch where it was and says so when saving fails', async () => {
+    const { f, http, el } = await setup();
+    http.expectOne(SETTINGS).flush({ show_days_since_slip: false, first_break_id: null });
+    await f.whenStable();
+    counter(el).click();
+    http.expectOne(SETTINGS).flush({}, { status: 500, statusText: 'x' });
+    await settle();
+    http.expectOne(SETTINGS).flush({ show_days_since_slip: false, first_break_id: null });
+    await settle();
+    await f.whenStable();
+    expect(counter(el).getAttribute('aria-checked')).toBe('false');
+    // Said in the Reports section, beside the switch, not up at the top of the page.
+    const section = counter(el).closest('crest-section')!;
+    expect(section.textContent).toContain('Days since my last slip');
+    expect(section.querySelector('[role=alert]')!.textContent).toContain("Couldn't save that");
+    expect(el.querySelectorAll('[role=alert]')).toHaveLength(1);
+  });
 });

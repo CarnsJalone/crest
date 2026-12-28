@@ -1,6 +1,7 @@
 import type { BreakRun, Session } from '../../../../../src/client/src/app/core/api/models';
 import {
-  capsized,
+  askedAfter,
+  asksAfter,
   lastRun,
   resumePath,
 } from '../../../../../src/client/src/app/features/wave/wave-path';
@@ -34,7 +35,7 @@ const session = (runs: BreakRun[], swell_id: string | null = null): Session => (
 describe('wave path', () => {
   it('has no latest break on a wave with none', () => {
     expect(lastRun(session([]))).toBeNull();
-    expect(capsized(session([]))).toBe(false);
+    expect(askedAfter(session([]))).toBe(false);
   });
 
   it('ignores breaks that were swapped away', () => {
@@ -43,12 +44,12 @@ describe('wave path', () => {
       run({ id: 'b', pick: 'capsize', result: 'skipped' }),
     ]);
     expect(lastRun(s)?.id).toBe('a');
-    expect(capsized(s)).toBe(false);
+    expect(askedAfter(s)).toBe(false);
   });
 
   it('follows the latest break, not an earlier capsize one', () => {
-    expect(capsized(session([run({ pick: 'capsize' })]))).toBe(true);
-    expect(capsized(session([run({ pick: 'capsize' }), run({ pick: 'chosen' })]))).toBe(false);
+    expect(askedAfter(session([run({ pick: 'capsize' })]))).toBe(true);
+    expect(askedAfter(session([run({ pick: 'capsize' }), run({ pick: 'chosen' })]))).toBe(false);
   });
 
   it('"Still riding it" goes to the breaks, the still-riding page, or the swells', () => {
@@ -58,4 +59,13 @@ describe('wave path', () => {
     expect(resumePath(session(capsize))).toEqual(['/s', 's', 'still']);
     expect(resumePath(session([]))).toEqual(['/s', 's']);
   });
+});
+
+it('asks afterwards for any break nobody chose', () => {
+  expect([undefined, 'chosen', 'capsize', 'planned'].map((p) => asksAfter(p as never))).toEqual([
+    false,
+    false,
+    true,
+    true,
+  ]);
 });

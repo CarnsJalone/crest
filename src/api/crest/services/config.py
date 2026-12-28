@@ -17,6 +17,7 @@ from crest.models.enums.break_type import BreakType
 from crest.models.enums.principle_scope import PrincipleScope
 from crest.models.swell import Swell
 from crest.repositories.config import ConfigRepo
+from crest.repositories.reports import ReportRepo
 from crest.repositories.support import SupportRepo
 from crest.schemas.config import (
     BreakDetail,
@@ -82,6 +83,7 @@ class ConfigService:
         self.repo = ConfigRepo(session)
         self.rng = rng or random.Random()
         self.support = SupportRepo(session, user_id) if user_id is not None else None
+        self.reports = ReportRepo(session, user_id) if user_id is not None else None
 
     def _version(self, version_id: int | None = None) -> int:
         return (
@@ -169,7 +171,8 @@ class ConfigService:
             config_version_id=vid, swells=[swell_out(s) for s in self.repo.swells(vid)]
         )
 
-    def swell(self, swell_id: str) -> SwellDetail:
+    def _offered(self, swell_id: str) -> SwellDetail:
+        """A swell with its breaks in the library's order."""
         vid = self._version()
         row = self.repo.swell(swell_id)
         if row is None or swell_id not in self.repo.swell_ids(vid):
@@ -182,6 +185,15 @@ class ConfigService:
         if self._ready():
             breaks = [b for b in breaks if b.id != REPLACED_BY_CONTACT] + self._contact_breaks()
         return SwellDetail(swell=swell_out(row), breaks=[self.break_out(b) for b in breaks])
+
+    def swell(self, swell_id: str) -> SwellDetail:
+        """A swell as this person sees it: the break they asked to have suggested first (on
+        Reports) leads, everything else keeps its order."""
+        detail = self._offered(swell_id)
+        settings = self.reports.settings() if self.reports else None
+        if settings and settings.first_break_id:
+            detail.breaks.sort(key=lambda b: b.id != settings.first_break_id)  # stable
+        return detail
 
     def break_(self, break_id: str) -> BreakDetail:
         vid = self._version()
@@ -198,7 +210,7 @@ class ConfigService:
         )
 
     def random_break(self, swell_id: str) -> RandomPick:
-        detail = self.swell(swell_id)
+        detail = self._offered(swell_id)  # the order plays no part in a random pick
         if not detail.breaks:
             raise Invalid("this swell has no breaks to pick from")
         return RandomPick(chosen=self.rng.choice(detail.breaks), candidates=len(detail.breaks))

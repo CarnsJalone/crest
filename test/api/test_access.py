@@ -110,6 +110,18 @@ MEMBER = {
     ("GET", "/check-backs/pending"),
     ("POST", "/check-backs/{check_back_id}/seen"),
     ("POST", "/check-backs/{check_back_id}/snooze"),
+    ("GET", "/reports/overview"),
+    ("GET", "/reports/days"),
+    ("GET", "/reports/helps"),
+    ("GET", "/reports/patterns"),
+    ("GET", "/reports/settings"),
+    ("PATCH", "/reports/settings"),
+    ("GET", "/plans/next"),
+    ("PUT", "/plans/next"),
+    ("DELETE", "/plans/next"),
+    ("POST", "/plans/{plan_id}/seen"),
+    ("POST", "/plans/{plan_id}/calm"),
+    ("POST", "/plans/{plan_id}/start"),
     *(
         ("GET", f"/stats/{s}")
         for s in ("summary", "trend", "outcomes", "heatmap", "hourly", "crest", "swells", "breaks")

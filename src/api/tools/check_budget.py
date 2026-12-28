@@ -1,7 +1,7 @@
 """Fail if the built web app is too heavy for a phone.
 
 First load (110 KB gzipped CSS+JS): what index.html pulls in up front: its scripts, stylesheets,
-modulepreloads and any inline <style>. Lazy route chunks (reports, Chart.js, the dev gallery) are
+modulepreloads and any inline <style>. Lazy route chunks (reports, the dev gallery) are
 not on the path.
 
 Each game (16 KB gzipped): its own chunk (`<id>.game-<hash>.js`) plus the chunks it imports

@@ -3,12 +3,31 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { settle } from '../../testing';
-import type { CheckBack } from '../../../../src/client/src/app/core/api/models';
+import type { CheckBack, Plan, Session } from '../../../../src/client/src/app/core/api/models';
 import { errorInterceptor } from '../../../../src/client/src/app/core/http/error.interceptor';
 import { CheckBackStore } from '../../../../src/client/src/app/check-back/check-back.store';
+import { planSentence } from '../../../../src/client/src/app/check-back/plan-words';
+import { PlansApi } from '../../../../src/client/src/app/check-back/plans-api';
 
 const SID = '11111111-2222-3333-4444-555555555555';
 const PENDING = '/api/v1/check-backs/pending';
+const PLAN = '/api/v1/plans/next';
+const OPEN = '/api/v1/sessions/open';
+
+/** Answer a look: the pending check-backs and the plan. */
+function answer(http: HttpTestingController, checkBacks: CheckBack[], plan: Plan | null = null) {
+  for (const r of http.match(PENDING)) r.flush(checkBacks);
+  for (const r of http.match(PLAN)) r.flush(plan);
+}
+
+const plan = (over: Partial<Plan> = {}): Plan => ({
+  id: 'p1',
+  break: { id: 'walk', name: 'Take a short walk' },
+  hour: 21,
+  due_at: new Date(Date.now() - 1000).toISOString(),
+  when: 'today',
+  ...over,
+});
 
 const checkBack = (over: Partial<CheckBack> = {}): CheckBack => ({
   id: 'cb1',
@@ -22,7 +41,7 @@ const checkBack = (over: Partial<CheckBack> = {}): CheckBack => ({
   ...over,
 });
 
-async function setup(first: CheckBack[], url = '/reports') {
+async function setup(first: CheckBack[], url = '/reports', planned: Plan | null = null) {
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(withInterceptors([errorInterceptor])),
@@ -37,7 +56,7 @@ async function setup(first: CheckBack[], url = '/reports') {
   const store = TestBed.inject(CheckBackStore);
   await settle();
   // The store asks once when it starts (and again after the navigation above, if it ran first).
-  for (const r of http.match(PENDING)) r.flush(first);
+  answer(http, first, planned);
   await settle();
   return { store, http, router };
 }
@@ -57,7 +76,7 @@ describe('CheckBackStore', () => {
 
     await router.navigateByUrl('/reports');
     await settle();
-    for (const r of http.match(PENDING)) r.flush([checkBack()]);
+    answer(http, [checkBack()]);
     await settle();
     expect(store.active()?.id).toBe('cb1');
     http.match('/api/v1/check-backs/cb1/seen').forEach((r) => r.flush(checkBack()));
@@ -88,7 +107,7 @@ describe('CheckBackStore', () => {
     req.flush({});
     await settle();
     expect(nav).toHaveBeenCalledWith(['/s', SID, 'ridden']);
-    for (const r of http.match(PENDING)) r.flush([]);
+    answer(http, []);
     await done;
     expect(store.active()).toBeNull();
   });
@@ -124,8 +143,7 @@ describe('CheckBackStore', () => {
     expect(req.request.body).toEqual({ minutes: 5 });
     req.flush(checkBack({ id: 'cb2', snoozes: 1 }));
     await settle();
-    for (const r of http.match(PENDING))
-      r.flush([checkBack({ id: 'cb2', due_at: new Date(Date.now() + 300_000).toISOString() })]);
+    answer(http, [checkBack({ id: 'cb2', due_at: new Date(Date.now() + 300_000).toISOString() })]);
     await done;
     expect(store.active()).toBeNull();
   });
@@ -136,5 +154,92 @@ describe('CheckBackStore', () => {
     await store.snooze();
     expect(store.active()).toBeNull();
     http.expectNone('/api/v1/check-backs/cb1/snooze');
+  });
+});
+
+describe('CheckBackStore with a planned check-in', () => {
+  async function due(url = '/reports', open: unknown = null, over: Partial<Plan> = {}) {
+    const ctx = await setup([], url, plan(over));
+    ctx.http.match(OPEN).forEach((r) => r.flush({ session: open, check_back_due: false }));
+    await settle();
+    return ctx;
+  }
+
+  it.each(['/reports', '/'])('shows a due plan on %s and tells the server once', async (url) => {
+    const { store, http } = await due(url);
+    expect(store.plan()?.id).toBe('p1');
+    http.expectOne('/api/v1/plans/p1/seen').flush(null);
+    http.verify();
+  });
+
+  it.each(['/s/abc/w', '/slip', '/checked-in'])('keeps a plan quiet on %s', async (url) => {
+    const { store, http } = await due(url);
+    expect(store.plan()).toBeNull();
+    http.expectNone(OPEN);
+  });
+
+  it('waits while a wave is open', async () => {
+    const { store, http } = await due('/reports', { entry: 'craving' });
+    expect(store.plan()).toBeNull();
+    http.expectNone('/api/v1/plans/p1/seen');
+  });
+
+  it('lets a due check-back go first', async () => {
+    const { store, http } = await setup([checkBack()], '/reports', plan());
+    expect(store.active()?.id).toBe('cb1');
+    expect(store.plan()).toBeNull();
+    http.expectNone(OPEN);
+  });
+
+  it('shows a plan when its time comes, with no page load', async () => {
+    const { store, http } = await setup(
+      [],
+      '/reports',
+      plan({ due_at: new Date(Date.now() + 300).toISOString() }),
+    );
+    expect(store.plan()).toBeNull();
+    await vi.waitFor(() => http.expectOne(OPEN).flush({ session: null }), { timeout: 2000 });
+    await settle();
+    expect(store.plan()?.id).toBe('p1');
+  });
+
+  it('looks again when a plan is set on another page', async () => {
+    const { http } = await setup([]);
+    TestBed.inject(PlansApi).set({ hour: 21, break_id: null }).subscribe();
+    http.expectOne({ method: 'PUT', url: PLAN }).flush(plan());
+    await settle();
+    expect(http.match((r) => r.method === 'GET' && r.url === PLAN).length).toBe(1);
+  });
+
+  it('"Waters are calm" answers it and records nothing else', async () => {
+    const { store, http } = await due();
+    const done = store.calm();
+    http.expectOne('/api/v1/plans/p1/calm').flush(null);
+    await settle();
+    answer(http, []);
+    await done;
+    expect(store.plan()).toBeNull();
+  });
+
+  it.each([
+    [{ active_break: { break_id: 'walk' } }, ['/s', SID, 'b', 'walk']],
+    [{ active_break: null, swell_id: null, break_runs: [] }, ['/s', SID]],
+    [{ active_break: null, swell_id: 'bored', break_runs: [] }, ['/s', SID, 'w']],
+  ])('starting goes where the wave is', async (session, path) => {
+    const { store, http, router } = await due();
+    const nav = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const done = store.startPlan();
+    const req = http.expectOne('/api/v1/plans/p1/start');
+    req.flush({ id: SID, ...session } as unknown as Session);
+    await settle();
+    answer(http, []);
+    await done;
+    expect(nav).toHaveBeenCalledWith(path);
+  });
+
+  it('words the hour and the break', () => {
+    expect(planSentence(plan())).toBe('You wanted Take a short walk ready for tonight.');
+    expect(planSentence(plan({ hour: 13 }))).toBe('You wanted Take a short walk ready for today.');
+    expect(planSentence(plan({ break: null }))).toBe('You wanted a check-in tonight.');
   });
 });

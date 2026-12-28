@@ -10,7 +10,9 @@ from crest.api.v1 import (
     config,
     integrations,
     notes,
+    plans,
     push,
+    reports,
     sessions,
     shape,
     stats,
@@ -25,7 +27,19 @@ from crest.services.errors import ServiceError
 router = APIRouter(prefix="/api/v1")
 router.include_router(auth.public)  # anyone
 members = APIRouter(dependencies=[Depends(current_user)])  # anyone signed in
-for module in (auth, config, integrations, notes, push, sessions, stats, support):
+member_modules = (
+    auth,
+    config,
+    integrations,
+    notes,
+    plans,
+    push,
+    reports,
+    sessions,
+    stats,
+    support,
+)
+for module in member_modules:
     members.include_router(module.router)
 router.include_router(members)
 admins = APIRouter(dependencies=[Depends(require_admin)])  # admins only

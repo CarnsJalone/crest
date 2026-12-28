@@ -32,6 +32,7 @@ class DayCount(BaseModel):
     date: date
     cravings: int
     ridden: int
+    slipped: int
 
 
 class HeatmapOut(BaseModel):

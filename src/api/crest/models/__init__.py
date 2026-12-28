@@ -22,6 +22,7 @@ from crest.models import (
     principle,  # noqa: F401
     profile,  # noqa: F401
     push_subscription,  # noqa: F401
+    report_settings,  # noqa: F401
     session_event,  # noqa: F401
     slip,  # noqa: F401
     support_settings,  # noqa: F401
@@ -32,4 +33,5 @@ from crest.models import (
     user,  # noqa: F401
     user_identity,  # noqa: F401
     vapid_key,  # noqa: F401
+    wave_plan,  # noqa: F401
 )

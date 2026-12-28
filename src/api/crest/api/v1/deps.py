@@ -18,7 +18,9 @@ from crest.services.errors import Forbidden, Unauthenticated
 from crest.services.integrations import IntegrationService
 from crest.services.notes import NoteService
 from crest.services.oidc_login import OidcLoginService
+from crest.services.plans import PlanService
 from crest.services.push import PushService, contact_for
+from crest.services.reports import ReportService
 from crest.services.sessions import SessionService
 from crest.services.stats import StatsService
 from crest.services.support import SupportService
@@ -127,6 +129,14 @@ def stats_service(db: Db, request: Request, user: CurrentUser) -> StatsService:
     return StatsService(db, request.app.state.clock, user=user)
 
 
+def report_service(db: Db, request: Request, user: CurrentUser) -> ReportService:
+    return ReportService(db, request.app.state.clock, user=user)
+
+
+def plan_service(db: Db, request: Request, user: CurrentUser) -> PlanService:
+    return PlanService(db, request.app.state.clock, request.app.state.rng, user=user)
+
+
 def integration_service(db: Db, request: Request, user: CurrentUser) -> IntegrationService:
     return IntegrationService(db, request.app.state.clock, user_id=user.id)
 
@@ -149,5 +159,7 @@ Sessions = Annotated[SessionService, Depends(session_service)]
 Breaks = Annotated[BreakService, Depends(break_service)]
 CheckBacks = Annotated[CheckBackService, Depends(check_back_service)]
 Stats = Annotated[StatsService, Depends(stats_service)]
+Reports = Annotated[ReportService, Depends(report_service)]
+Plans = Annotated[PlanService, Depends(plan_service)]
 Integrations = Annotated[IntegrationService, Depends(integration_service)]
 Push = Annotated[PushService, Depends(push_service)]

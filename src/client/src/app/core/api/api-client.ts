@@ -3,21 +3,16 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import type {
   BreakDetail,
-  Crest,
   DateRangeQuery,
   Greeting,
-  Heatmap,
   History,
   HistoryQuery,
-  Hourly,
   NewEvent,
   OpenSession,
-  Outcomes,
   Principle,
   PrincipleScope,
   Profile,
   RandomPick,
-  Rates,
   Session,
   SessionEvent,
   SessionStart,
@@ -26,8 +21,6 @@ import type {
   Summary,
   SwellDetail,
   SwellList,
-  Bucket,
-  Trend,
 } from './models';
 
 const V1 = '/api/v1';
@@ -84,11 +77,4 @@ export class ApiClient {
 
   // ---- stats ----
   summary = (q: DateRangeQuery = {}) => this.get<Summary>('/stats/summary', { ...q });
-  trend = (q: DateRangeQuery, bucket: Bucket) => this.get<Trend>('/stats/trend', { ...q, bucket });
-  outcomes = (q: DateRangeQuery = {}) => this.get<Outcomes>('/stats/outcomes', { ...q });
-  heatmap = (q: DateRangeQuery = {}) => this.get<Heatmap>('/stats/heatmap', { ...q });
-  hourly = (q: DateRangeQuery = {}) => this.get<Hourly>('/stats/hourly', { ...q });
-  crest = (q: DateRangeQuery, bucket: Bucket) => this.get<Crest>('/stats/crest', { ...q, bucket });
-  swellRates = (q: DateRangeQuery = {}) => this.get<Rates>('/stats/swells', { ...q });
-  breakRates = (q: DateRangeQuery = {}) => this.get<Rates>('/stats/breaks', { ...q });
 }

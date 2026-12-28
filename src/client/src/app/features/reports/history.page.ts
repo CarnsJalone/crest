@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import type { HistoryItem } from '../../core/api/models';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
 import { HistoryStore, type Kind } from './history.store';
@@ -22,7 +23,7 @@ const OUTCOMES: Record<string, string> = {
   imports: [AlertComponent, DatePipe, EmptyStateComponent],
   providers: [HistoryStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex flex-col gap-6' },
+  host: { class: 'flex flex-col gap-4' },
   template: `<div role="group" aria-label="Show" class="flex flex-wrap gap-2">
       @for (k of kinds; track k.label) {
         <button
@@ -47,25 +48,19 @@ const OUTCOMES: Record<string, string> = {
       @if (store.items().length === 0) {
         <crest-empty-state />
       } @else {
-        <ul class="flex flex-col gap-3">
+        <ul class="divide-y divide-line rounded-2xl border border-line bg-surface">
           @for (i of store.items(); track i.id) {
-            <li class="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-4">
-              <div class="flex flex-wrap items-baseline justify-between gap-x-3">
-                <span class="font-semibold">
+            <li class="flex flex-col gap-1 p-4 lg:px-6">
+              <div class="flex items-start justify-between gap-3">
+                <span class="min-w-0 font-semibold wrap-break-word">
                   {{ i.kind === 'craving' ? (i.swell?.name ?? 'A wave') : 'Check-in' }}
                 </span>
-                <time class="text-sm text-muted" [attr.datetime]="i.started_at">
-                  {{ i.started_at | date: 'MMM d, h:mm a' }}
+                <time class="shrink-0 text-sm text-muted" [attr.datetime]="i.started_at">
+                  {{ i.started_at | date: stamp(i.started_at) }}
                 </time>
               </div>
               @if (i.outcome) {
-                <span class="text-sm">
-                  {{ outcome(i.outcome) }}
-                  @if (i.intensity_start !== null) {
-                    · {{ i.intensity_start
-                    }}{{ i.intensity_end !== null ? ' → ' + i.intensity_end : '' }}
-                  }
-                </span>
+                <span class="text-sm">{{ told(i) }}</span>
               } @else if (i.kind === 'craving') {
                 <span class="text-sm text-muted">Still open</span>
               }
@@ -81,7 +76,7 @@ const OUTCOMES: Record<string, string> = {
         @if (store.cursor()) {
           <button
             type="button"
-            class="tap w-full rounded-2xl border border-line bg-surface px-5 font-semibold disabled:opacity-50"
+            class="tap w-full rounded-2xl border border-line-strong bg-surface px-5 font-semibold disabled:opacity-50 lg:w-auto lg:self-start"
             [disabled]="store.loadingMore()"
             (click)="store.more()"
           >
@@ -94,6 +89,18 @@ const OUTCOMES: Record<string, string> = {
 export class HistoryPage {
   protected readonly store = inject(HistoryStore);
   protected readonly kinds = KINDS;
-  protected outcome = (o: string) => OUTCOMES[o] ?? o;
+  /** With the year, when it is not this one. */
+  protected stamp(at: string): string {
+    const sameYear = new Date(at).getFullYear() === new Date().getFullYear();
+    return sameYear ? 'MMM d, h:mm a' : 'MMM d, y, h:mm a';
+  }
+
+  /** "Rode it out · 7 to 3"; one number when only one is known. */
+  protected told(i: HistoryItem): string {
+    const outcome = OUTCOMES[i.outcome ?? ''] ?? i.outcome ?? '';
+    const { intensity_start: from, intensity_end: to } = i;
+    if (from === null) return outcome;
+    return `${outcome} · ${from}${to === null ? '' : ` to ${to}`}`;
+  }
   protected names = (bs: { name: string }[]) => bs.map((b) => b.name).join(', ');
 }
