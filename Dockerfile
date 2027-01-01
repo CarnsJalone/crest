@@ -36,7 +36,7 @@ RUN /app/.venv/bin/crest schema --check schema \
  && /app/.venv/bin/crest validate examples/config
 
 # ---- runtime stage: slim, non-root, read-only rootfs friendly ----
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.15-slim-bookworm AS runtime
 
 # Numeric UID/GID so runtimes that enforce non-root (e.g. Kubernetes runAsNonRoot) can verify it from the image.
 RUN groupadd --system --gid 999 app && useradd --system --uid 999 --gid app --no-create-home app
